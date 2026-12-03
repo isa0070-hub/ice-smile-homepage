@@ -1,6 +1,10 @@
 import { supabase } from "@/lib/supabase";
 import { isPublicRepairCaseSlug } from "@/lib/publicRepairCases";
-import { getRepairServiceSlugs } from "@/lib/repairServices";
+import { getRepairService, getRepairServiceSlugs } from "@/lib/repairServices";
+import {
+  getRepairCasePublicFacts,
+  REVIEWED_REPAIR_CASE_SLUGS,
+} from "@/lib/repairCasePublicFacts";
 import {
   branchSlugs,
   getBranchSeoForRecord,
@@ -100,6 +104,26 @@ async function getSitemapNotices() {
   }
 }
 
+async function getReviewedCaseModificationDates() {
+  try {
+    // Only reviewed records need their bodies. The ordinary sitemap query
+    // remains small, and a later edit invalidates the fixed review timestamp.
+    const { data, error } = await supabase
+      .from("repair_cases")
+      .select("*")
+      .in("slug", REVIEWED_REPAIR_CASE_SLUGS);
+    if (error) throw error;
+    return new Map((data || []).flatMap((item) => {
+      const facts = getRepairCasePublicFacts(item);
+      const date = facts?.reviewed ? toValidDate(facts.reviewedAtIso) : undefined;
+      return date ? [[item.slug, date]] : [];
+    }));
+  } catch (error) {
+    console.error("sitemap reviewed case dates error:", error);
+    return new Map();
+  }
+}
+
 async function getActiveBranchSlugs() {
   try {
     const { data, error } = await supabase
@@ -129,10 +153,11 @@ async function getActiveBranchSlugs() {
 }
 
 export default async function sitemap() {
-  const [cases, notices, activeBranchSlugs] = await Promise.all([
+  const [cases, notices, activeBranchSlugs, reviewedCaseDates] = await Promise.all([
     getSitemapRepairCases(),
     getSitemapNotices(),
     getActiveBranchSlugs(),
+    getReviewedCaseModificationDates(),
   ]);
 
   const safeCases = cases.filter((item) =>
@@ -205,7 +230,7 @@ export default async function sitemap() {
 
   const repairServicePages = getRepairServiceSlugs().map((slug) => ({
     url: `${baseUrl}/repair-services/${slug}`,
-    lastModified: SEO_RELEASE_LAST_MODIFIED,
+    lastModified: toValidDate(getRepairService(slug)?.updatedAt) || SEO_RELEASE_LAST_MODIFIED,
     changeFrequency: "monthly",
     priority: 0.85,
   }));
@@ -239,6 +264,7 @@ export default async function sitemap() {
       lastModified: getMostRecentDate(
         modifiedDate,
         SEO_RELEASE_LAST_MODIFIED,
+        reviewedCaseDates.get(item.slug),
       ),
       changeFrequency: "monthly",
       priority: 0.8,

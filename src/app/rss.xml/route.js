@@ -33,9 +33,9 @@ function makeCaseUrl(item) {
 
 export async function GET() {
   const feedFields =
-    "title, slug, branch, category, device, model, symptom, repair_content, content_sections, created_at, updated_at";
+    "title, slug, branch, category, device, model, symptom, seo_keyword, repair_content, content_sections, created_at, updated_at";
   const legacyFeedFields =
-    "title, slug, branch, category, device, model, symptom, repair_content, content_sections, created_at";
+    "title, slug, branch, category, device, model, symptom, seo_keyword, repair_content, content_sections, created_at";
 
   let { data: cases, error } = await supabase
     .from("repair_cases")

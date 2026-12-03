@@ -1,4 +1,8 @@
 import { getLegacyRepairCasePresentation } from "./legacyRepairCasePresentation.js";
+import {
+  applyRepairCasePublicPresentation,
+  getRepairCasePublicFacts,
+} from "./repairCasePublicFacts.js";
 
 // Keep enough headroom below Naver Search Advisor's 10 MB RSS limit for
 // response headers and any small channel-level additions made in the future.
@@ -64,17 +68,19 @@ export function makeRepairCaseRssDescription(item) {
   // Keep the feed body identical to the public repair-case presentation. The
   // detail page applies this cleanup to legacy marketing claims, known typos
   // and structured sections before visitors or crawlers see them.
-  const presentation = getLegacyRepairCasePresentation(item || {});
-  const identity = [item?.branch, item?.device, item?.model]
+  const publicItem = applyRepairCasePublicPresentation(item || {});
+  const facts = getRepairCasePublicFacts(publicItem);
+  const presentation = getLegacyRepairCasePresentation(publicItem);
+  const identity = [publicItem.branch, publicItem.device, facts?.model || publicItem.model]
     .map(cleanRssText)
     .filter(Boolean)
     .filter((value, index, values) => values.indexOf(value) === index);
-  const symptom = cleanRssText(item?.symptom);
+  const symptom = cleanRssText(publicItem.symptom);
   const repairContent = cleanRssText(presentation.repairContent);
   const sectionTexts = getRepairCaseContentSectionTexts(
     presentation.contentSections,
   );
-  const fallbackTitle = cleanRssText(item?.title);
+  const fallbackTitle = cleanRssText(publicItem.title);
 
   const lead = identity.length > 0
     ? `${identity.join(" · ")} 수리사례입니다.`
@@ -87,6 +93,7 @@ export function makeRepairCaseRssDescription(item) {
   // repair record therefore remains untruncated; the title is only a fallback
   // for an older record whose body is empty.
   return [
+    facts?.description,
     lead,
     symptomText,
     repairContent || fallbackTitle,
@@ -99,7 +106,8 @@ export function makeRepairCaseRssDescription(item) {
 
 export function getLatestRepairCaseRssDate(items, fallback = new Date()) {
   const latestTimestamp = (items || []).reduce((latest, item) => {
-    const timestamps = [item?.updated_at, item?.created_at]
+    const facts = getRepairCasePublicFacts(item);
+    const timestamps = [item?.updated_at, item?.created_at, facts?.reviewedAtIso]
       .map((value) => new Date(value || "").getTime())
       .filter(Number.isFinite);
 
