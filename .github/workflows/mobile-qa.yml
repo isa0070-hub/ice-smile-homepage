@@ -1,0 +1,43 @@
+name: Approved repair mobile QA
+
+on:
+  push:
+    branches:
+      - codex/ai-repair-mobile-qa-20261203
+
+permissions:
+  contents: read
+
+concurrency:
+  group: approved-repair-mobile-qa-20261203
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    if: >-
+      github.repository == 'isa0070-hub/ice-smile-homepage' &&
+      github.ref == 'refs/heads/codex/ai-repair-mobile-qa-20261203' &&
+      github.event_name == 'push' &&
+      github.event.head_commit.message == 'Run approved mobile QA'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Use runner's existing Chrome
+        shell: bash
+        run: |
+          command -v google-chrome
+          google-chrome --version
+          python3 -m venv .mobile-qa-venv
+          .mobile-qa-venv/bin/python -m pip install --disable-pip-version-check 'playwright==1.62.1'
+      - name: Compare approved deployment with production
+        shell: bash
+        env:
+          PYTHONUNBUFFERED: '1'
+        run: |
+          .mobile-qa-venv/bin/python scripts/measure_mobile_ci.py --out-dir mobile-qa-results

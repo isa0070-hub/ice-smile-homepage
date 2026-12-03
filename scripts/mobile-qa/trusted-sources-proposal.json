@@ -1,0 +1,23 @@
+{
+  "trustedSources": {
+    "projects": {},
+    "oidcProviders": {
+      "https://token.actions.githubusercontent.com": [
+        {
+          "claims": {
+            "aud": ["https://github.com/isa0070-hub"],
+            "repository": ["isa0070-hub/ice-smile-homepage"],
+            "repository_id": ["1264007955"],
+            "repository_owner_id": ["289936639"],
+            "ref": ["refs/heads/codex/ai-repair-mobile-qa-20261203"],
+            "event_name": ["push"],
+            "workflow_ref": ["isa0070-hub/ice-smile-homepage/.github/workflows/mobile-qa.yml@refs/heads/codex/ai-repair-mobile-qa-20261203"],
+            "workflow": ["Approved repair mobile QA"],
+            "runner_environment": ["github-hosted"]
+          },
+          "to": {"slugs": ["preview"]}
+        }
+      ]
+    }
+  }
+}
