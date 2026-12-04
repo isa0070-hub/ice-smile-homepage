@@ -15,19 +15,18 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from playwright.async_api import async_playwright
 
 PRODUCTION = "https://www.ismileagain.co.kr"
-PREVIEW = "https://ice-smile-homepage-2ylb55o1w-hwany-s-projects.vercel.app"
-DEPLOYMENT_ID = "dpl_AcriwDeShCgnaxzeDrYVPiLvNV74"
-TARGET_SHA = "2e0584228e9cbdfe9c908ea313295af3fb82bddb"
+PREVIEW = "https://ice-smile-homepage-e15skboe8-hwany-s-projects.vercel.app"
+DEPLOYMENT_ID = "dpl_8Yypi9sGC88HaA6n8n4dgaH9JA6T"
+TARGET_SHA = "4e11482ad21c97c8819f61af0f94fe945313da22"
 QA_REF = "refs/heads/codex/ai-repair-mobile-qa-20261203"
 REPOSITORY = "isa0070-hub/ice-smile-homepage"
 AUTH_HEADER = "x-vercel-trusted-oidc-idp-token"
 AUDIENCE = "https://github.com/isa0070-hub"
 PATHS = [
-    "/repair-services/iphone",
-    "/repair-services/lenovo",
-    "/repair-cases/ipad-pro-12-9-95th-charging-port-not-replacement",
+    "/repair-cases/macbook-pro-13-logic-board-water-damage-cleaning",
 ]
 ROUNDS = 3
+EXPECTED_SAMPLES = len(PATHS) * ROUNDS * 2
 OBSERVE_MS = 10000
 
 OBSERVER = r"""(() => {
@@ -100,6 +99,8 @@ def scoped_headers(url, original, token):
 
 
 def require_workflow_context():
+    if any("__SET_VERIFIED_" in value for value in (PREVIEW, DEPLOYMENT_ID, TARGET_SHA)):
+        raise RuntimeError("Verified immutable Preview target is not set; no requests made")
     expected = {"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": REPOSITORY,
                 "GITHUB_REF": QA_REF, "GITHUB_EVENT_NAME": "push"}
     if any(os.environ.get(k) != v for k, v in expected.items()):
@@ -266,8 +267,8 @@ def summarize(results):
             row["cls_max_change"] = after["cls_max"] - before["cls_max"]
         groups.append(row)
     successful = sum(r["success"] for r in results)
-    return {"completed_at": now(), "requested_samples": 18, "observed_samples": len(results),
-            "successful_samples": successful, "all_samples_complete": successful == 18,
+    return {"completed_at": now(), "requested_samples": EXPECTED_SAMPLES, "observed_samples": len(results),
+            "successful_samples": successful, "all_samples_complete": successful == EXPECTED_SAMPLES,
             "groups": groups, "release_gate": "Manual review of complete paired results required; execution success is not release approval"}
 
 
@@ -280,7 +281,7 @@ def report_summary(out_dir, summary):
     if summary_path:
         lines = ["## Mobile QA measurements", "",
                  f"Target commit: `{TARGET_SHA}`", "",
-                 f"Successful samples: {summary['successful_samples']}/18", "",
+                 f"Successful samples: {summary['successful_samples']}/{EXPECTED_SAMPLES}", "",
                  "| Path | Mode | Samples | Median LCP (ms) | Max CLS | Image errors |",
                  "|---|---|---:|---:|---:|---:|"]
         for group in summary["groups"]:
