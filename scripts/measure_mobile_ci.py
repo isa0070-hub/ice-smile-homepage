@@ -15,33 +15,43 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from playwright.async_api import async_playwright
 
 PRODUCTION = "https://www.ismileagain.co.kr"
-PREVIEW = "https://ice-smile-homepage-e15skboe8-hwany-s-projects.vercel.app"
-DEPLOYMENT_ID = "dpl_8Yypi9sGC88HaA6n8n4dgaH9JA6T"
-TARGET_SHA = "4e11482ad21c97c8819f61af0f94fe945313da22"
+PREVIEW = "https://ice-smile-homepage-2153omc2j-hwany-s-projects.vercel.app"
+DEPLOYMENT_ID = "dpl_EP6s1dcWRtFdbxnc8Dt4XEjw8SaH"
+TARGET_SHA = "ba1a489f259b0a794bf858361d6160a16138424c"
 QA_REF = "refs/heads/codex/ai-repair-mobile-qa-20261203"
 REPOSITORY = "isa0070-hub/ice-smile-homepage"
 AUTH_HEADER = "x-vercel-trusted-oidc-idp-token"
 AUDIENCE = "https://github.com/isa0070-hub"
 PATHS = [
     "/repair-cases/macbook-pro-13-logic-board-water-damage-cleaning",
+    "/branches/gangbyeon",
 ]
 ROUNDS = 3
 EXPECTED_SAMPLES = len(PATHS) * ROUNDS * 2
 OBSERVE_MS = 10000
+POST_SCROLL_MAX_MS = 45000
+POST_SCROLL_MAX_STEPS = 100
+POST_SCROLL_STEP_DELAY_MS = 250
+POST_SCROLL_IMAGE_WAIT_MS = 12000
+OVERFLOW_TOLERANCE_PX = 1
 
 OBSERVER = r"""(() => {
   const out = window.__mobileQA = {lcp: null, cls: 0, session: null,
     shifts: [], errors: [], supported: PerformanceObserver.supportedEntryTypes};
+  const observers = [];
+  window.__mobileQAStop = () => observers.forEach(observer => observer.disconnect());
   try {
-    new PerformanceObserver(list => {
+    const observer = new PerformanceObserver(list => {
       for (const e of list.getEntries()) out.lcp = {
         startTime: e.startTime, size: e.size,
         elementTag: e.element?.tagName || null
       };
-    }).observe({type: 'largest-contentful-paint', buffered: true});
+    });
+    observer.observe({type: 'largest-contentful-paint', buffered: true});
+    observers.push(observer);
   } catch (e) { out.errors.push('lcp-observer-failed'); }
   try {
-    new PerformanceObserver(list => {
+    const observer = new PerformanceObserver(list => {
       for (const e of list.getEntries()) {
         if (e.hadRecentInput) continue;
         if (out.session && e.startTime - out.session.last < 1000 &&
@@ -51,7 +61,9 @@ OBSERVER = r"""(() => {
         out.cls = Math.max(out.cls, out.session.value);
         out.shifts.push({time: e.startTime, value: e.value});
       }
-    }).observe({type: 'layout-shift', buffered: true});
+    });
+    observer.observe({type: 'layout-shift', buffered: true});
+    observers.push(observer);
   } catch (e) { out.errors.push('cls-observer-failed'); }
 })();"""
 
@@ -69,6 +81,114 @@ COLLECT = r"""() => ({
         r.x < innerWidth && r.x + r.width > 0};
   })
 })"""
+
+PAGE_LAYOUT = r"""tolerance => {
+  const root = document.documentElement;
+  const body = document.body;
+  const viewportWidth = root.clientWidth;
+  const rendered = element => {
+    const rect = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    return rect.width > 0 && rect.height > 0 &&
+      style.display !== 'none' && style.visibility !== 'hidden';
+  };
+  const captions = [...document.querySelectorAll('figcaption')].map((element, index) => {
+    const rect = element.getBoundingClientRect();
+    const visible = rendered(element);
+    return {index, rendered: visible, textLength: element.textContent.trim().length,
+      width: rect.width, clientWidth: element.clientWidth, scrollWidth: element.scrollWidth,
+      localOverflowPx: visible ? Math.max(0, element.scrollWidth - element.clientWidth) : 0,
+      viewportOverflowPx: visible ? Math.max(0, -rect.left, rect.right - viewportWidth) : 0};
+  });
+  const images = [...document.images].map((img, index) => {
+    const rect = img.getBoundingClientRect();
+    return {index, rendered: rendered(img), complete: img.complete,
+      naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight,
+      inViewport: rect.y < innerHeight && rect.bottom > 0 &&
+        rect.x < viewportWidth && rect.right > 0};
+  });
+  const scrollWidth = Math.max(root.scrollWidth, body?.scrollWidth || 0);
+  const scrollHeight = Math.max(root.scrollHeight, body?.scrollHeight || 0);
+  const overflowElements = scrollWidth > viewportWidth + tolerance
+    ? [...document.querySelectorAll('body *')].map((element, index) => {
+        const rect = element.getBoundingClientRect();
+        return {index, tag: element.tagName, rendered: rendered(element),
+          left: rect.left, right: rect.right};
+      }).filter(item => item.rendered &&
+        (item.left < -tolerance || item.right > viewportWidth + tolerance)).slice(0, 40)
+    : [];
+  return {observedAt: performance.now(), scrollY, viewportWidth, viewportHeight: innerHeight,
+    scrollWidth, scrollHeight, horizontalOverflowPx: Math.max(0, scrollWidth - viewportWidth),
+    atBottom: scrollY + innerHeight >= scrollHeight - tolerance,
+    captions, images, overflowElements};
+}"""
+
+
+async def audit_full_page(page, target, path):
+    """Read-only scroll after initial metrics are frozen; no clicks or navigation."""
+    started_at = now()
+    deadline = asyncio.get_running_loop().time() + POST_SCROLL_MAX_MS / 1000
+    checkpoints = []
+    seen_images = set()
+    max_page_overflow = 0
+    overflow_elements_at_max = []
+    caption_overflow_indexes = set()
+    bottom_checks = 0
+
+    async def inspect():
+        nonlocal max_page_overflow, overflow_elements_at_max
+        if page.url != target:
+            raise RuntimeError("Target changed during post-scroll audit")
+        snapshot = await page.evaluate(PAGE_LAYOUT, OVERFLOW_TOLERANCE_PX)
+        seen_images.update(i["index"] for i in snapshot["images"] if i["inViewport"])
+        if snapshot["horizontalOverflowPx"] > max_page_overflow:
+            max_page_overflow = snapshot["horizontalOverflowPx"]
+            overflow_elements_at_max = snapshot["overflowElements"]
+        caption_overflow_indexes.update(c["index"] for c in snapshot["captions"]
+            if max(c["localOverflowPx"], c["viewportOverflowPx"]) > OVERFLOW_TOLERANCE_PX)
+        return snapshot
+
+    for _ in range(POST_SCROLL_MAX_STEPS):
+        if asyncio.get_running_loop().time() >= deadline:
+            raise RuntimeError("Full-page scroll time bound reached")
+        snapshot = await inspect()
+        checkpoints.append({key: snapshot[key] for key in
+            ("scrollY", "scrollHeight", "scrollWidth", "horizontalOverflowPx", "atBottom")})
+        bottom_checks = bottom_checks + 1 if snapshot["atBottom"] else 0
+        if bottom_checks >= 2:
+            break
+        # Overlapping viewports trigger ordinary lazy image loading without clicks.
+        await page.evaluate("() => window.scrollTo({left:0, top:Math.min(scrollY + innerHeight * 0.75, document.documentElement.scrollHeight), behavior:'instant'})")
+        await page.wait_for_timeout(POST_SCROLL_STEP_DELAY_MS)
+    else:
+        raise RuntimeError("Full-page scroll step bound reached")
+
+    image_deadline = min(deadline, asyncio.get_running_loop().time() + POST_SCROLL_IMAGE_WAIT_MS / 1000)
+    while any(i["rendered"] and not i["complete"] for i in snapshot["images"]):
+        if asyncio.get_running_loop().time() >= image_deadline:
+            break
+        await page.wait_for_timeout(POST_SCROLL_STEP_DELAY_MS)
+        snapshot = await inspect()
+    final = await inspect()
+    canonical = await page.evaluate("() => document.querySelector('link[rel=canonical]')?.href")
+    if page.url != target or canonical != PRODUCTION + path or not final["atBottom"]:
+        raise RuntimeError("Post-scroll target or full-page coverage changed")
+    return {"started_at": started_at, "completed_at": now(), "audit_complete": True,
+        "phase": "Read-only full-page scroll after initial LCP/CLS observer shutdown",
+        "included_in_initial_lcp_cls": False, "scroll_checkpoints": checkpoints,
+        "maximum_horizontal_overflow_px": max_page_overflow,
+        "overflow_elements_at_max": overflow_elements_at_max,
+        "caption_overflow_indexes": sorted(caption_overflow_indexes),
+        "caption_overflow_count": len(caption_overflow_indexes),
+        "rendered_caption_count": sum(c["rendered"] for c in final["captions"]),
+        "rendered_image_count": sum(i["rendered"] for i in final["images"]),
+        "rendered_images_not_seen_in_viewport": [i["index"] for i in final["images"]
+            if i["rendered"] and i["index"] not in seen_images],
+        "broken_rendered_image_count": sum(i["rendered"] and i["complete"] and
+            i["naturalWidth"] == 0 for i in final["images"]),
+        "pending_rendered_image_count": sum(i["rendered"] and not i["complete"]
+            for i in final["images"]),
+        "seen_image_indexes": sorted(seen_images), "final_layout": final}
 
 
 def now():
@@ -146,6 +266,8 @@ async def sample(pw, chrome, out_dir, mode, path, round_no):
     result = {"key": key, "mode": mode, "path": path, "run": round_no,
               "started_at": now(), "requested_url": target,
               "page_error_count": 0, "image_error_count": 0,
+              "error_count_scope": "Whole sample, including separate post-initial scroll audit",
+              "measurement_phase": "initial_load",
               "authentication_header_policy": "Exact immutable Preview origin only"}
     browser = None
     token = None
@@ -228,6 +350,19 @@ async def sample(pw, chrome, out_dir, mode, path, round_no):
                                                      for i in metrics["images"])
         if result["lcp_ms"] is None or metrics["errors"] or interception_errors:
             raise RuntimeError("Incomplete browser measurement")
+        result["initial_image_error_count"] = result["image_error_count"]
+        result["initial_page_error_count"] = result["page_error_count"]
+        # Freeze the original initial-load metrics before the first scroll.
+        await page.evaluate("() => window.__mobileQAStop()")
+        result["measurement_phase"] = "post_initial_scroll"
+        result["post_scroll"] = await audit_full_page(page, target, path)
+        result["post_scroll"]["image_error_count"] = (
+            result["image_error_count"] - result["initial_image_error_count"])
+        result["post_scroll"]["page_error_count"] = (
+            result["page_error_count"] - result["initial_page_error_count"])
+        if interception_errors:
+            raise RuntimeError("Post-scroll interception incomplete")
+        result["measurement_phase"] = "complete"
         result["success"] = True
     except Exception as error:
         result["success"] = False
@@ -252,6 +387,7 @@ def summarize(results):
             samples = [r for r in results if r["path"] == path and r["mode"] == mode and r["success"]]
             lcps = [r["lcp_ms"] for r in samples]
             shifts = [r["cls"] for r in samples]
+            audits = [r["post_scroll"] for r in samples]
             row[mode] = {"successful_samples": len(samples), "lcp_ms": lcps, "cls": shifts,
                 "lcp_median_ms": statistics.median(lcps) if lcps else None,
                 "cls_median": statistics.median(shifts) if shifts else None,
@@ -259,7 +395,20 @@ def summarize(results):
                 "image_error_count": sum(r["image_error_count"] for r in samples),
                 "broken_image_count": sum(r["broken_image_count"] for r in samples),
                 "pending_viewport_image_count": sum(r["pending_viewport_image_count"] for r in samples),
-                "page_error_count": sum(r["page_error_count"] for r in samples)}
+                "page_error_count": sum(r["page_error_count"] for r in samples),
+                "initial_image_error_count": sum(r["initial_image_error_count"] for r in samples),
+                "initial_page_error_count": sum(r["initial_page_error_count"] for r in samples),
+                "post_scroll": {
+                    "completed_audits": sum(a["audit_complete"] for a in audits),
+                    "maximum_horizontal_overflow_px": max(
+                        (a["maximum_horizontal_overflow_px"] for a in audits), default=None),
+                    "caption_overflow_count": sum(a["caption_overflow_count"] for a in audits),
+                    "rendered_caption_counts": [a["rendered_caption_count"] for a in audits],
+                    "rendered_image_counts": [a["rendered_image_count"] for a in audits],
+                    "broken_rendered_image_count": sum(a["broken_rendered_image_count"] for a in audits),
+                    "pending_rendered_image_count": sum(a["pending_rendered_image_count"] for a in audits),
+                    "image_error_count": sum(a["image_error_count"] for a in audits),
+                    "page_error_count": sum(a["page_error_count"] for a in audits)}}
         before, after = row["production"], row["preview"]
         if before["lcp_median_ms"] and after["lcp_median_ms"]:
             row["lcp_median_change_ms"] = after["lcp_median_ms"] - before["lcp_median_ms"]
@@ -269,6 +418,10 @@ def summarize(results):
     successful = sum(r["success"] for r in results)
     return {"completed_at": now(), "requested_samples": EXPECTED_SAMPLES, "observed_samples": len(results),
             "successful_samples": successful, "all_samples_complete": successful == EXPECTED_SAMPLES,
+            "target_commit": TARGET_SHA, "deployment_id": DEPLOYMENT_ID,
+            "production": PRODUCTION, "immutable_preview": PREVIEW,
+            "initial_lcp_cls_scope": "10 seconds after DOMContentLoaded, before any scroll",
+            "post_scroll_scope": "Separate read-only full-page layout and image audit; excluded from initial LCP/CLS",
             "groups": groups, "release_gate": "Manual review of complete paired results required; execution success is not release approval"}
 
 
@@ -282,14 +435,19 @@ def report_summary(out_dir, summary):
         lines = ["## Mobile QA measurements", "",
                  f"Target commit: `{TARGET_SHA}`", "",
                  f"Successful samples: {summary['successful_samples']}/{EXPECTED_SAMPLES}", "",
-                 "| Path | Mode | Samples | Median LCP (ms) | Max CLS | Image errors |",
-                 "|---|---|---:|---:|---:|---:|"]
+                 "| Path | Mode | Samples | Initial median LCP (ms) | Initial max CLS | Full-page overflow (px) | Caption overflows | Broken / pending images after scroll |",
+                 "|---|---|---:|---:|---:|---:|---:|---:|"]
         for group in summary["groups"]:
             for mode in ("production", "preview"):
                 row = group[mode]
+                audit = row["post_scroll"]
                 lines.append(f"| {group['path']} | {mode} | {row['successful_samples']} | "
-                             f"{row['lcp_median_ms']} | {row['cls_max']} | {row['image_error_count']} |")
+                             f"{row['lcp_median_ms']} | {row['cls_max']} | "
+                             f"{audit['maximum_horizontal_overflow_px']} | {audit['caption_overflow_count']} | "
+                             f"{audit['broken_rendered_image_count']} / {audit['pending_rendered_image_count']} |")
         lines += ["", "Review full paired values and variability before deciding the release gate.",
+                  "Initial LCP/CLS observers are stopped before the separate read-only full-page scroll audit.",
+                  "Image and JavaScript errors are separated by phase in the summary JSON.",
                   "No artifact/cache upload or paid measurement API was used.", ""]
         with open(summary_path, "a", encoding="utf-8") as file:
             file.write("\n".join(lines))
@@ -308,9 +466,14 @@ async def run(args):
         "viewport": {"width": 390, "height": 844}, "dpr": 1, "cpu_slowdown": 4,
         "network": {"latency_ms": 150, "download_bps": 1600000, "upload_bps": 750000},
         "observe_ms_after_domcontentloaded": OBSERVE_MS, "fresh_browser_each_sample": True,
+        "post_initial_scroll_audit": {"maximum_ms": POST_SCROLL_MAX_MS,
+            "maximum_steps": POST_SCROLL_MAX_STEPS, "step_delay_ms": POST_SCROLL_STEP_DELAY_MS,
+            "maximum_image_wait_ms": POST_SCROLL_IMAGE_WAIT_MS,
+            "overflow_tolerance_px": OVERFLOW_TOLERANCE_PX,
+            "included_in_initial_lcp_cls": False, "clicks_or_extra_navigations": False},
         "cache_disabled": True, "service_workers_blocked": True,
         "order": "Odd rounds production then preview; even rounds preview then production, for each path",
-        "limitations": "Lab comparison only; 10-second post-DOM observation, no interactions or field CWV"})
+        "limitations": "Lab comparison only; initial 10-second post-DOM LCP/CLS followed by separate read-only scroll checks, not field CWV"})
     results = []
     async with async_playwright() as pw:
         for round_no in range(1, ROUNDS + 1):
@@ -320,8 +483,19 @@ async def run(args):
                     result = await sample(pw, chrome, args.out_dir, mode, path, round_no)
                     results.append(result)
                     write_json(args.out_dir / "results.json", results)
-                    print(json.dumps({k: result.get(k) for k in
-                          ("key", "status", "success", "lcp_ms", "cls", "error_class")}), flush=True)
+                    sample_log = {k: result.get(k) for k in
+                        ("key", "status", "success", "lcp_ms", "cls", "measurement_phase", "error_class")}
+                    if result.get("post_scroll"):
+                        audit = result["post_scroll"]
+                        sample_log["post_scroll"] = {k: audit[k] for k in
+                            ("audit_complete", "maximum_horizontal_overflow_px", "caption_overflow_count",
+                             "caption_overflow_indexes", "rendered_caption_count", "broken_rendered_image_count",
+                             "pending_rendered_image_count", "rendered_image_count",
+                             "rendered_images_not_seen_in_viewport", "image_error_count", "page_error_count")}
+                        sample_log["post_scroll"]["scroll_checkpoint_count"] = len(audit["scroll_checkpoints"])
+                        sample_log["post_scroll"]["seen_image_count"] = len(audit["seen_image_indexes"])
+                        sample_log["post_scroll"]["overflow_elements_at_max"] = audit["overflow_elements_at_max"][:8]
+                    print(json.dumps(sample_log), flush=True)
                     if not result["success"]:
                         report_summary(args.out_dir, summarize(results))
                         return 1  # Fail closed; no reauthentication loops or alternative routes.
