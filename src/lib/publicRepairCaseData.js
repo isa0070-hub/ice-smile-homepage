@@ -2,11 +2,10 @@ import "server-only";
 
 import { unstable_cache } from "next/cache";
 import { supabase } from "@/lib/supabase";
+import { applyRepairCasePublicPresentation } from "./repairCasePublicFacts.js";
 
 export const PUBLIC_REPAIR_CASES_CACHE_TAG = "public-repair-cases";
 
-const RELATED_FIELDS =
-  "id,slug,title,image_url,alt_text,branch,category,device,model,seo_keyword,symptom,created_at";
 const RELATED_FILTER_FIELDS = new Set(["device", "category", "branch"]);
 
 function databaseError(context, error) {
@@ -64,7 +63,9 @@ const getCachedRelatedRepairCaseRows = unstable_cache(
 
     const { data, error } = await supabase
       .from("repair_cases")
-      .select(RELATED_FIELDS)
+      // At most four rows: include the body and optional modification date so
+      // reviewed facts are never applied on a slug alone or after a later edit.
+      .select("*")
       .eq(field, value)
       .neq("id", excludedId)
       .order("created_at", { ascending: false })
@@ -87,7 +88,8 @@ export async function getPublicRepairCaseBySlug(slug) {
   const normalizedSlug = String(slug || "").trim();
 
   if (!normalizedSlug) return null;
-  return getCachedRepairCaseBySlug(normalizedSlug);
+  const item = await getCachedRepairCaseBySlug(normalizedSlug);
+  return applyRepairCasePublicPresentation(item);
 }
 
 export async function getPublicRepairCaseImages(repairCaseId) {
@@ -103,5 +105,6 @@ export async function getPublicRelatedRepairCaseRows(
   const normalizedValue = String(value || "").trim();
 
   if (!normalizedValue) return [];
-  return getCachedRelatedRepairCaseRows(field, normalizedValue, excludedId);
+  const items = await getCachedRelatedRepairCaseRows(field, normalizedValue, excludedId);
+  return items.map(applyRepairCasePublicPresentation);
 }

@@ -7,12 +7,22 @@ import {
   getRepairServiceSlugs,
 } from "@/lib/repairServices";
 import {
+  decodePublicRepairCaseSlug,
   getPublicRepairCasePath,
   isPublicRepairCaseSlug,
 } from "@/lib/publicRepairCases";
 import { getOrganizationJsonLd } from "@/lib/siteSeo";
 import { getLegacyRepairCaseTitle } from "@/lib/legacyRepairCasePresentation";
 import { branchOffersRepairService } from "@/lib/branchServiceCards";
+import {
+  getServiceCaseGroups,
+  getServiceEvidenceSlugs,
+  matchesServiceCase,
+} from "@/lib/repairServiceCases";
+import {
+  applyRepairCasePublicPresentation,
+  getRepairCasePublicFacts,
+} from "@/lib/repairCasePublicFacts";
 import {
   branchSeo,
   getBranchCanonicalUrl,
@@ -24,12 +34,6 @@ import {
 export const revalidate = 1800;
 
 const baseUrl = "https://www.ismileagain.co.kr";
-
-const productFamilyTerms = {
-  iphone: ["아이폰", "iphone"],
-  ipad: ["아이패드", "ipad"],
-  macbook: ["맥북", "macbook"],
-};
 
 const contactDeviceSlugs = new Set([
   "iphone",
@@ -96,54 +100,55 @@ function getBranchContactHref(branchSlug, serviceSlug) {
   return `/contact?${params.toString()}`;
 }
 
-function getProductFamilies(text) {
-  const normalizedText = String(text || "").toLocaleLowerCase("ko-KR");
-
-  return Object.entries(productFamilyTerms)
-    .filter(([, terms]) => terms.some((term) => normalizedText.includes(term)))
-    .map(([family]) => family);
+async function getRecentServiceCases(service) {
+  if (service.showRecentCases === false) return { rows: [], available: true };
+  try {
+    const { data, error } = await supabase
+      .from("repair_cases")
+      .select("id, slug, title, image_url, alt_text, branch, device, model, symptom, created_at")
+      .eq("category", service.category)
+      .not("slug", "is", null)
+      .neq("slug", "")
+      .order("created_at", { ascending: false })
+      .limit(120);
+    if (error) throw error;
+    return { rows: data || [], available: true };
+  } catch (error) {
+    console.error("repair service cases error:", error);
+    return { rows: [], available: false };
+  }
 }
 
-function matchesServiceCase(item, service) {
-  const caseTerms = service?.caseTerms || [];
-  const targetFamily = productFamilyTerms[service?.slug] ? service.slug : null;
-
-  if (caseTerms.length === 0) return true;
-
-  const deviceText = [item?.device, item?.model]
-    .filter(Boolean)
-    .join(" ")
-    .toLocaleLowerCase("ko-KR");
-
-  const widerText = [item?.title, item?.symptom]
-    .filter(Boolean)
-    .join(" ")
-    .toLocaleLowerCase("ko-KR");
-
-  const includesCaseTerm = (text) =>
-    caseTerms.some((term) =>
-      text.includes(String(term).toLocaleLowerCase("ko-KR"))
-    );
-
-  if (targetFamily) {
-    const metadataFamilies = getProductFamilies(deviceText);
-
-    if (metadataFamilies.length > 0) {
-      return (
-        metadataFamilies.length === 1 && metadataFamilies[0] === targetFamily
-      );
-    }
-
-    // 기기·모델 정보가 비어 있는 오래된 사례는 제목·증상에서 한 제품군만
-    // 분명히 식별될 때만 보완한다. 서로 다른 제품군이 함께 있으면 제외한다.
-    const widerFamilies = getProductFamilies(widerText);
-    return widerFamilies.length === 1 && widerFamilies[0] === targetFamily;
+async function getServiceEvidenceCases(service) {
+  const slugs = getServiceEvidenceSlugs(service);
+  if (!slugs.length) return [];
+  try {
+    // Only the few linked evidence records need their complete body. Keep the
+    // larger recent-case query light and do not infer facts from a slug alone.
+    const { data, error } = await supabase
+      .from("repair_cases")
+      .select("*")
+      .in("slug", slugs);
+    if (error) throw error;
+    return (data || [])
+      .filter((item) => isPublicRepairCaseSlug(item?.slug) && matchesServiceCase(item, service))
+      .map(applyRepairCasePublicPresentation);
+  } catch (error) {
+    console.error("repair service evidence error:", error);
+    return [];
   }
+}
 
-  if (includesCaseTerm(deviceText)) return true;
-
-  // 위 기기별 허브 외의 품목은 기존 용어 기반 보완 필터를 유지한다.
-  return !deviceText && includesCaseTerm(widerText);
+function getEvidenceRows(item) {
+  const facts = getRepairCasePublicFacts(item);
+  if (!facts) return [];
+  return [
+    ["기기", facts.model],
+    ["접수 지점", item.branch],
+    ["접수 증상", facts.symptom],
+    ["진행한 작업", facts.repairAction],
+    ["확인 결과", facts.verification],
+  ].filter(([, value]) => value);
 }
 
 export function generateStaticParams() {
@@ -212,35 +217,22 @@ export default async function RepairServicePage({ params }) {
   }
 
   const showRecentCases = service.showRecentCases !== false;
-  let repairCases = [];
-  let caseDataAvailable = true;
-
-  if (showRecentCases) {
-    try {
-      const { data, error } = await supabase
-        .from("repair_cases")
-        .select(
-          "id, slug, title, image_url, alt_text, branch, device, model, symptom, created_at"
-        )
-        .eq("category", service.category)
-        .not("slug", "is", null)
-        .neq("slug", "")
-        .order("created_at", { ascending: false })
-        .limit(120);
-
-      if (error) {
-        console.error("repair service cases error:", error);
-        caseDataAvailable = false;
-      } else {
-        repairCases = data || [];
-      }
-    } catch (error) {
-      console.error("repair service cases exception:", error);
-      caseDataAvailable = false;
-    }
-  }
-
-  const activeBranches = await getActiveServiceBranches(service.slug);
+  const [recentCases, evidenceCases, activeBranches] = await Promise.all([
+    getRecentServiceCases(service),
+    getServiceEvidenceCases(service),
+    getActiveServiceBranches(service.slug),
+  ]);
+  const caseDataAvailable = recentCases.available;
+  const evidenceBySlug = new Map(evidenceCases.map((item) => [item.slug, item]));
+  const focusCases = (service.focusCases || []).map((section) => ({
+    ...section,
+    links: section.links.map((link) => {
+      const evidenceSlug = link.href.startsWith("/repair-cases/")
+        ? decodePublicRepairCaseSlug(link.href.slice("/repair-cases/".length)) : "";
+      const evidence = evidenceBySlug.get(evidenceSlug);
+      return { ...link, rows: evidence ? getEvidenceRows(evidence) : [] };
+    }),
+  }));
 
   const canonicalUrl = `${baseUrl}/repair-services/${service.slug}`;
 
@@ -281,6 +273,14 @@ export default async function RepairServicePage({ params }) {
         provider: {
           "@id": `${baseUrl}/#organization`,
         },
+        ...(evidenceCases.length ? {
+          subjectOf: evidenceCases.map((item) => ({
+            "@type": "Article",
+            "@id": `${baseUrl}${getPublicRepairCasePath(item.slug)}#article`,
+            url: `${baseUrl}${getPublicRepairCasePath(item.slug)}`,
+            headline: getLegacyRepairCaseTitle(item.slug, item.title) || item.title,
+          })),
+        } : {}),
         availableChannel: activeBranches.map(({ seo }) => ({
           "@type": "ServiceChannel",
           serviceLocation: {
@@ -289,16 +289,28 @@ export default async function RepairServicePage({ params }) {
           serviceUrl: getBranchCanonicalUrl(seo),
         })),
       },
+      ...(focusCases.some(({ title }) => title.endsWith("?")) ? [{
+        "@type": "FAQPage",
+        "@id": `${canonicalUrl}#faq`,
+        mainEntity: focusCases.filter(({ title }) => title.endsWith("?")).map((section) => ({
+          "@type": "Question",
+          name: section.title,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: [
+              section.description,
+              ...section.links.flatMap(({ rows }) => rows.map(([label, value]) => `${label}: ${value}`)),
+            ].join(" "),
+          },
+        })),
+      }] : []),
     ],
   };
 
-  const cases = (repairCases || [])
-    .filter(
-      (item) =>
-        isPublicRepairCaseSlug(item?.slug) &&
-        matchesServiceCase(item, service)
-    )
-    .slice(0, 6);
+  const caseGroups = getServiceCaseGroups(
+    recentCases.rows.map((item) => evidenceBySlug.get(item.slug) || item), service,
+  );
+  const hasRecentCases = caseGroups.some((group) => group.cases.length > 0);
   const caseArchiveHref =
     service.caseArchive?.href ||
     `/repair-cases?category=${encodeURIComponent(service.category)}`;
@@ -434,16 +446,28 @@ export default async function RepairServicePage({ params }) {
           </section>
         )}
 
-        {service.focusCases?.map(({ title, description, links }) => (
+        {focusCases.map(({ title, description, links }) => (
           <section key={title} style={styles.focusCase}>
             <p style={styles.sectionLabel}>수리사례로 보는 점검 기준</p>
             <h2 style={styles.focusCaseTitle}>{title}</h2>
             <p style={styles.paragraph}>{description}</p>
 
-            {links.map(({ href, label }) => (
-              <Link key={href} href={href} style={styles.focusCaseLink}>
-                {label}
-              </Link>
+            {links.map(({ href, label, rows }) => (
+              <div key={href}>
+                <Link href={href} style={styles.focusCaseLink}>
+                  {label}
+                </Link>
+                {rows.length > 0 && (
+                  <dl style={styles.evidenceList}>
+                    {rows.map(([name, value]) => (
+                      <div key={name} style={styles.evidenceRow}>
+                        <dt style={styles.evidenceLabel}>{name}</dt>
+                        <dd style={styles.evidenceValue}>{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </div>
             ))}
           </section>
         ))}
@@ -455,8 +479,8 @@ export default async function RepairServicePage({ params }) {
               <p style={styles.sectionLabel}>실제 작업 사례</p>
               <h2 style={styles.sectionTitle}>
                 {showRecentCases
-                  ? `최근 ${service.name} 수리사례`
-                  : `${service.name} 수리사례`}
+                  ? `최근 ${service.name.replace(/ 수리$/, "")} 수리사례`
+                  : `${service.name.replace(/ 수리$/, "")} 수리사례`}
               </h2>
             </div>
 
@@ -468,14 +492,20 @@ export default async function RepairServicePage({ params }) {
             </Link>
           </div>
 
-          {showRecentCases && cases.length > 0 ? (
-            <div style={styles.caseGrid}>
-              {cases.map((item) => {
+          {showRecentCases && hasRecentCases ? (
+            <div>
+            {caseGroups.filter((group) => group.cases.length > 0).map((group) => (
+            <div key={group.key} style={styles.caseGroup}>
+              {group.title && <h3 style={styles.cardTitle}>{group.title}</h3>}
+              <div style={styles.caseGrid}>
+              {group.cases.map((item) => {
                 const reviewedTitle = getLegacyRepairCaseTitle(
                   item.slug,
                   item.title,
                 );
                 const displayTitle = reviewedTitle || item.title;
+                const CaseHeading = group.title ? "h4" : "h3";
+                const facts = getRepairCasePublicFacts(item);
 
                 return (
                   <Link
@@ -503,10 +533,10 @@ export default async function RepairServicePage({ params }) {
                       <div style={styles.caseBody}>
                         <p style={styles.caseMeta}>
                           {item.branch || "아이스마일어게인"}
-                          {item.model ? ` · ${item.model}` : ""}
+                          {(facts?.model || item.model) ? ` · ${facts?.model || item.model}` : ""}
                         </p>
 
-                        <h3 style={styles.caseTitle}>{displayTitle}</h3>
+                        <CaseHeading style={styles.caseTitle}>{displayTitle}</CaseHeading>
 
                         {item.symptom && (
                           <p style={styles.caseSymptom}>
@@ -518,6 +548,9 @@ export default async function RepairServicePage({ params }) {
                   </Link>
                 );
               })}
+              </div>
+            </div>
+            ))}
             </div>
           ) : showRecentCases ? (
             <div style={styles.emptyCard}>
@@ -801,6 +834,34 @@ const styles = {
     textUnderlineOffset: "4px",
   },
 
+  evidenceList: {
+    margin: "18px 0 0",
+    padding: "16px 18px",
+    border: "1px solid #e2e8f0",
+    borderRadius: "12px",
+    background: "#ffffff",
+    lineHeight: 1.7,
+  },
+
+  evidenceRow: {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: "4px 16px",
+    padding: "5px 0",
+  },
+
+  evidenceLabel: {
+    flex: "0 0 84px",
+    fontWeight: 800,
+  },
+
+  evidenceValue: {
+    flex: "1 1 220px",
+    margin: 0,
+    color: "#334155",
+    overflowWrap: "anywhere",
+  },
+
   buttonWrap: {
     display: "flex",
     gap: "10px",
@@ -860,6 +921,10 @@ const styles = {
     gridTemplateColumns:
       "repeat(auto-fit, minmax(260px, 1fr))",
     gap: "22px",
+  },
+
+  caseGroup: {
+    marginBottom: "30px",
   },
 
   caseLink: {

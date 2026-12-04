@@ -37,6 +37,9 @@ import {
   findRepresentativeDetailImage,
   getUniqueRepairCaseImageUrls,
 } from "@/lib/repairCasePresentation";
+import {
+  getRepairCasePublicFacts,
+} from "@/lib/repairCasePublicFacts";
 
 const BASE_URL = "https://www.ismileagain.co.kr";
 export const revalidate = 3600;
@@ -249,6 +252,9 @@ function makeConsultTitle(item) {
   return `${deviceModel} ${keyword} 방문 전 상담 안내`;
 }
 function makeDeviceModelText(item) {
+  const publicFacts = getRepairCasePublicFacts(item);
+  if (publicFacts?.model) return publicFacts.model;
+
   const device = cleanText(item?.device);
   const model = cleanText(item?.model);
 
@@ -513,6 +519,11 @@ function findRepairAction(item) {
 }
 
 function makeMetaKeyword(item) {
+  const publicFacts = getRepairCasePublicFacts(item);
+  if (publicFacts) {
+    return publicFacts.repairAction || "기기 수리";
+  }
+
   const preferredAction = buildRepairCaseActionLabel({
     branch: item?.branch,
     device: item?.device,
@@ -607,6 +618,9 @@ function makeDescription(item) {
     return "아이스마일어게인 수리사례 상세페이지입니다. 아이폰, 아이패드, 맥북, 서피스, 레노버 수리 사례를 확인해보세요.";
   }
 
+  const publicFacts = getRepairCasePublicFacts(item);
+  if (publicFacts?.description) return publicFacts.description;
+
   const factualDescription = makeFactualCaseDescription(item);
 
   if (factualDescription) {
@@ -639,8 +653,29 @@ function makeFaqItems(item, phoneNumber, talkUrl = "") {
   const contactMethod = [phoneNumber, talkUrl ? "네이버톡톡" : "", "온라인 문의"]
     .filter(Boolean)
     .join(" 또는 ");
+  const publicFacts = getRepairCasePublicFacts(item);
+  const caseQuestions = [];
+
+  if (publicFacts?.symptom || publicFacts?.repairAction) {
+    const facts = [
+      publicFacts.symptom ? `접수 증상: ${publicFacts.symptom}` : "",
+      publicFacts.repairAction ? `진행 작업: ${publicFacts.repairAction}` : "",
+    ].filter(Boolean);
+    caseQuestions.push({
+      question: `이 ${deviceModel} 사례에서 어떤 증상과 작업이 기록되었나요?`,
+      answer: facts.join(". ") + ".",
+    });
+  }
+
+  if (publicFacts?.verification) {
+    caseQuestions.push({
+      question: `이 ${deviceModel} 사례의 작업 후 확인 결과는 무엇인가요?`,
+      answer: publicFacts.verification,
+    });
+  }
 
   return [
+    ...caseQuestions,
     {
       question: `${deviceModel} ${keyword} 가능 여부는 어떻게 확인하나요?`,
       answer: `${branch} 방문 전 ${contactMethod}로 모델명과 증상 사진을 보내주시면 ${keyword} 가능 여부와 예상 비용, 소요 시간을 확인해드립니다.`,
@@ -666,6 +701,12 @@ function makeJsonLd({ item, detailImages = [], phoneNumber, talkUrl = "" }) {
   const displayTitle = makeDisplayTitle(item);
   const deviceModel = makeDeviceModelText(item);
   const displayKeyword = makeMetaKeyword(item);
+  const publicFacts = getRepairCasePublicFacts(item);
+  const storedModifiedAt = item.updated_at || item.created_at;
+  const dateModified = publicFacts?.reviewed &&
+    (!storedModifiedAt || Date.parse(publicFacts.reviewedAtIso) > Date.parse(storedModifiedAt))
+    ? publicFacts.reviewedAtIso
+    : storedModifiedAt;
   const providerEntity = branchInfo
     ? getBranchLocalBusinessJsonLd(branchInfo.seo)
     : {
@@ -719,7 +760,7 @@ function makeJsonLd({ item, detailImages = [], phoneNumber, talkUrl = "" }) {
         description,
         image: imageUrls.length > 0 ? imageUrls : undefined,
         datePublished: item.created_at,
-        dateModified: item.updated_at || item.created_at,
+        dateModified,
         mainEntityOfPage: canonicalUrl,
         author: {
           "@type": "Organization",
@@ -1080,11 +1121,16 @@ export default async function RepairCaseDetailPage({ params }) {
   const hasStructuredContent =
     processSections.length > 0 || Boolean(closingSection?.content);
   const factualCase = getFactualCaseSections(item);
+  const publicFacts = getRepairCasePublicFacts(item);
   const summarySymptom = cleanRepairCaseText(
-    factualCase.byRole.intake?.content || item.symptom,
+    publicFacts
+      ? publicFacts.symptom
+      : factualCase.byRole.intake?.content || item.symptom,
   );
   const summaryVerification = cleanRepairCaseText(
-    factualCase.byRole.verification?.content,
+    publicFacts
+      ? publicFacts.verification
+      : factualCase.byRole.verification?.content,
   );
   const representativeDetailImage = findRepresentativeDetailImage(
     item.image_url,
