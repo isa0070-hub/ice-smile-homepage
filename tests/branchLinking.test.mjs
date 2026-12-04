@@ -10,9 +10,9 @@ import {
 
 test("Gangbyeon core search identity is preserved", () => {
   const branch = branchSeo.gangbyeon;
-  assert.equal(branch.title, "강변아이폰수리·강변아이패드수리 | 아이스마일어게인 강변역점");
+  assert.equal(branch.title, "강변아이폰수리·강변아이패드수리 | 아이스마일어게인 강변점");
   assert.equal(branch.h1, "강변아이폰수리·강변아이패드수리");
-  assert.equal(branch.name, "아이스마일어게인 강변역점");
+  assert.equal(branch.name, "아이스마일어게인 강변점");
   assert.equal(branch.phone, "02-3424-5295");
   assert.equal(getBranchCanonicalUrl(branch), "https://www.ismileagain.co.kr/branches/gangbyeon");
   assert.equal(branch.naverMap, "https://map.naver.com/p/entry/place/31476004");
@@ -30,7 +30,7 @@ test("Nearby area directions point to the real Gangbyeon branch", () => {
 test("Gangbyeon keeps visible hours without publishing inaccurate recurring hours", () => {
   assert.equal(
     branchSeo.gangbyeon.businessHours.weekdays,
-    "월요일~토요일 10:30~19:00",
+    "월요일~금요일 10:30~19:00 / 토요일 10:00~18:00",
   );
   assert.match(branchSeo.gangbyeon.businessHours.closed, /둘째·넷째 화요일 휴무/);
 

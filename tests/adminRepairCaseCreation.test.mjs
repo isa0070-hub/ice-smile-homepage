@@ -22,15 +22,19 @@ const editPageSource = readFileSync(
   "utf8",
 );
 
-test("repair-case creation keeps SEO facts separate from optional rich content", () => {
+test("repair-case creation stores short facts separately from optional detailed sections", () => {
   assert.match(createPageSource, /const \[stageDetails, setStageDetails\]/u);
   assert.match(createPageSource, /const \[extraSections, setExtraSections\]/u);
   assert.match(createPageSource, /const \[closingSection, setClosingSection\]/u);
   assert.match(createPageSource, /composeRepairCaseContentSections/u);
   assert.match(createPageSource, /content_sections:\s*contentSections/u);
   assert.match(createPageSource, /repair_content:\s*introContent/u);
-  assert.match(createPageSource, /검색용 상세 본문/u);
-  assert.match(createPageSource, /단계별 상세 설명/u);
+  // The stage-card redesign removed the old section headings. Keep checking
+  // the detail-input connection and persisted fields instead of obsolete copy.
+  assert.match(
+    createPageSource,
+    /handleStageDetailChange\(stage\.key, event\.target\.value\)/u,
+  );
   assert.match(createPageSource, /과정 구간 추가/u);
   assert.match(createPageSource, /마무리 구간 추가/u);
 });
@@ -44,7 +48,6 @@ test("content quality guidance stays non-blocking while incomplete added section
   assert.doesNotMatch(canSubmitBlock, /contentQuality/u);
   assert.match(canSubmitBlock, /supplementarySectionErrors\.length === 0/u);
   assert.match(createPageSource, /네이버가 정한 최소 글자 수는 없습니다/u);
-  assert.match(createPageSource, /상세 본문이 짧아도 등록할 수 있습니다/u);
   assert.match(createPageSource, /setStageDetails\(\{\}\)/u);
   assert.match(createPageSource, /setExtraSections\(\[\]\)/u);
   assert.match(createPageSource, /setClosingSection\(null\)/u);

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { REVIEWED_MACBOOK_13_PHOTO_TEXT } from "./reviewedMacbook13PhotoText.js";
 import {
   buildRepairCaseActionLabel,
   buildRepairCaseSearchSummary,
@@ -188,6 +189,7 @@ const REVIEWED_CASES = Object.freeze({
       ["Magsafe/Type-C 충전 전압", "충전 상태"],
     ],
     imageTextReplacements: [["맥북프로13인지", "맥북프로13인치"]],
+    reviewedPhotoText: REVIEWED_MACBOOK_13_PHOTO_TEXT,
     facts: {
       model: "맥북 프로 13인치",
       symptom: "커피 침수 후 키보드 일부 키 입력 불량",
@@ -429,16 +431,38 @@ function replaceReviewedText(value, replacements) {
 }
 
 /** Correct only reviewed photo text; preserve cached rows and image identity. */
-export function applyRepairCasePublicImagePresentation(item, images) {
-  const replacements = reviewedProfile(item)?.imageTextReplacements;
+export function applyRepairCasePublicImagePresentation(item, images, formatters = {}) {
+  const profile = reviewedProfile(item);
+  const replacements = profile?.imageTextReplacements;
   if (!replacements?.length || !Array.isArray(images)) return images;
 
-  const corrected = images.map((image) => {
+  const corrected = images.map((image, index) => {
     let result = image;
     for (const field of ["alt_text", "description"]) {
       if (typeof image?.[field] !== "string") continue;
       const text = replaceReviewedText(image[field], replacements);
       if (text !== image[field]) result = { ...result, [field]: text };
+    }
+    // Replaced or reordered photos always invalidate this visual review.
+    // Text must match the raw value or the explicit public-display mode below.
+    const photo = profile.reviewedPhotoText?.details[index];
+    if (!photo || result?.image_url !== photo.image_url) return result;
+
+    const matchesRawText = result.alt_text === photo.before.alt_text &&
+      result.description === photo.before.description;
+    // Two observed legacy ALTs lose adjacent words in the existing page
+    // formatter. For those rows only, match both exact public display values.
+    // An edit that formats to the same display text is intentionally equivalent;
+    // this branch does not claim to protect invisible raw-text differences.
+    const matchesPublishedText = photo.matchPublishedText === true &&
+      typeof result.alt_text === "string" &&
+      typeof result.description === "string" &&
+      typeof formatters?.formatAlt === "function" &&
+      typeof formatters?.formatCaption === "function" &&
+      formatters.formatAlt(result.alt_text) === photo.before.alt_text &&
+      formatters.formatCaption(result.description) === photo.before.description;
+    if (matchesRawText || matchesPublishedText) {
+      result = { ...result, ...photo.after };
     }
     return result;
   });
@@ -495,6 +519,11 @@ export function applyRepairCasePublicPresentation(item) {
   if (profile?.imageTextReplacements?.length && typeof result.alt_text === "string") {
     const altText = replaceReviewedText(result.alt_text, profile.imageTextReplacements);
     if (altText !== result.alt_text) result = { ...result, alt_text: altText };
+  }
+  const hero = profile?.reviewedPhotoText?.hero;
+  if (hero && result.image_url === hero.image_url &&
+      result.alt_text === hero.before.alt_text) {
+    result = { ...result, alt_text: hero.after.alt_text };
   }
 
   const facts = getRepairCasePublicFacts(result);

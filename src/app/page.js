@@ -9,6 +9,7 @@ import {
 } from "@/lib/publicRepairCases";
 import {
   branchSeo,
+  getBranchDisplayName,
   getBranchLocalBusinessJsonLd,
 } from "@/lib/branchSeo";
 import {
@@ -435,7 +436,7 @@ export default async function Home() {
                       />
 
                       <h3>{displayTitle}</h3>
-                      <p>{item.branch}</p>
+                      <p>{getBranchDisplayName(item.branch)}</p>
                     </div>
                   </Link>
                 );
@@ -476,21 +477,21 @@ export default async function Home() {
       </section>
 
       <section style={{ ...sectionStyle, background: "#f1f5f9" }}>
-        <h2 style={titleStyle}>강변역점 · 선릉점 · 신도림점 지점안내</h2>
+        <h2 style={titleStyle}>강변점 · 선릉점 · 신도림점 지점안내</h2>
 
         <div style={gridStyle}>
           <div style={cardStyle}>
             <Link href="/branches/gangbyeon">
               <OptimizedImage
                 src="/images/gangbyeon-branch.jpg"
-                alt="아이스마일어게인 강변역점 강변테크노마트 지점 이미지"
+                alt="아이스마일어게인 강변점 강변테크노마트 지점 이미지"
                 height={180}
               />
             </Link>
 
             <h3>
               <Link href="/branches/gangbyeon" style={branchTitleLinkStyle}>
-                강변역점
+                강변점
               </Link>
             </h3>
             <p>서울특별시 광진구 광나루로56길 85</p>

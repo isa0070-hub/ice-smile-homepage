@@ -27,6 +27,7 @@ import {
   branchSeo,
   getBranchCanonicalUrl,
   getBranchDisplayData,
+  getBranchDisplayName,
   getBranchLocalBusinessId,
   getBranchSeoForRecord,
 } from "@/lib/branchSeo";
@@ -144,7 +145,7 @@ function getEvidenceRows(item) {
   if (!facts) return [];
   return [
     ["기기", facts.model],
-    ["접수 지점", item.branch],
+    ["접수 지점", getBranchDisplayName(item.branch)],
     ["접수 증상", facts.symptom],
     ["진행한 작업", facts.repairAction],
     ["확인 결과", facts.verification],
@@ -532,7 +533,7 @@ export default async function RepairServicePage({ params }) {
 
                       <div style={styles.caseBody}>
                         <p style={styles.caseMeta}>
-                          {item.branch || "아이스마일어게인"}
+                          {getBranchDisplayName(item.branch) || "아이스마일어게인"}
                           {(facts?.model || item.model) ? ` · ${facts?.model || item.model}` : ""}
                         </p>
 
