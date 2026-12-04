@@ -187,6 +187,7 @@ const REVIEWED_CASES = Object.freeze({
       ["맥북프로13인지", "맥북프로 13인치"],
       ["Magsafe/Type-C 충전 전압", "충전 상태"],
     ],
+    imageTextReplacements: [["맥북프로13인지", "맥북프로13인치"]],
     facts: {
       model: "맥북 프로 13인치",
       symptom: "커피 침수 후 키보드 일부 키 입력 불량",
@@ -427,6 +428,23 @@ function replaceReviewedText(value, replacements) {
   );
 }
 
+/** Correct only reviewed photo text; preserve cached rows and image identity. */
+export function applyRepairCasePublicImagePresentation(item, images) {
+  const replacements = reviewedProfile(item)?.imageTextReplacements;
+  if (!replacements?.length || !Array.isArray(images)) return images;
+
+  const corrected = images.map((image) => {
+    let result = image;
+    for (const field of ["alt_text", "description"]) {
+      if (typeof image?.[field] !== "string") continue;
+      const text = replaceReviewedText(image[field], replacements);
+      if (text !== image[field]) result = { ...result, [field]: text };
+    }
+    return result;
+  });
+  return corrected.every((image, index) => image === images[index]) ? images : corrected;
+}
+
 function replaceSectionText(value, replacements, depth = 0) {
   if (typeof value === "string") {
     if (depth < 3) {
@@ -472,6 +490,11 @@ export function applyRepairCasePublicPresentation(item) {
     if (repairContent !== item.repair_content || contentSections !== item.content_sections) {
       result = { ...item, repair_content: repairContent, content_sections: contentSections };
     }
+  }
+
+  if (profile?.imageTextReplacements?.length && typeof result.alt_text === "string") {
+    const altText = replaceReviewedText(result.alt_text, profile.imageTextReplacements);
+    if (altText !== result.alt_text) result = { ...result, alt_text: altText };
   }
 
   const facts = getRepairCasePublicFacts(result);

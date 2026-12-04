@@ -38,6 +38,7 @@ import {
   getUniqueRepairCaseImageUrls,
 } from "@/lib/repairCasePresentation";
 import {
+  applyRepairCasePublicImagePresentation,
   getRepairCasePublicFacts,
 } from "@/lib/repairCasePublicFacts";
 
@@ -1088,10 +1089,11 @@ export default async function RepairCaseDetailPage({ params }) {
     ? `/contact?branch=${encodeURIComponent(branchInfo.seo.slug)}`
     : "/contact";
 
-  const [detailImages, relatedCases] = await Promise.all([
+  const [storedDetailImages, relatedCases] = await Promise.all([
     getPublicRepairCaseImages(item.id),
     getRelatedCases(item),
   ]);
+  const detailImages = applyRepairCasePublicImagePresentation(item, storedDetailImages);
 
   const branchVisitGuide = getBranchVisitGuide(item.branch);
   const consultTitle = makeConsultTitle(item);
