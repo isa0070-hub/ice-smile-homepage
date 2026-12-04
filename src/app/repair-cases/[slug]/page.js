@@ -1094,7 +1094,10 @@ export default async function RepairCaseDetailPage({ params }) {
     getPublicRepairCaseImages(item.id),
     getRelatedCases(item),
   ]);
-  const detailImages = applyRepairCasePublicImagePresentation(item, storedDetailImages);
+  const detailImages = applyRepairCasePublicImagePresentation(item, storedDetailImages, {
+    formatAlt: makeSafeAltText,
+    formatCaption: cleanRepairCaseText,
+  });
 
   const branchVisitGuide = getBranchVisitGuide(item.branch);
   const consultTitle = makeConsultTitle(item);

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
+import { sanitizeRepairCaseSearchText } from "../src/lib/legacyRepairCasePresentation.js";
 import {
   applyRepairCasePublicImagePresentation,
   applyRepairCasePublicPresentation,
@@ -797,4 +799,113 @@ test("photo review leaves other cases unchanged and remains idempotent", () => {
   assert.equal(applyRepairCasePublicImagePresentation(item, null), null);
   const emptyRows = deepFreeze([null, {}, { alt_text: null, description: 7 }]);
   assert.equal(applyRepairCasePublicImagePresentation(item, emptyRows), emptyRows);
+});
+
+// Execute the page's own pure formatting functions, rather than duplicating
+// their implementation. This catches words lost after the data correction.
+const detailPageSource = readFileSync(
+  new URL("../src/app/repair-cases/[slug]/page.js", import.meta.url), "utf8",
+);
+const pageTextFunctionNames = [
+  "cleanText", "cleanRepairCaseText", "normalizeComparable",
+  "dedupeAdjacentTerms", "makeSafeAltText",
+];
+const pageTextFunctions = pageTextFunctionNames.map((name) => {
+  const declaration = detailPageSource.match(
+    new RegExp(`^function ${name}\\([\\s\\S]*?^\\}`, "m"),
+  );
+  assert.ok(declaration, `the page still defines ${name}`);
+  return declaration[0];
+}).join("\n");
+const pageText = runInNewContext(
+  `${pageTextFunctions}\n({ makeSafeAltText, cleanRepairCaseText })`,
+  { sanitizeRepairCaseSearchText },
+);
+
+test("reviewed photo wording survives the actual page ALT and caption formatting", () => {
+  const item = applyRepairCasePublicPresentation(photoRecord());
+  const images = applyRepairCasePublicImagePresentation(item, photoObservations.details);
+  assert.equal(pageText.makeSafeAltText(item.alt_text), photoObservations.expectedHeroAlt);
+  for (const [index, image] of images.entries()) {
+    assert.equal(pageText.makeSafeAltText(image.alt_text),
+      photoObservations.expectedDetails[index].alt_text, `detail ${index + 1} ALT`);
+    assert.equal(pageText.cleanRepairCaseText(image.description),
+      photoObservations.expectedDetails[index].description, `detail ${index + 1} caption`);
+  }
+  assert.equal(pageText.makeSafeAltText("분리한 Command 키캡과 키 아래 지지 구조"),
+    "분리한 Command 키캡과 아래 지지 구조", "the pre-existing formatter drops the adjacent shorter word");
+  assert.equal(pageText.makeSafeAltText(images[10].alt_text),
+    "분리한 Command 키캡과 드러난 지지 구조");
+});
+
+const pagePhotoFormatters = {
+  formatAlt: pageText.makeSafeAltText,
+  formatCaption: pageText.cleanRepairCaseText,
+};
+
+// These are deliberately synthetic raw variations of public SSR observations.
+// They reproduce the known formatter behavior; they are not database exports.
+function syntheticDisplayEquivalentPhotos() {
+  const images = structuredClone(photoObservations.details);
+  images[1].alt_text = images[1].alt_text.replace("의뢰 전면", "의뢰 전 전면");
+  images[3].alt_text = images[3].alt_text.replace("의뢰 전체", "의뢰 전 전체");
+  for (const index of [1, 3]) {
+    images[index].description = images[index].description.replace("사진에는 ", "사진에는  ");
+  }
+  return images;
+}
+
+test("only the two flagged photo rows may match both exact observed display values", () => {
+  const item = applyRepairCasePublicPresentation(photoRecord());
+  const images = deepFreeze(syntheticDisplayEquivalentPhotos());
+  const withoutFormatters = applyRepairCasePublicImagePresentation(item, images);
+  for (const index of [1, 3]) {
+    assert.deepEqual(withoutFormatters[index], typoOnlyPhoto(images[index]));
+  }
+  const corrected = applyRepairCasePublicImagePresentation(item, images, pagePhotoFormatters);
+  for (const [index, image] of corrected.entries()) {
+    assert.equal(pageText.makeSafeAltText(image.alt_text),
+      photoObservations.expectedDetails[index].alt_text, `detail ${index + 1} rendered ALT`);
+    assert.equal(pageText.cleanRepairCaseText(image.description),
+      photoObservations.expectedDetails[index].description, `detail ${index + 1} rendered caption`);
+  }
+  const unflagged = structuredClone(images);
+  unflagged[0].description += " ";
+  assert.deepEqual(applyRepairCasePublicImagePresentation(item, unflagged, pagePhotoFormatters)[0],
+    typoOnlyPhoto(unflagged[0]), "display equivalence is not enabled on other rows");
+  assert.equal(applyRepairCasePublicImagePresentation(item, corrected, pagePhotoFormatters), corrected);
+});
+
+test("display matching retains URL, position, both-text and case-source guards", () => {
+  const item = applyRepairCasePublicPresentation(photoRecord());
+  for (const field of ["alt_text", "description"]) {
+    const images = syntheticDisplayEquivalentPhotos();
+    images[1][field] = "관리자가 새로 확인한 사진 내용";
+    assert.deepEqual(applyRepairCasePublicImagePresentation(item, images, pagePhotoFormatters)[1],
+      typoOnlyPhoto(images[1]));
+  }
+  const replaced = syntheticDisplayEquivalentPhotos();
+  replaced[1].image_url = "https://images.example.com/replacement.jpg";
+  assert.deepEqual(applyRepairCasePublicImagePresentation(item, replaced, pagePhotoFormatters)[1],
+    typoOnlyPhoto(replaced[1]));
+  const reordered = syntheticDisplayEquivalentPhotos();
+  [reordered[1], reordered[3]] = [reordered[3], reordered[1]];
+  const result = applyRepairCasePublicImagePresentation(item, reordered, pagePhotoFormatters);
+  for (const index of [1, 3]) assert.deepEqual(result[index], typoOnlyPhoto(reordered[index]));
+  const images = deepFreeze(syntheticDisplayEquivalentPhotos());
+  for (const stale of [
+    { ...item, updated_at: "2026-12-04T00:00:00Z" },
+    { ...item, repair_content: item.repair_content + " 새로운 수리 기록" },
+  ]) assert.equal(applyRepairCasePublicImagePresentation(stale, images, pagePhotoFormatters), images);
+});
+
+test("hero matching uses the verbatim public archive ALT, including its removed word", () => {
+  const item = photoRecord();
+  assert.match(item.alt_text, /집중하던 중,/);
+  const presented = applyRepairCasePublicPresentation(item);
+  assert.equal(pageText.makeSafeAltText(presented.alt_text), photoObservations.expectedHeroAlt);
+  const displayOnlyHero = { ...item, alt_text: item.alt_text.replace("집중하던 중,", "집중하던") };
+  assert.equal(applyRepairCasePublicPresentation(displayOnlyHero).alt_text,
+    displayOnlyHero.alt_text.replaceAll("맥북프로13인지", "맥북프로13인치"),
+    "a different raw hero ALT does not match the verbatim source guard");
 });

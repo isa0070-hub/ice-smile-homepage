@@ -2,7 +2,7 @@
   "source": "https://www.ismileagain.co.kr/repair-cases/macbook-pro-13-logic-board-water-damage-cleaning",
   "hero": {
     "image_url": "https://images.ismileagain.co.kr/repair-cases/repair-case/repair-case-main-1789698753824-bf808cbd.jpg",
-    "alt_text": "강변점 애플 맥북프로13인지 중요한 업무나 과제를 위해 카페에서 집중하던 실수로 음료나 커피 쏟음 사고를 겪으면 순간 막막하고 당황스럽기"
+    "alt_text": "강변점 애플 맥북프로13인지 중요한 업무나 과제를 위해 카페에서 집중하던 중, 실수로 음료나 커피 쏟음 사고를 겪으면 순간 막막하고 당황스럽기"
   },
   "details": [
     {
@@ -133,12 +133,14 @@
       "description": "분리한 스페이스바 키캡의 뒷면과 금속 고정 부품, 키보드 쪽 결합 구조가 보입니다."
     },
     {
-      "alt_text": "분리한 Command 키캡과 키 아래 지지 구조",
+      "alt_text": "분리한 Command 키캡과 드러난 지지 구조",
       "description": "Command 키캡을 분리해 손에 든 모습이며, 키 아래 지지 구조가 드러나 있습니다."
     },
     {
       "alt_text": "키캡이 장착된 맥북의 키보드·트랙패드와 켜진 화면",
       "description": "스페이스바와 Command 키캡이 장착된 키보드, 트랙패드와 켜진 화면을 함께 촬영한 모습입니다."
     }
-  ]
+  ],
+  "hero_source": "https://www.ismileagain.co.kr/repair-cases?device=macbook",
+  "detail_source_kind": "Public SSR ALT/caption observations, not unformatted database rows"
 }

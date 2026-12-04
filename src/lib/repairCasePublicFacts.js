@@ -431,7 +431,7 @@ function replaceReviewedText(value, replacements) {
 }
 
 /** Correct only reviewed photo text; preserve cached rows and image identity. */
-export function applyRepairCasePublicImagePresentation(item, images) {
+export function applyRepairCasePublicImagePresentation(item, images, formatters = {}) {
   const profile = reviewedProfile(item);
   const replacements = profile?.imageTextReplacements;
   if (!replacements?.length || !Array.isArray(images)) return images;
@@ -443,12 +443,25 @@ export function applyRepairCasePublicImagePresentation(item, images) {
       const text = replaceReviewedText(image[field], replacements);
       if (text !== image[field]) result = { ...result, [field]: text };
     }
-    // A photo replacement, reordering or editorial text change invalidates
-    // this visual review. Never map a description from position alone.
+    // Replaced or reordered photos always invalidate this visual review.
+    // Text must match the raw value or the explicit public-display mode below.
     const photo = profile.reviewedPhotoText?.details[index];
-    if (photo && result?.image_url === photo.image_url &&
-        result.alt_text === photo.before.alt_text &&
-        result.description === photo.before.description) {
+    if (!photo || result?.image_url !== photo.image_url) return result;
+
+    const matchesRawText = result.alt_text === photo.before.alt_text &&
+      result.description === photo.before.description;
+    // Two observed legacy ALTs lose adjacent words in the existing page
+    // formatter. For those rows only, match both exact public display values.
+    // An edit that formats to the same display text is intentionally equivalent;
+    // this branch does not claim to protect invisible raw-text differences.
+    const matchesPublishedText = photo.matchPublishedText === true &&
+      typeof result.alt_text === "string" &&
+      typeof result.description === "string" &&
+      typeof formatters?.formatAlt === "function" &&
+      typeof formatters?.formatCaption === "function" &&
+      formatters.formatAlt(result.alt_text) === photo.before.alt_text &&
+      formatters.formatCaption(result.description) === photo.before.description;
+    if (matchesRawText || matchesPublishedText) {
       result = { ...result, ...photo.after };
     }
     return result;

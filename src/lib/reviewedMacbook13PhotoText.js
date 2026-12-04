@@ -1,11 +1,14 @@
 // Photo observations reviewed against the 13 original public images on 2026-12-04.
 // This data describes visible scenes, not unobserved diagnosis or repair success.
-// Callers must retain the case-body guard and match each URL, position and old text.
+// Callers retain the case-body guard and exact URL/position.
+// Only details 2 and 4 permit exact matching of the observed public ALT/caption
+// after the page formatters run; their unformatted database text was not read.
+// Hero source ALT was observed verbatim on the public MacBook archive.
 export const REVIEWED_MACBOOK_13_PHOTO_TEXT = Object.freeze({
   "hero": {
     "image_url": "https://images.ismileagain.co.kr/repair-cases/repair-case/repair-case-main-1789698753824-bf808cbd.jpg",
     "before": {
-      "alt_text": "강변점 애플 맥북프로13인치 중요한 업무나 과제를 위해 카페에서 집중하던 실수로 음료나 커피 쏟음 사고를 겪으면 순간 막막하고 당황스럽기",
+      "alt_text": "강변점 애플 맥북프로13인치 중요한 업무나 과제를 위해 카페에서 집중하던 중, 실수로 음료나 커피 쏟음 사고를 겪으면 순간 막막하고 당황스럽기",
       "description": "이 수리사례의 대표사진"
     },
     "after": {
@@ -27,6 +30,7 @@ export const REVIEWED_MACBOOK_13_PHOTO_TEXT = Object.freeze({
     },
     {
       "image_url": "https://images.ismileagain.co.kr/repair-cases/repair-case/repair-case-detail-1789698787431-fa28b8da.jpg",
+      "matchPublishedText": true,
       "before": {
         "alt_text": "애플 맥북프로13인치 커피숍에서 커피를 쏟아 맥북침수 키보드 안눌림 수리 의뢰 전면·측면 상태",
         "description": "사진에는 애플 맥북프로13인치의 커피숍에서 커피를 쏟아 맥북침수 키보드 안눌림 수리 의뢰 전 전면·측면 상태가 담겨 있습니다."
@@ -49,6 +53,7 @@ export const REVIEWED_MACBOOK_13_PHOTO_TEXT = Object.freeze({
     },
     {
       "image_url": "https://images.ismileagain.co.kr/repair-cases/repair-case/repair-case-detail-1789698789289-d3284fcf.jpg",
+      "matchPublishedText": true,
       "before": {
         "alt_text": "애플 맥북프로13인치 커피숍에서 커피를 쏟아 맥북침수 키보드 안눌림 수리 의뢰 전체 상태 확인",
         "description": "사진에는 애플 맥북프로13인치의 커피숍에서 커피를 쏟아 맥북침수 키보드 안눌림 수리 의뢰 전 전체 상태 확인이 담겨 있습니다."
@@ -131,7 +136,7 @@ export const REVIEWED_MACBOOK_13_PHOTO_TEXT = Object.freeze({
         "description": "사진에는 기기의 교체 또는 복구한 부품 장착 과정이 담겨 있습니다."
       },
       "after": {
-        "alt_text": "분리한 Command 키캡과 키 아래 지지 구조",
+        "alt_text": "분리한 Command 키캡과 드러난 지지 구조",
         "description": "Command 키캡을 분리해 손에 든 모습이며, 키 아래 지지 구조가 드러나 있습니다."
       }
     },
