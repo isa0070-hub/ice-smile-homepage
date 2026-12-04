@@ -10,6 +10,7 @@ import {
 import {
   ORGANIZATION_ID,
   getBranchCanonicalUrl,
+  getBranchDisplayName,
   getBranchLocalBusinessId,
   getBranchLocalBusinessJsonLd,
   getBranchSeoByName,
@@ -1228,7 +1229,7 @@ export default async function RepairCaseDetailPage({ params }) {
       </nav>
 
       <p style={{ color: "#1e3a8a", fontWeight: "800" }}>
-        {item.branch} · {item.category}
+        {getBranchDisplayName(item.branch)} · {item.category}
       </p>
 
       <h1 style={{ fontSize: "42px", lineHeight: 1.3, marginBottom: "20px" }}>
@@ -1256,7 +1257,7 @@ export default async function RepairCaseDetailPage({ params }) {
           <p style={summaryLabelTopStyle}>수리사례 핵심 요약</p>
 
           <h2 style={summaryTitleStyle}>
-            {item.branch} {deviceModel} 수리 정보
+            {getBranchDisplayName(item.branch)} {deviceModel} 수리 정보
           </h2>
 
           <p style={summaryIntroStyle}>
@@ -1295,10 +1296,10 @@ export default async function RepairCaseDetailPage({ params }) {
           <div style={summaryBranchRowStyle}>
             <a
               href={branchInfo?.pageUrl || "/branches"}
-              aria-label={`${item.branch || "수리"} 지점 안내 페이지로 이동`}
+              aria-label={`${getBranchDisplayName(item.branch) || "수리"} 지점 안내 페이지로 이동`}
               style={summaryBranchLinkStyle}
             >
-              {item.branch || "지점안내"}
+              {getBranchDisplayName(item.branch) || "지점안내"}
             </a>
             <span>{branchInfo?.address || "지점안내 페이지에서 확인"}</span>
             {phoneNumber && <span>{phoneNumber}</span>}
@@ -1586,7 +1587,7 @@ export default async function RepairCaseDetailPage({ params }) {
                 </p>
 
                 <p style={{ color: "#1e3a8a", fontWeight: "800" }}>
-                  {related.branch} · {related.category}
+                  {getBranchDisplayName(related.branch)} · {related.category}
                 </p>
 
                 <h4 style={{ fontSize: "18px", lineHeight: 1.5 }}>

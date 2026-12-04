@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
+  applyRepairCasePublicImagePresentation,
   applyRepairCasePublicPresentation,
   getRepairCasePublicFacts,
   REPAIR_CASE_EVIDENCE_REVIEWED_AT,
@@ -698,4 +700,101 @@ test("public model summaries do not infer a Lenovo generation or a MacBook year"
   const macbook = getRepairCasePublicFacts(record(7));
   assert.equal(macbook.model, "맥북 프로 13인치");
   assert.doesNotMatch(macbook.model, /20\d\d|A\d{4}|M[1234]/);
+});
+
+const photoObservations = JSON.parse(readFileSync(
+  new URL("./fixtures/macbook13PhotoObservations.json", import.meta.url), "utf8",
+));
+const photoRecord = (overrides = {}) => record(7, {
+  ...photoObservations.hero,
+  ...overrides,
+});
+const typoOnlyPhoto = (image) => ({
+  ...image,
+  alt_text: image.alt_text.replaceAll("맥북프로13인지", "맥북프로13인치"),
+  description: image.description.replaceAll("맥북프로13인지", "맥북프로13인치"),
+});
+
+test("reviewed photo descriptions follow each observed URL and preserve image identity and order", () => {
+  const item = deepFreeze(photoRecord());
+  const images = deepFreeze(structuredClone(photoObservations.details));
+  const original = JSON.stringify({ item, images });
+  const presented = applyRepairCasePublicPresentation(item);
+  const corrected = applyRepairCasePublicImagePresentation(presented, images);
+
+  assert.equal(presented.alt_text, photoObservations.expectedHeroAlt);
+  assert.equal(corrected.length, 12);
+  for (const [index, image] of corrected.entries()) {
+    assert.deepEqual(image, {
+      ...images[index],
+      ...photoObservations.expectedDetails[index],
+    });
+  }
+  assert.equal(corrected[5].alt_text, presented.alt_text,
+    "the byte-identical hero and detail photo describe the same visible scene");
+  assert.deepEqual(getRepairCasePublicFacts(presented), getRepairCasePublicFacts(item));
+  assert.equal(JSON.stringify({ item, images }), original);
+});
+
+test("replaced or reordered images do not inherit a different photo's visual description", () => {
+  const item = applyRepairCasePublicPresentation(photoRecord());
+  const replaced = structuredClone(photoObservations.details);
+  replaced[1].image_url = "https://images.example.com/new-repair-photo.jpg";
+  assert.deepEqual(applyRepairCasePublicImagePresentation(item, replaced)[1], typoOnlyPhoto(replaced[1]));
+
+  const reordered = structuredClone(photoObservations.details);
+  [reordered[0], reordered[1]] = [reordered[1], reordered[0]];
+  const corrected = applyRepairCasePublicImagePresentation(item, reordered);
+  assert.deepEqual(corrected[0], typoOnlyPhoto(reordered[0]));
+  assert.deepEqual(corrected[1], typoOnlyPhoto(reordered[1]));
+  assert.equal(corrected[2].alt_text, photoObservations.expectedDetails[2].alt_text);
+});
+
+test("an edited ALT or caption is authoritative over the old visual review", () => {
+  const item = applyRepairCasePublicPresentation(photoRecord());
+  for (const field of ["alt_text", "description"]) {
+    const images = structuredClone(photoObservations.details);
+    images[7][field] = "관리자가 확인하고 새로 작성한 사진 설명";
+    const corrected = applyRepairCasePublicImagePresentation(item, images);
+    assert.deepEqual(corrected[7], images[7]);
+  }
+
+  const changedHero = photoRecord({ alt_text: "직접 확인한 새 대표사진 설명" });
+  assert.equal(applyRepairCasePublicPresentation(changedHero).alt_text, changedHero.alt_text);
+  const replacedHero = photoRecord({ image_url: "https://images.example.com/new-hero.jpg" });
+  assert.equal(applyRepairCasePublicPresentation(replacedHero).alt_text,
+    replacedHero.alt_text.replaceAll("맥북프로13인지", "맥북프로13인치"));
+});
+
+test("photo corrections fail closed when the reviewed source or identity becomes stale", () => {
+  const source = photoRecord();
+  const variants = [
+    { ...source, repair_content: `${source.repair_content}\n새로운 본문 수정` },
+    { ...source, branch: "선릉점" },
+    { ...source, device: "다른 맥북 모델" },
+    { ...source, updated_at: "2026-12-04T01:00:00Z" },
+    { ...source, slug: "unreviewed-repair-case" },
+    { ...source, content_sections: [...source.content_sections, { title: "새 편집", fact_summary: "직접 입력한 사실" }] },
+  ];
+  const images = deepFreeze(structuredClone(photoObservations.details));
+  for (const item of variants) {
+    assert.equal(applyRepairCasePublicImagePresentation(item, images), images);
+    assert.equal(applyRepairCasePublicPresentation(item).alt_text, item.alt_text);
+  }
+});
+
+test("photo review leaves other cases unchanged and remains idempotent", () => {
+  const images = deepFreeze(structuredClone(photoObservations.details));
+  for (const index of cases.keys()) {
+    if (index === 7) continue;
+    assert.equal(applyRepairCasePublicImagePresentation(record(index), images), images);
+  }
+  const item = applyRepairCasePublicPresentation(photoRecord());
+  const corrected = applyRepairCasePublicImagePresentation(item, images);
+  assert.equal(applyRepairCasePublicPresentation(item), item);
+  assert.equal(applyRepairCasePublicImagePresentation(item, corrected), corrected);
+  assert.equal(applyRepairCasePublicImagePresentation(item, undefined), undefined);
+  assert.equal(applyRepairCasePublicImagePresentation(item, null), null);
+  const emptyRows = deepFreeze([null, {}, { alt_text: null, description: 7 }]);
+  assert.equal(applyRepairCasePublicImagePresentation(item, emptyRows), emptyRows);
 });

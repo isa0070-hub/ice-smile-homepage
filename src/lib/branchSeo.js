@@ -24,9 +24,9 @@ export const branchSeo = deepFreeze({
       "아이스마일어게인 강변역점",
     ],
     phone: "02-3424-5295",
-    name: "아이스마일어게인 강변역점",
+    name: "아이스마일어게인 강변점",
     alternateName: "아이스마일어게인 강변점",
-    shortName: "강변역점",
+    shortName: "강변점",
     searchLabel: "강변",
     serviceAreaLabel: "강변·광진",
     address1: "서울특별시 광진구 광나루로56길 85",
@@ -44,17 +44,17 @@ export const branchSeo = deepFreeze({
     visitInfo:
       "강변역 1번 출구 쪽 강변테크노마트 5층으로 오시면 됩니다.",
     businessHours: {
-      weekdays: "월요일~토요일 10:30~19:00",
+      weekdays: "월요일~금요일 10:30~19:00 / 토요일 10:00~18:00",
       closed: "매주 일요일·공휴일 및 매월 둘째·넷째 화요일 휴무",
     },
     h1: "강변아이폰수리·강변아이패드수리",
     title:
-      "강변아이폰수리·강변아이패드수리 | 아이스마일어게인 강변역점",
+      "강변아이폰수리·강변아이패드수리 | 아이스마일어게인 강변점",
     description:
-      "강변아이폰수리·강변아이패드수리가 필요한 분을 위한 아이스마일어게인 강변역점입니다. 강변역 1번 출구에서 약 3분 거리이며 아이폰과 아이패드의 액정·유리·배터리 수리를 진행합니다.",
+      "강변아이폰수리·강변아이패드수리가 필요한 분을 위한 아이스마일어게인 강변점입니다. 강변역 1번 출구에서 약 3분 거리이며 아이폰과 아이패드의 액정·유리·배터리 수리를 진행합니다.",
     intro:
-      "아이스마일어게인 강변역점은 강변테크노마트 5층 B-20호에 있습니다. 강변·광진 지역에서 아이폰·아이패드·맥북·서피스·노트북·태블릿의 액정, 배터리, 충전 및 전원 불량을 점검하고 수리합니다. 잠실·건대입구·성수에서도 지하철 2호선을 이용해 방문할 수 있습니다.",
-    caseIntro: "강변역 1번 출구 인근 아이스마일어게인 강변역점",
+      "아이스마일어게인 강변점은 강변테크노마트 5층 B-20호에 있습니다. 강변·광진 지역에서 아이폰·아이패드·맥북·서피스·노트북·태블릿의 액정, 배터리, 충전 및 전원 불량을 점검하고 수리합니다. 잠실·건대입구·성수에서도 지하철 2호선을 이용해 방문할 수 있습니다.",
+    caseIntro: "강변역 1번 출구 인근 아이스마일어게인 강변점",
     visitAreas: [
       {
         name: "잠실",
@@ -294,6 +294,10 @@ export function getBranchSeoForRecord(branch) {
   return (
     getBranchSeoByPhone(branch?.phone) || getBranchSeoByName(branch?.name)
   )
+}
+
+export function getBranchDisplayName(name) {
+  return getBranchSeoByName(name)?.shortName || name
 }
 
 export function getBranchCanonicalUrl(seo) {

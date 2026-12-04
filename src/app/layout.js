@@ -63,7 +63,7 @@ export default function RootLayout({ children }) {
             <p>사업자등록번호 : 542-52-00920</p>
 
             <p>
-              강변역점 : 서울 광진구 광나루로56길 85 강변테크노마트
+              강변점 : 서울 광진구 광나루로56길 85 강변테크노마트
               5층 B-20호 / 02-3424-5295
             </p>
 
@@ -106,7 +106,7 @@ export default function RootLayout({ children }) {
                 ASUS·HP·LG 노트북 수리
               </Link>
               <Link href="/branches/gangbyeon" style={footerLinkStyle}>
-                강변역점 안내
+                강변점 안내
               </Link>
               <Link href="/branches/seolleung" style={footerLinkStyle}>
                 선릉점 안내

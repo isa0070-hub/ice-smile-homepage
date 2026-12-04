@@ -13,6 +13,7 @@ import {
 } from "@/lib/siteSeo";
 import { getLegacyRepairCasePresentation } from "@/lib/legacyRepairCasePresentation";
 import { isRepairCasePageOutOfRangeError } from "@/lib/repairCasePagination";
+import { getBranchDisplayName } from "@/lib/branchSeo";
 
 const BASE_URL = "https://www.ismileagain.co.kr";
 const PAGE_SIZE = 18;
@@ -563,7 +564,7 @@ export default async function RepairCasesPage({ searchParams }) {
                 )}
 
                 <p style={cardMetaStyle}>
-                  {item.branch || "지점"} · {item.category || "카테고리"}
+                  {getBranchDisplayName(item.branch) || "지점"} · {item.category || "카테고리"}
                 </p>
 
                 <a
