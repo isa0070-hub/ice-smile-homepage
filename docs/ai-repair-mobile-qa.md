@@ -35,7 +35,7 @@ Redirected login/callback URLs, raw HTTP/API responses, cookies, HAR files, trac
 
 ## Lab method and interpretation
 
-Use the runner's preinstalled `google-chrome`; no Chrome download is attempted. Playwright Python is pinned to `1.62.1`. Every sample uses a new browser/context, a 390×844 viewport, DPR 1, mobile UA/touch, CPU slowdown 4, 150 ms latency, 1.6 Mbps down and 0.75 Mbps up. Browser cache is disabled. Production/Preview order alternates each round. LCP is observed through 10 seconds after DOMContentLoaded. CLS uses the maximum session window with gaps under one second and duration under five seconds, excluding recent input.
+Use the runner's preinstalled `google-chrome`; no Chrome download is attempted. Playwright Python is pinned to `1.65.3`. Every sample uses a new browser/context, a 390×844 viewport, DPR 1, mobile UA/touch, CPU slowdown 4, 150 ms latency, 1.6 Mbps down and 0.75 Mbps up. Browser cache is disabled. Production/Preview order alternates each round. LCP is observed through 10 seconds after DOMContentLoaded. CLS uses the maximum session window with gaps under one second and duration under five seconds, excluding recent input.
 
 These are lab observations, not CrUX or real crawler results. Review all three paired samples and their variability. The script reports medians, maximum CLS and deltas without inventing an automatic pass threshold for the repository's “no material regression” rule. Image failures and JS errors are reported separately.
 

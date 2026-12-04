@@ -34,7 +34,7 @@ jobs:
           command -v google-chrome
           google-chrome --version
           python3 -m venv .mobile-qa-venv
-          .mobile-qa-venv/bin/python -m pip install --disable-pip-version-check 'playwright==1.62.1'
+          .mobile-qa-venv/bin/python -m pip install --disable-pip-version-check 'playwright==1.65.3'
       - name: Compare approved deployment with production
         shell: bash
         env:
