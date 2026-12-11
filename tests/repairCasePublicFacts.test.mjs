@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
 import { sanitizeRepairCaseSearchText } from "../src/lib/legacyRepairCasePresentation.js";
+import { buildRepairCaseActionLabel } from "../src/lib/repairCaseAuthoring.js";
 import {
   applyRepairCasePublicImagePresentation,
   applyRepairCasePublicPresentation,
@@ -479,6 +480,117 @@ test("unreviewed slugs retain their existing presentation, including similar tex
   assert.equal(applyRepairCasePublicPresentation(item), item);
 });
 
+test("explicit stage facts on a new slug share the public presentation without changing the stored record", () => {
+  const item = deepFreeze(record(0, {
+    slug: "iphone-17-pro-authored-facts",
+    device: "아이폰",
+    model: "아이폰17프로",
+    symptom: "이전에 저장한 접수 문구",
+    seo_keyword: "전면 패널을 열기 위해 기기를 분리 장비에 고정한 모습입니다",
+    updated_at: "2026-12-11T03:00:00Z",
+    content_sections: [
+      {
+        title: "접수 증상과 기기 상태",
+        fact_summary: "충격을 받은 뒤 화면이 파손되었습니다.",
+        content: "상세 사진 설명과 고객 상담 내용",
+      },
+      {
+        title: "점검 결과",
+        fact_summary: "액정 패널 손상을 확인했습니다.",
+        content: "점검 장면 사진 설명",
+      },
+      {
+        title: "진행한 수리 작업",
+        fact_summary: "파손된 액정을 교체했습니다.",
+        content: "전면 패널을 열기 위해 기기를 분리 장비에 고정한 모습입니다.",
+        image_start: 1,
+        image_end: 2,
+      },
+      {
+        title: "수리 후 기능 확인",
+        fact_summary: "화면 출력과 터치가 정상 작동했습니다.",
+        content: "조립 후 화면을 촬영한 사진 설명",
+      },
+    ],
+  }));
+  const before = structuredClone(item);
+  const presented = applyRepairCasePublicPresentation(item);
+  const facts = getRepairCasePublicFacts(presented);
+
+  assert.equal(facts.source, "authored");
+  assert.equal(facts.reviewed, false);
+  assert.equal(facts.reviewedAt, undefined);
+  assert.equal(facts.model, "아이폰17프로");
+  assert.equal(facts.symptom, item.content_sections[0].fact_summary);
+  assert.equal(facts.diagnosis, item.content_sections[1].fact_summary);
+  assert.equal(facts.repairAction, item.content_sections[2].fact_summary);
+  assert.equal(facts.verification, item.content_sections[3].fact_summary);
+  assert.equal(buildRepairCaseActionLabel(facts), "액정 교체");
+  assert.match(facts.description, /액정 교체 작업/u);
+  assert.doesNotMatch(facts.description, /분리 장비|장면|사진 설명|고객 상담/u);
+  assert.equal(presented.seo_keyword, facts.repairAction);
+  assert.equal(presented.symptom, facts.symptom);
+  assert.equal(presented.content_sections, item.content_sections);
+  assert.deepEqual(item, before);
+  assert.equal(applyRepairCasePublicPresentation(presented), presented);
+  for (const key of ["id", "slug", "title", "device", "model", "branch", "created_at", "updated_at", "image_url", "alt_text", "repair_content"]) {
+    assert.equal(presented[key], item[key], key + " must remain unchanged");
+  }
+});
+
+test("a new slug preserves explicit deletion and never borrows old body or label facts", () => {
+  const item = record(1, {
+    slug: "authored-recheck-with-cleared-facts",
+    seo_keyword: "충전 단자 교체",
+    content_sections: JSON.stringify(JSON.stringify([
+      { title: "접수 증상과 기기 상태", content: "충전 불량입니다." },
+      { title: "점검 결과", content: "충전단자 부식입니다." },
+      {
+        title: "진행한 수리 작업",
+        content: "충전 단자를 교체했습니다.",
+        fact_summary: "",
+      },
+      {
+        title: "수리 후 기능 확인",
+        content: "정상 충전을 확인했습니다.",
+        fact_summary: "",
+      },
+    ])),
+  });
+  const facts = getRepairCasePublicFacts(item);
+  const presented = applyRepairCasePublicPresentation(item);
+
+  assert.equal(facts.source, "authored");
+  assert.equal(facts.diagnosis, "");
+  assert.equal(facts.repairAction, "");
+  assert.equal(facts.verification, "");
+  assert.equal(presented.seo_keyword, "");
+  assert.equal(item.seo_keyword, "충전 단자 교체");
+  assert.doesNotMatch(facts.description, /단자 교체|정상 충전|충전 정상|부식/u);
+});
+
+test("a new structured case keeps scene text as source evidence without deriving work from its result", () => {
+  const scene = "전면 패널을 열기 위해 기기를 분리 장비에 고정한 모습입니다.";
+  const item = record(0, {
+    slug: "iphone-17-pro-scene-in-work-field",
+    device: "아이폰",
+    model: "아이폰17프로",
+    content_sections: [
+      { title: "접수 증상과 기기 상태", content: "충격 후 화면 파손입니다." },
+      { title: "점검 결과", content: "화면 파손 상태를 확인했습니다." },
+      { title: "진행한 수리 작업", content: scene },
+      { title: "수리 후 기능 확인", content: "액정 교체와 조립 후 화면 출력이 정상입니다." },
+    ],
+  });
+  const facts = getRepairCasePublicFacts(item);
+
+  assert.equal(facts.source, "authored");
+  assert.equal(facts.repairAction, scene);
+  assert.equal(buildRepairCaseActionLabel(facts), "");
+  assert.match(facts.verification, /액정 교체/u);
+  assert.doesNotMatch(facts.description, /액정 교체 작업|분리 장비|모습/u);
+});
+
 test("missing outcome evidence prevents an old successful result from appearing", () => {
   const item = record(1, {
     repair_content: "충전단자 부식. 새 충전단자를 기기에 연결한 뒤 충전 테스트를 진행 중입니다.",
@@ -638,6 +750,18 @@ test("all four authored stages work without explicit fact_summary fields", () =>
   assert.equal(facts.repairAction, "이물질 제거와 커넥터 세척을 진행했습니다.");
   assert.equal(facts.verification, "충전 작동을 확인했습니다.");
   assert.doesNotMatch(facts.description, /고객 상담 메모|충전단자 교체/);
+  assert.deepEqual(
+    getRepairCasePublicFacts({ ...item, slug: "new-four-stage-case" }),
+    facts,
+  );
+  assert.equal(
+    getRepairCasePublicFacts({
+      ...item,
+      slug: "incomplete-unreviewed-stages",
+      content_sections: item.content_sections.slice(0, 3),
+    }),
+    null,
+  );
 });
 
 test("reviewed body corrections remove only the identified device mismatches", () => {

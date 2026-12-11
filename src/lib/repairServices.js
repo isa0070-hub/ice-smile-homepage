@@ -1,7 +1,7 @@
 export const repairServices = {
   iphone: {
     slug: "iphone",
-    updatedAt: "2026-12-03",
+    updatedAt: "2026-12-11",
     category: "애플",
     caseTerms: ["아이폰", "iphone"],
 
@@ -25,6 +25,7 @@ export const repairServices = {
 
     models: [
       "아이폰 11·12·13·14·15·16 시리즈",
+      "아이폰 17 프로(액정 수리)",
       "아이폰 미니·플러스·프로·프로맥스",
       "아이폰 SE 시리즈",
       "모델번호 확인이 필요한 해외판 아이폰",
@@ -292,7 +293,7 @@ export const repairServices = {
 
   lenovo: {
     slug: "lenovo",
-    updatedAt: "2026-12-03",
+    updatedAt: "2026-12-11",
     category: "노트북 및 태블릿",
     caseTerms: [
       "레노버",
@@ -352,7 +353,7 @@ export const repairServices = {
     ],
 
     notice:
-      "레노버 제품은 하판에 표시된 전체 모델명과 MTM 번호가 부품 확인에 도움이 됩니다. 모델과 증상 사진을 먼저 보내주시면 점검·부품 수급 가능 여부를 확인하며 최종 비용과 일정은 상태 확인 후 안내합니다.",
+      "노트북은 하판의 전체 모델명과 MTM 번호, Y700 등 태블릿은 설정 화면이나 본체의 모델번호와 증상 사진을 보내 주세요. 강변점과 선릉점의 실제 수리 기록을 참고하고, 방문할 지점에 모델별 점검·부품 수급 가능 여부를 먼저 확인해 주세요. 최종 비용과 일정은 기기 상태 확인 후 안내합니다.",
 
     focusCases: [
       {
@@ -515,7 +516,7 @@ export const repairServices = {
 
   "notebook-tablet": {
     slug: "notebook-tablet",
-    updatedAt: "2026-12-03",
+    updatedAt: "2026-12-11",
     category: "노트북 및 태블릿",
 
     name: "노트북·태블릿 수리",
@@ -532,7 +533,7 @@ export const repairServices = {
     heading: "레노버·ASUS·HP·LG\n노트북·태블릿 수리",
 
     intro:
-      "노트북과 태블릿은 같은 브랜드 안에서도 세부 모델에 따라 액정 규격과 부품 구조가 다릅니다. 레노버, ASUS, HP, LG그램 등 제품의 정확한 모델명과 고장 증상을 확인한 뒤 점검 가능 범위와 부품 수급 여부, 적절한 수리 방법을 안내합니다.",
+      "삼성·HP·LG그램·ASUS 등 노트북과 태블릿은 같은 브랜드 안에서도 세부 모델에 따라 액정 규격과 부품 구조가 다릅니다. 정확한 모델명과 고장 증상을 확인한 뒤 점검 가능 범위와 부품 수급 여부를 안내합니다. 아래에서는 삼성 배터리, HP 전원 회로, 레노버 액정의 실제 작업 기록을 비교해 볼 수 있습니다.",
 
     image: "/images/notebook-tablet.jpg",
         imageAlt: "레노버 ASUS HP LG 노트북 태블릿 수리",
@@ -579,10 +580,18 @@ export const repairServices = {
 
     focusCases: [
       {
-        title: "노트북 액정 교체 전에 어떤 정보를 보내면 되나요?",
+        title: "노트북의 화면·충전·전원 증상에 따라 어떤 작업을 하나요?",
         description:
-          "정확한 모델번호와 파손 사진, 화면 표시·입력 상태를 알려주시면 필요한 점검과 부품 확인에 도움이 됩니다. 아래 레노버 노트북 사례는 패널 교체와 화면 확인 기록이며, 다른 브랜드나 모델에 동일한 부품·비용·작업 시간을 적용하지 않습니다.",
+          "충전 케이블을 빼면 꺼지던 삼성 노트북9 메탈 NT900X5L-K59는 배터리 교체 후 케이블 없이 부팅되는 것을 확인했습니다. 다른 어댑터에도 전원·충전 반응이 없던 HP Victus는 메인보드 전원 회로를 수리했습니다. 화면 파손은 아래 레노버 노트북의 패널 교체 기록을 참고할 수 있습니다. 같은 증상도 원인이 다를 수 있어 모델과 점검 결과에 따라 작업 범위와 비용·시간을 안내합니다.",
         links: [
+          {
+            href: "/repair-cases/notebook-nt900x5lk59-battery-replacement",
+            label: "강변점 삼성 노트북9 메탈 배터리 교체·전원 유지 확인 기록",
+          },
+          {
+            href: "/repair-cases/notebook-logic-board-not-charging-repair",
+            label: "선릉점 HP Victus 전원·충전 불량 메인보드 수리 기록",
+          },
           {
             href: "/repair-cases/레노버노트북-액정파손교체수리",
             label: "선릉점 레노버 노트북 액정 교체 기록",

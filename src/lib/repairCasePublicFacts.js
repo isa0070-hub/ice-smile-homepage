@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import { REVIEWED_MACBOOK_13_PHOTO_TEXT } from "./reviewedMacbook13PhotoText.js";
 import {
+  applyReviewedRepairCaseCorrections,
+  applyReviewedRepairCaseImageCorrections,
+} from "./reviewedRepairCaseCorrections.js";
+import {
   buildRepairCaseActionLabel,
   buildRepairCaseSearchSummary,
   getDeviceModelLabel,
@@ -390,10 +394,11 @@ function withDescription(item, facts) {
 
 /**
  * Facts used by the public summary, metadata and structured data.
- * Unreviewed cases stay on the existing rendering path.
+ * Explicit authored facts are shared by every case. Only the bounded legacy
+ * review may supply fallback facts; ordinary prose is never mined for results.
  */
 export function getRepairCasePublicFacts(item) {
-  if (!item || !REVIEWED_CASES[item.slug]) return null;
+  if (!item) return null;
   const authored = authoredFacts(item);
   if (authored) return withDescription(item, authored);
 
@@ -432,6 +437,7 @@ function replaceReviewedText(value, replacements) {
 
 /** Correct only reviewed photo text; preserve cached rows and image identity. */
 export function applyRepairCasePublicImagePresentation(item, images, formatters = {}) {
+  images = applyReviewedRepairCaseImageCorrections(item, images);
   const profile = reviewedProfile(item);
   const replacements = profile?.imageTextReplacements;
   if (!replacements?.length || !Array.isArray(images)) return images;
@@ -501,6 +507,7 @@ function replaceSectionText(value, replacements, depth = 0) {
  * A row without its supporting body is deliberately left unchanged.
  */
 export function applyRepairCasePublicPresentation(item) {
+  item = applyReviewedRepairCaseCorrections(item);
   const profile = reviewedProfile(item);
   if (!profile && !getRepairCasePublicFacts(item)) return item;
   const replacements = profile?.replacements || [];

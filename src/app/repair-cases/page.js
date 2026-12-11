@@ -14,6 +14,7 @@ import {
 import { getLegacyRepairCasePresentation } from "@/lib/legacyRepairCasePresentation";
 import { isRepairCasePageOutOfRangeError } from "@/lib/repairCasePagination";
 import { getBranchDisplayName } from "@/lib/branchSeo";
+import { preparePublicRepairCaseCards } from "@/lib/publicRepairCaseData";
 
 const BASE_URL = "https://www.ismileagain.co.kr";
 const PAGE_SIZE = 18;
@@ -396,9 +397,9 @@ export default async function RepairCasesPage({ searchParams }) {
     throw new Error("수리사례 목록을 불러오지 못했습니다.");
   }
 
-  const safeCases = (cases || []).filter((item) =>
+  const safeCases = await preparePublicRepairCaseCards((cases || []).filter((item) =>
     isPublicRepairCaseSlug(item?.slug),
-  );
+  ));
   const totalCount = typeof count === "number" ? count : safeCases.length;
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
