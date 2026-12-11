@@ -14,6 +14,7 @@ import {
 import { getOrganizationJsonLd } from "@/lib/siteSeo";
 import { getLegacyRepairCaseTitle } from "@/lib/legacyRepairCasePresentation";
 import { branchOffersRepairService } from "@/lib/branchServiceCards";
+import { preparePublicRepairCaseCards } from "@/lib/publicRepairCaseData";
 import {
   getServiceCaseGroups,
   getServiceEvidenceSlugs,
@@ -113,7 +114,7 @@ async function getRecentServiceCases(service) {
       .order("created_at", { ascending: false })
       .limit(120);
     if (error) throw error;
-    return { rows: data || [], available: true };
+    return { rows: await preparePublicRepairCaseCards(data || []), available: true };
   } catch (error) {
     console.error("repair service cases error:", error);
     return { rows: [], available: false };

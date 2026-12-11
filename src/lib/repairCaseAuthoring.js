@@ -122,7 +122,11 @@ function makeFactLabel(value = "", maxLength = 18) {
 
 function makeActionLabel(value = "", maxLength = 18) {
   const text = trimPunctuation(value);
-  const clauses = splitFactClauses(text);
+  // Captions describe what a photo shows, not a confirmed repair action.
+  // Keep them in the body/ALT, but never promote them to a service name.
+  const clauses = splitFactClauses(text).filter(
+    (clause) => !/(?:모습|장면|사진|이미지)(?:(?:입니다|이에요|이다|임)?$|(?:을|를)\s*(?:촬영|보여|나타내))/u.test(clause),
+  );
   const clauseSources = clauses.map(comparable);
   const knownActions = [
     [/(?:커넥터|컨넥터).*재장착/u, "커넥터 재장착", null, "connector"],
@@ -198,7 +202,7 @@ function makeActionLabel(value = "", maxLength = 18) {
       source,
     );
   const isNonExecutedAction = (source) =>
-    /(?:교체|수리|세척|복구|장착)(?:는|은|를|을|이|가)?(?:검토|원하|원했|희망|요청|고려|문의|여부.*점검)/u.test(
+    /(?:교체|수리|세척|복구|장착|점검)(?:는|은|를|을|이|가)?(?:검토|원하|원했|희망|요청|고려|문의|필요|예정|계획|권장|여부.*점검)/u.test(
       source,
     ) &&
     !/(?:실시|진행|완료|교체(?:함|했|하였|했습)|수리(?:함|했|하였|했습)|장착(?:함|했|하였|했습))/u.test(
@@ -230,11 +234,10 @@ function makeActionLabel(value = "", maxLength = 18) {
           ) &&
           !isNegatedAction(comparable(clause)) &&
           !isNonExecutedAction(comparable(clause)),
-      ) ||
-    clauses[0] ||
-    text;
+      ) || "";
 
   if (
+    !selected ||
     isNegatedAction(comparable(selected)) ||
     isNonExecutedAction(comparable(selected))
   ) {
@@ -367,10 +370,6 @@ export function getDeviceModelLabel(draft = {}) {
 function makeTitleParts(draft, factLength) {
   const branch = normalizeAuthoringText(draft.branch);
   const deviceModel = getDeviceModelLabel(draft);
-  const repairLabel =
-    normalizeAuthoringText(draft.repairLabel) ||
-    normalizeAuthoringText(draft.seo_keyword) ||
-    draft.repairAction;
   const symptom = limitAtBoundary(
     makeSymptomLabel(
       removeIncludedParts(draft.symptom, [branch, deviceModel, draft.device, draft.model]),
@@ -379,10 +378,7 @@ function makeTitleParts(draft, factLength) {
     factLength,
   );
   const action = limitAtBoundary(
-    makeActionLabel(
-      removeIncludedParts(repairLabel, [branch, deviceModel, draft.device, draft.model]),
-      factLength,
-    ),
+    buildRepairCaseActionLabel(draft),
     factLength,
   );
 
@@ -435,6 +431,13 @@ export function buildRepairCaseActionLabel(draft = {}) {
     draft.device,
     draft.model,
   ];
+  // A supplied work record is authoritative, including an explicitly empty
+  // record. A stale SEO label must not override it or restore a removed action.
+  if (Object.hasOwn(draft, "repairAction")) {
+    const action = removeIncludedParts(draft.repairAction, excluded);
+    return action ? makeActionLabel(action, 36) : "";
+  }
+
   const preferred =
     normalizeAuthoringText(draft.repairLabel) ||
     normalizeAuthoringText(draft.seo_keyword);
@@ -443,13 +446,7 @@ export function buildRepairCaseActionLabel(draft = {}) {
     ? makeActionLabel(preferredAction, 36)
     : "";
 
-  if (preferredLabel) {
-    return preferredLabel;
-  }
-
-  const action = removeIncludedParts(draft.repairAction, excluded);
-
-  return action ? makeActionLabel(action, 36) : "";
+  return preferredLabel;
 }
 
 export function buildRepairCaseKeyword(draft = {}) {

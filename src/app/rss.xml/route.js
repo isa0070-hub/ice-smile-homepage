@@ -4,6 +4,7 @@ import {
   isPublicRepairCaseSlug,
 } from "@/lib/publicRepairCases";
 import { getLegacyRepairCaseTitle } from "@/lib/legacyRepairCasePresentation";
+import { applyRepairCasePublicPresentation } from "@/lib/repairCasePublicFacts";
 import {
   RSS_MAX_BYTES,
   escapeRssXml,
@@ -61,7 +62,7 @@ export async function GET() {
     console.error("RSS repair_cases error:", error);
   }
 
-  const renderedItems = (cases || [])
+  const renderedItems = (cases || []).map(applyRepairCasePublicPresentation)
     .filter((item) => item?.title && isPublicRepairCaseSlug(item?.slug))
     .map((item) => {
       const url = makeCaseUrl(item);

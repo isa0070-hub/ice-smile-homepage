@@ -26,6 +26,7 @@ import {
   getPublicRepairCaseBySlug as getRepairCaseBySlug,
   getPublicRepairCaseImages,
   getPublicRelatedRepairCaseRows,
+  getPublicFamilyRepairCaseRows,
 } from "@/lib/publicRepairCaseData";
 import {
   buildRepairCaseActionLabel,
@@ -42,6 +43,11 @@ import {
   applyRepairCasePublicImagePresentation,
   getRepairCasePublicFacts,
 } from "@/lib/repairCasePublicFacts";
+
+import {
+  getRepairCaseProductFamily,
+  compareRelatedRepairCases,
+} from "@/lib/repairCaseRelations";
 
 const BASE_URL = "https://www.ismileagain.co.kr";
 export const revalidate = 3600;
@@ -523,7 +529,7 @@ function findRepairAction(item) {
 function makeMetaKeyword(item) {
   const publicFacts = getRepairCasePublicFacts(item);
   if (publicFacts) {
-    return publicFacts.repairAction || "기기 수리";
+    return buildRepairCaseActionLabel({ repairAction: publicFacts.repairAction }) || "기기 수리";
   }
 
   const preferredAction = buildRepairCaseActionLabel({
@@ -807,51 +813,7 @@ function makeJsonLd({ item, detailImages = [], phoneNumber, talkUrl = "" }) {
 }
 
 function getProductFamily(item) {
-  const deviceText = [item?.device, item?.model]
-    .filter(Boolean)
-    .join(" ")
-    .toLocaleLowerCase("ko-KR");
-
-  const titleText = String(item?.title || "").toLocaleLowerCase("ko-KR");
-
-  const detectFamily = (searchableText) => {
-    if (searchableText.includes("아이폰") || searchableText.includes("iphone")) {
-      return "iphone";
-    }
-
-    if (searchableText.includes("아이패드") || searchableText.includes("ipad")) {
-      return "ipad";
-    }
-
-    if (searchableText.includes("맥북") || searchableText.includes("macbook")) {
-      return "macbook";
-    }
-
-    if (
-      searchableText.includes("애플워치") ||
-      searchableText.includes("apple watch")
-    ) {
-      return "apple-watch";
-    }
-
-    if (searchableText.includes("아이맥") || searchableText.includes("imac")) {
-      return "imac";
-    }
-
-    if (searchableText.includes("서피스") || searchableText.includes("surface")) {
-      return "surface";
-    }
-
-    if (searchableText.includes("레노버") || searchableText.includes("lenovo")) {
-      return "lenovo";
-    }
-
-    return null;
-  };
-
-  // 제목에는 다른 기기군을 비교 설명으로 넣을 수 있으므로, 기기·모델 입력값을
-  // 우선해 같은 기기군 여부를 판정한다.
-  return detectFamily(deviceText) || detectFamily(titleText);
+  return getRepairCaseProductFamily(item);
 }
 
 function getRelatedBadge(item, related) {
@@ -873,16 +835,6 @@ function getRelatedBadge(item, related) {
   return "추천 사례";
 }
 
-function getRelatedRank(item, related) {
-  const itemFamily = getProductFamily(item);
-  const relatedFamily = getProductFamily(related);
-
-  if (itemFamily && itemFamily === relatedFamily) return 0;
-  if (item?.branch && related?.branch === item.branch) return 1;
-  if (item?.category && related?.category === item.category) return 2;
-
-  return 3;
-}
 
 function getServiceHubForCase(item) {
   if (item?.slug === "iphone-15-screen-water-damage-no-display-repair") {
@@ -903,6 +855,18 @@ function getServiceHubForCase(item) {
       context: "전면유리·화면 표시·터치·침수 여부를 함께 확인하는 항목",
     };
   }
+
+  const family = getProductFamily(item);
+  const hubs = {
+    iphone: { href: "/repair-services/iphone", label: "아이폰 수리 안내" },
+    ipad: { href: "/repair-services/ipad", label: "아이패드 수리 안내" },
+    macbook: { href: "/repair-services/macbook", label: "맥북 수리 안내" },
+    "apple-watch": { href: "/repair-services/apple", label: "애플 제품 수리 안내" },
+    imac: { href: "/repair-services/apple", label: "애플 제품 수리 안내" },
+    surface: { href: "/repair-services/surface", label: "서피스 수리 안내" },
+    lenovo: { href: "/repair-services/lenovo", label: "레노버 수리 안내" },
+  };
+  if (family) return hubs[family];
 
   const searchableText = [item?.device, item?.model, item?.title]
     .filter(Boolean)
@@ -948,6 +912,10 @@ async function getRelatedCases(item) {
 
   const relatedMap = new Map();
   const relatedQueries = [];
+  const family = getProductFamily(item);
+  if (family) {
+    relatedQueries.push(getPublicFamilyRepairCaseRows(family, item.id));
+  }
 
   if (item.device) {
     relatedQueries.push(
@@ -983,16 +951,7 @@ async function getRelatedCases(item) {
 
   return Array.from(relatedMap.values())
     .filter((related) => isPublicRepairCaseSlug(related?.slug))
-    .sort((left, right) => {
-      const rankDifference = getRelatedRank(item, left) - getRelatedRank(item, right);
-
-      if (rankDifference !== 0) return rankDifference;
-
-      return (
-        new Date(right?.created_at || 0).getTime() -
-        new Date(left?.created_at || 0).getTime()
-      );
-    })
+    .sort((left, right) => compareRelatedRepairCases(item, left, right))
     .slice(0, 6);
 }
 
