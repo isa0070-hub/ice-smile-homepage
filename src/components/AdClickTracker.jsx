@@ -130,6 +130,7 @@ export default function AdClickTracker() {
 
     const landingUrl = new URL(window.location.href);
     const paidTraffic = getPaidTraffic(landingUrl);
+    const isAssistantPage = landingUrl.pathname === "/assistant";
 
     // 유료광고 유입으로 확인된 방문만 기록합니다.
     if (!paidTraffic) return;
@@ -159,13 +160,13 @@ export default function AdClickTracker() {
           body: JSON.stringify({
             visitorId,
             sessionId,
-            landingUrl: landingUrl.toString(),
+            landingUrl: isAssistantPage ? `${landingUrl.origin}/assistant` : landingUrl.toString(),
             advertiserUrl: `${landingUrl.origin}${landingUrl.pathname}`,
-            referrer: document.referrer || null,
-            trafficSource: paidTraffic.trafficSource,
-            trafficMedium: paidTraffic.trafficMedium,
-            campaign: paidTraffic.campaign,
-            searchKeyword: paidTraffic.searchKeyword,
+            referrer: isAssistantPage ? null : document.referrer || null,
+            trafficSource: isAssistantPage ? "paid-ad" : paidTraffic.trafficSource,
+            trafficMedium: isAssistantPage ? "cpc" : paidTraffic.trafficMedium,
+            campaign: isAssistantPage ? null : paidTraffic.campaign,
+            searchKeyword: isAssistantPage ? null : paidTraffic.searchKeyword,
           }),
         });
 

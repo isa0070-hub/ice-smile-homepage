@@ -211,6 +211,12 @@ export default async function sitemap() {
       priority: 0.7,
     },
     {
+      url: `${baseUrl}/assistant`,
+      lastModified: new Date("2026-12-14T00:00:00+09:00"),
+      changeFrequency: "monthly",
+      priority: 0.7,
+    },
+    {
       url: `${baseUrl}/notices`,
       ...(latestNoticeDate ? { lastModified: latestNoticeDate } : {}),
       changeFrequency: "weekly",

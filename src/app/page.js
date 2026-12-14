@@ -216,6 +216,11 @@ export default async function Home() {
               지점안내
             </Link>
           </div>
+          <p style={{ marginTop: "20px", fontSize: "14px", lineHeight: 1.8 }}>
+            <Link href="/assistant?entry=homepage" data-assistant-discovery style={{ color: "#fff", textDecoration: "underline", textUnderlineOffset: "4px" }}>
+              고객·AI 비서용 자동 안내 — 지점·모델 확인·접수 방법
+            </Link>
+          </p>
         </div>
       </section>
 
