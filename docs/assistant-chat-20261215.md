@@ -1,0 +1,205 @@
+# AI Desk private session chat
+
+Date: 2026-12-15 (Asia/Seoul)
+
+## Scope and current release state
+
+This revision changes the primary AI Desk interaction from a reply-email intake
+form to a private, text-only conversation. The existing staff inquiry and email
+paths remain optional. The ordinary `/contact` intake is unchanged.
+
+The implementation is **disabled by default**. Source code and a Preview deploy
+do not mean that OpenClaw, the new database schema or a model account are running.
+No customer message, email, Telegram notification or model request was sent while
+developing this revision. Do not describe a fixture test as a live model reply.
+
+Deployment blockers at the time of implementation:
+
+- No callable Vercel environment-management or Supabase database-management
+  connector is available in this workspace. The new migration has not been
+  applied to a live database and the feature environment variables are not set.
+- There is no installed OpenClaw host/SDK here and no remote execution connection
+  to the shop computer. The channel adapter is based on official SDK documentation
+  and source, with mock-runtime tests; actual host compatibility remains a gate.
+- The operator must select an always-running host, configure an eligible model
+  connection and its usage limits, and confirm model/transcript data processing
+  and retention before enabling customer submissions.
+- Executable browser tooling is unavailable here. Local compile/SSR checks do
+  not establish mobile visual layout, LCP or CLS.
+
+## Components and authority
+
+1. `AgentChat` is the public client. It asks for a repair question and optional
+   branch/reference, not an initial name, email or phone number. One consent
+   confirms authority to share the question and the stated processing notice.
+2. Next route handlers own session creation, access checks, bounded input,
+   idempotency routing and the separation between customers and the worker.
+3. A server-only Supabase RPC operates private tables. Browser clients cannot
+   read tables directly. RLS and grants exclude `anon` and `authenticated`.
+4. An outbound-only OpenClaw channel polls the website's narrow worker endpoint.
+   The shop Gateway and Control UI remain private. The worker never receives the
+   Supabase administrator key and a customer never receives the worker token.
+5. A dedicated OpenClaw agent uses public shop material and this conversation.
+   Tools are denied and memory search is disabled. Use a separate workspace
+   containing only approved public shop instructions. Its SDK adapter must be
+   validated against the installed host before claiming it is ready.
+
+Reference identifiers are revalidated using the existing public case reader or
+service whitelist. They describe a public page the visitor supplied. A previous
+case's device, result, price or lead time is never auto-filled as the current
+customer's situation. References cannot be used as arbitrary fetch/callback URLs.
+
+## Conversation and delivery contract
+
+- Create an empty room first; only send the first question once the room's access
+  token has been received and saved. Losing the create acknowledgement may leave
+  an empty room, but not a stranded question containing customer information.
+- Server-issued session IDs are UUIDv4. Access requires a separate 32-byte random
+  bearer token. Only its domain-separated SHA-256 digest is stored in Supabase.
+- The browser stores access credentials, draft and an uncertain pending question
+  in `sessionStorage`. Tokens and question text never enter URLs or analytics.
+  Refreshing the same tab restores the connection; closing it may remove access.
+- Customer `clientMessageId` is a UUIDv4 that is also the user message ID.
+  Retrying that ID and the same normalized text returns the saved result. Reusing
+  it with different content is a conflict. The SQL transaction serializes writes
+  per room and permits only one unresolved question at a time.
+- An uncertain submission retains its original ID and payload across errors and
+  reloads. A later offline/429/validation response cannot erase an earlier
+  uncertainty. Query the room before a bounded retry; never replace the pending
+  question with a new ID until its outcome is resolved or the room is ended.
+- Public input is limited to 4,000 JS UTF-16 code units, final replies to 8,000,
+  and each room to 20 customer turns. The initial release has no attachment upload,
+  voice call, booking, payment, email send or staff-alert operation.
+- The first release displays processing state and the completed reply. It polls
+  every two seconds while waiting, pauses in hidden tabs and backs off after
+  errors. It does **not** advertise token-level SSE streaming.
+- OpenClaw polls an empty queue at a longer interval. No response-time SLA is
+  implied. A stale heartbeat disables new submissions while preserving history.
+- Worker jobs use a random lease, hash-only storage and a 180-second expiry. A
+  30-second heartbeat renews only a valid current lease. Model generation has a
+  bounded timeout. An expired processing lease becomes a failed task and is not
+  automatically regenerated. A user may explicitly ask again in a new turn.
+- Committing the same job/lease/final text after a lost acknowledgement returns
+  the original saved reply. A stale lease or changed reply cannot overwrite it.
+  The worker retries the same final commit at most three times and does not turn
+  an uncertain successful commit into a failure or start another model call.
+- Closing ends the conversation and fails unfinished jobs. Access expires after
+  seven days. Expired database rows are removed by worker maintenance; physical
+  deletion is delayed while maintenance is stopped. OpenClaw transcripts and the
+  model provider have separate retention settings requiring operational review.
+
+## Website API
+
+Every response is `no-store` and `X-Robots-Tag: noindex, nofollow`. No bearer token
+is accepted in a query string. A browser Origin must match the website; an
+origin-less non-browser assistant may use the same API with its room credential.
+
+| Method and path | Input / authentication | Result |
+| --- | --- | --- |
+| `GET /api/assistant-chat/status` | No credential | Availability and limits; false while not configured or no worker heartbeat |
+| `POST /api/assistant-chat/sessions` | JSON `{privacyConsent:true, branch?, reference?:{kind,slug}}` | Empty session plus one-time-returned bearer token |
+| `GET /api/assistant-chat/sessions/{id}` | Session bearer | Session status and that room's messages |
+| `POST /api/assistant-chat/sessions/{id}/messages` | Session bearer, JSON `{clientMessageId,text}` | Stored message ID/state and duplicate status |
+| `POST /api/assistant-chat/sessions/{id}/close` | Session bearer | Closed session |
+| `POST /api/assistant-chat/worker` | Worker bearer; no browser Origin | Narrow `heartbeat`, `claim`, `complete`, `fail` actions |
+
+The `/assistant/guide.json` response describes the site-specific HTTP protocol,
+checks current availability and points to the optional staff form separately.
+It does not claim universal A2A/MCP support or that every customer AI has tools
+to use an external service. API routes remain excluded from search indexing.
+
+Worker payloads:
+
+```json
+{"action":"heartbeat","workerId":"shop-desk"}
+```
+
+An active heartbeat also has `activeJobId` and `leaseToken`. `claim` has the same
+worker ID and returns either a null job or the server-owned room/message IDs,
+history, reference context, approved knowledge, policy and an opaque lease.
+`complete` has `jobId`, `leaseToken`, `text`; `fail` has `jobId`, `leaseToken`,
+and one of `generation_failed`, `invalid_answer`, `timeout`, `adapter_unavailable`.
+Worker requests never choose a recipient URL or an arbitrary tool/model action.
+
+## Required configuration and activation sequence
+
+Use the existing Git Preview. Keep the public website working with chat disabled
+until all gates below are verified. Never use production customer messages to
+debug an unverified worker.
+
+1. Review and execute `supabase/migrations/20261215120000_assistant_chat.sql` in
+   the intended database through an authorized database administration path.
+   It adds private chat tables and service-role-only functions; no legacy inquiry
+   table is repurposed. Confirm access denial for public database roles.
+2. Configure the Preview server with the existing `NEXT_PUBLIC_SUPABASE_URL` and
+   `SUPABASE_SECRET_KEY`. Add a newly generated 32-byte hex
+   `ASSISTANT_CHAT_WORKER_TOKEN` as a **server-only** secret. Never commit it, paste
+   it into chat, put it in a URL or prefix it with `NEXT_PUBLIC_`.
+3. For a controlled integration test, set `ASSISTANT_CHAT_ENABLED=true`. Keep the
+   flag absent/false otherwise. The website still reports unavailable until a
+   worker heartbeats. IP hashing uses the existing `INQUIRY_RATE_LIMIT_SECRET`
+   or server Supabase secret under a separate domain; chat budgets do not consume
+   the ordinary repair inquiry rate counters.
+4. On the chosen OpenClaw host, use `integrations/openclaw-ai-desk/README.md` to
+   configure a dedicated agent, isolated public-only workspace and the custom
+   channel. The worker receives only its own token and a fixed HTTPS website
+   endpoint. Confirm any Vercel Preview protection permits this authorized
+   machine path; do not bypass account access controls or disclose gateway keys.
+5. Verify SDK compatibility and the selected model connection/limits. Existing
+   paid ChatGPT access does not automatically mean this account or customer
+   service configuration is connected, eligible or unlimited. Do not enable
+   automatic purchases or a paid fallback to complete a test.
+6. Confirm the actual model provider's processing information and retention in
+   the privacy notice and align OpenClaw session maintenance with the intended
+   retention. Keep test data synthetic until this review is complete.
+7. Exercise two synthetic rooms: multiple turns, session refresh, room separation,
+   uncertain send/commit, worker shutdown, timeout, close and expiry. A real
+   OpenClaw-generated answer appearing back in the originating room is the live
+   acceptance test. Mock tests cannot satisfy it.
+8. Before Production, complete AGENTS.md's actual-production SEO and mobile
+   LCP/CLS gates. Merge/promote only after the release gates are satisfied.
+
+## Business knowledge and limitations
+
+`assistantChatKnowledge.js` supplies the existing published service guidance,
+model/repair categories, branch facts and FAQ answers. It explicitly declares
+that no live inventory, booking calendar or approved price list is connected.
+The agent should collect relevant model/symptom details, answer what is supported
+and distinguish what remains unverified. It must not claim that staff, stock or
+another system was contacted, and should not send every query back to a phone.
+
+The model used by OpenClaw does not inherit this ChatGPT conversation or memories.
+Changes to shop policies or prices must be supplied through a reviewed data
+source. Authentication and customer content do not grant operator authority.
+
+## Validation record
+
+Validation before the Preview commit:
+
+- Full Node suite: **280 passed, 0 failed, 1 skipped**. This includes 51 new
+  executed tests: 13 HTTP/security, 11 UI/React state and SSR, and 27 worker/SDK
+  adapter tests. All API transports/model runtimes in these tests are local mocks.
+- The skipped test is the actual PostgreSQL migration/contract gate. It contains
+  14 database scenarios to execute when an isolated local PGlite engine is
+  available. No engine exists here; SQL execution was **not** claimed as passing.
+- Scoped ESLint and `git diff --check` passed.
+- Production builds passed with a read-only local Supabase fixture and chat
+  disabled. The compiled Next app includes all six chat route handlers.
+- A before/after SSR comparison made 12 comparisons (two synthetic case URLs,
+  Surface/iPhone pages, each using normal/Googlebot/Yeti user agents). Existing
+  SEO and JSON-LD fields were preserved except the explicitly reviewed AI Desk
+  contact description. Bot parity passed.
+- AI Desk normal/missing/duplicate/conflicting references were checked across
+  three user agents: 21 intake checks. Overall 45 HTML, 3 guide JSON and 2 image
+  responses were 200. Disabled chat status returned `available:false`, and
+  creating a room returned 503 without a storage write.
+- The fixture rejected writes; **0 live customer/DB/model/mail/Telegram writes**
+  occurred. Real browser/mobile performance and a live OpenClaw round trip are
+  still activation/release gates.
+
+The comparison baseline is local snapshot `4bc7d75`, whose tree equals remote
+`cd0b13ab0cce1314810a8302755028a76d06a929`. The AI Desk contact-point description
+changes from email-first to channel-neutral availability wording. Existing case
+and service titles, descriptions, canonicals, headings, images, URLs and other
+JSON-LD fields must compare unchanged. AI Desk's own description changes to
+reflect chat-first entry; its title and canonical stay the same.

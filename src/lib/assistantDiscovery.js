@@ -63,7 +63,7 @@ export function getAssistantDiscoveryPage(input) {
         contactType: "repair inquiries from customers and AI assistants",
         url: `${ASSISTANT_DESK_URL}#agent-inquiry`,
         email: ASSISTANT_EMAIL,
-        description: "Web inquiry intake with a requested reply email. Staff review; automatic replies are not connected.",
+        description: "AI Desk for repair questions, registered public guidance and current session chat availability. Optional staff inquiry and email contact.",
       },
     },
   };

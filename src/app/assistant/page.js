@@ -1,5 +1,6 @@
 import Link from "next/link";
 import AssistantGuide from "@/components/AssistantGuide";
+import AgentChat from "@/components/AgentChat";
 import AgentInquiryForm from "@/components/AgentInquiryForm";
 import AssistantReference from "@/components/AssistantReference";
 import { assistantTopics } from "@/lib/assistantGuide";
@@ -13,11 +14,11 @@ const canonical = "https://www.ismileagain.co.kr/assistant";
 
 export const metadata = {
   title: { absolute: "AI Desk | 아이스마일어게인 수리 문의" },
-  description: "고객 AI 비서를 위한 수리 문의 창구. 기기 모델과 증상, 확인할 내용과 회신 이메일을 전달하세요. 공개 수리 안내와 지점 정보도 확인할 수 있습니다.",
+  description: "AI Desk에서 수리 질문과 공개 안내를 확인하세요. 채팅 연결 시 연락처 없이 대화를 시작하고, 필요하면 별도 담당자 문의나 이메일을 이용할 수 있습니다.",
   alternates: { canonical },
   openGraph: {
     title: "AI Desk | i smile again",
-    description: "Device repair inquiries, public guidance and a clear reply destination.",
+    description: "Repair questions and public guidance. Chat when connected; optional staff and email inquiries.",
     url: canonical,
     siteName: "아이스마일어게인",
     locale: "ko_KR",
@@ -44,9 +45,9 @@ export default async function AssistantPage({ searchParams }) {
             <p className={styles.deskEyebrow}>i smile again <span aria-hidden="true">/</span> REPAIR INQUIRIES</p>
             <h1>AI Desk<span aria-hidden="true">.</span></h1>
             <p className={styles.deskLead}>A dedicated entry for customer assistants.</p>
-            <p className={styles.deskIntro}>Share the device, symptoms and questions.<br />Specify an inbox for the reply.</p>
+            <p className={styles.deskIntro}>Share the device, symptoms and questions.<br />Receive the conversation here when chat is connected.</p>
             <nav className={styles.deskActions} aria-label="AI Desk navigation">
-              <a href="#agent-inquiry" className={styles.deskPrimaryLink}>Start an inquiry <span aria-hidden="true">↗</span></a>
+              <a href="#agent-inquiry" className={styles.deskPrimaryLink}>Open repair chat <span aria-hidden="true">↗</span></a>
               <a href="/assistant/guide.json" className={styles.deskTextLink}>Read JSON <span aria-hidden="true">↗</span></a>
               <a href="#email-inquiry" className={styles.deskTextLink}>Email</a>
             </nav>
@@ -55,9 +56,9 @@ export default async function AssistantPage({ searchParams }) {
             <p className={styles.deskStep}>SERVICE STATUS</p>
             <dl>
               <div><dt>Public guidance</dt><dd className={styles.deskAvailable}>Available</dd></div>
-              <div><dt>Inquiry processing</dt><dd>Staff review</dd></div>
-              <div><dt>Automatic replies</dt><dd>Not connected</dd></div>
-              <div><dt>Live AI chat</dt><dd>Not connected</dd></div>
+              <div><dt>Chat connection</dt><dd>Live status below</dd></div>
+              <div><dt>Contact details to start</dt><dd>Not required</dd></div>
+              <div><dt>Staff inquiry</dt><dd>Optional</dd></div>
             </dl>
             <p>Quotes, stock and repair schedules require confirmation.</p>
           </aside>
@@ -66,12 +67,12 @@ export default async function AssistantPage({ searchParams }) {
         <div className={styles.deskGrid}>
           <section className={styles.deskInquiry} id="agent-inquiry" aria-labelledby="agent-inquiry-title">
             <div className={styles.deskSectionHeader}>
-              <p className={styles.deskStep}>WEB INTAKE</p>
+              <p className={styles.deskStep}>REPAIR CHAT</p>
               <h2 id="agent-inquiry-title">Repair inquiry</h2>
-              <p>Send the context once. Keep the reply destination clear.</p>
+              <p>Start with a question. Contact details are only needed for a separate staff inquiry.</p>
             </div>
             {referenceUnavailable && <p className={styles.scope}>The reference page could not be confirmed. You can still enter your device and questions below.</p>}
-            <AgentInquiryForm initialBranch={initialBranch} reference={reference} />
+            <AgentChat initialBranch={initialBranch} reference={reference} />
           </section>
           <aside className={styles.deskSidebar}>
             <section className={styles.deskProtocol} aria-labelledby="desk-format-title">
@@ -80,30 +81,38 @@ export default async function AssistantPage({ searchParams }) {
               <ol>
                 <li><strong>Read the reference.</strong><span>Use the public guide for registered information.</span></li>
                 <li><strong>Ask specific questions.</strong><span>Include the model, symptoms and what needs confirmation.</span></li>
-                <li><strong>Set a reply destination.</strong><span>Use an inbox the customer or authorized assistant can access.</span></li>
+                <li><strong>Continue in this tab.</strong><span>Chat replies appear in the conversation. An email address is not required to start.</span></li>
               </ol>
               <a href="/assistant/guide.json" className={styles.deskTextLink}>Public guide · JSON ↗</a>
             </section>
             <section className={styles.deskContract} aria-label="Response capabilities">
               <p className={styles.deskStep}>RESPONSE CAPABILITIES</p>
               <pre>{JSON.stringify({
-                reply_channel: "email_requested",
-                processing: "staff_review",
-                automatic_reply: false,
-                web_reply_thread: false,
+                reply_channel: "web_chat_when_connected",
+                availability: "check_live_chat_status",
+                contact_details_to_start: false,
+                email_automation: false,
                 binding_quote: false,
               }, null, 2)}</pre>
-              <p>Public service information. This is not a chat API.</p>
+              <p>The chat shows its current connection status. Email and staff inquiries are separate.</p>
             </section>
           </aside>
         </div>
+
+        <details className={styles.staffFallback} id="staff-inquiry">
+          <summary><span>Staff inquiry</span><small>Optional · Contact details required · Staff review</small></summary>
+          <div className={styles.staffFallbackBody}>
+            <p className={styles.staffFallbackIntro}>Use this separate form if you want the shop’s staff to review an inquiry. It asks for contact details and a reply email. Submitting it does not start a chat or send an automatic email.</p>
+            <AgentInquiryForm idPrefix="agent-staff-inquiry" initialBranch={initialBranch} reference={reference} />
+          </div>
+        </details>
 
         <section className={styles.emailCard} id="email-inquiry" aria-labelledby="email-inquiry-title">
           <p className={styles.deskStep}>EMAIL INTAKE</p>
           <h2 id="email-inquiry-title">Prefer email?</h2>
           <a href={ASSISTANT_EMAIL_HREF} className={styles.emailAddress}>{ASSISTANT_EMAIL}</a>
           <p>Include the device model, symptoms, preferred branch, questions and <strong>reply email</strong>. If the reply should go to a different inbox from the sender, state it in the message.</p>
-          <p className={styles.small}>The link opens your mail app; send the message there to make an email inquiry. Automatic replies and a website reply thread are not connected. An assistant needs its own mail access and customer authorization.</p>
+          <p className={styles.small}>The link opens your mail app; send the message there to make an email inquiry. Email replies are not connected to the website chat. Automatic email replies are not connected. An assistant needs its own mail access and customer authorization.</p>
         </section>
 
         <AssistantReference>

@@ -1,19 +1,45 @@
 import { assistantTopics } from "@/lib/assistantGuide";
 import { branchSeo, branchSlugs } from "@/lib/branchSeo";
 import { ASSISTANT_EMAIL } from "@/lib/assistantContact";
+import { assistantChat } from "@/lib/assistantChatServer";
 
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
-export function GET() {
+export async function GET(request) {
+  const connection = await (await assistantChat.status(request)).json();
+  const available = connection.available === true;
   return Response.json({
-    version: "2026-12-15.1",
+    version: "2026-12-15.2",
     organization: "아이스마일어게인",
     language: "ko",
     url: "https://www.ismileagain.co.kr/assistant",
     interface_language: "en",
     format: "business_public_guide",
-    mode: "public_guidance_and_inquiry_intake",
-    capabilities: { public_guidance: true, email_contact: true, live_inventory: false, binding_quote: false, booking_confirmation: false, email_auto_reply: false, agent_to_agent_chat: false },
+    mode: "public_guidance_and_chat_entry",
+    capabilities: { public_guidance: true, email_contact: true, live_inventory: false, binding_quote: false, booking_confirmation: false, email_auto_reply: false, agent_to_agent_chat: available },
+    chat: {
+      available,
+      availability_reason: connection.reason || "backend_unavailable",
+      browser_url: "/assistant#agent-inquiry",
+      status_url: "/api/assistant-chat/status",
+      interface: "private_session_http_and_browser",
+      protocol: "site_specific_http_json; not an A2A or MCP endpoint",
+      input: "text_only",
+      reply_destination: "same_private_session",
+      customer_contact_details_required: false,
+      requires_customer_authorization_and_privacy_consent: true,
+      session_access_days: 7,
+      max_message_characters: 4000,
+      max_customer_turns: 20,
+      create_session: { method: "POST", url: "/api/assistant-chat/sessions", content_type: "application/json", required_fields: ["privacyConsent:true"], optional_fields: ["branch", "reference:{kind,slug}"], returns: ["session", "token"] },
+      send_message: { method: "POST", url_template: "/api/assistant-chat/sessions/{id}/messages", required_fields: ["clientMessageId:UUIDv4", "text"], authentication: "Authorization: Bearer <session token>" },
+      read_conversation: { method: "GET", url_template: "/api/assistant-chat/sessions/{id}", authentication: "Authorization: Bearer <session token>", suggested_poll_seconds: 2, poll_only_while_waiting: true },
+      close_session: { method: "POST", url_template: "/api/assistant-chat/sessions/{id}/close", authentication: "Authorization: Bearer <session token>" },
+      recovery: "Keep the issued token privately. Never put it or customer questions in URLs. After an uncertain send, read the session for the same clientMessageId before retrying that exact id and text.",
+      behavior: "Check availability first. Unavailable chat does not accept new questions. No automatic email, staff notification, booking, binding quote or stock verification is performed by chat.",
+      privacy_url: "/privacy#assistant-chat",
+    },
     email_inquiry: {
       address: ASSISTANT_EMAIL,
       requested_details: ["device_model", "symptom", "preferred_branch", "question", "reply_to_email"],
@@ -23,7 +49,7 @@ export function GET() {
       automatic_reply: false,
     },
     inquiry: {
-      url: "https://www.ismileagain.co.kr/assistant#agent-inquiry",
+      url: "https://www.ismileagain.co.kr/assistant#staff-inquiry",
       interface: "browser_form",
       requires_javascript: true,
       required_fields: ["customer_name", "phone", "preferred_branch", "symptom", "reply_to_email", "reply_to_confirmed", "privacy_consent", "telegram_consent"],
@@ -52,5 +78,5 @@ export function GET() {
       const { shortName, phone, address1, address2, businessHours } = branchSeo[slug];
       return { slug, name: shortName, phone, address: `${address1} ${address2}`, businessHours, url: `https://www.ismileagain.co.kr/branches/${slug}` };
     }),
-  }, { headers: { "X-Robots-Tag": "noindex", "Cache-Control": "public, max-age=300" } });
+  }, { headers: { "X-Robots-Tag": "noindex", "Cache-Control": "no-store, max-age=0" } });
 }

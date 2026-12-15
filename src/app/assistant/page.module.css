@@ -121,6 +121,11 @@
 .deskError{padding:15px;background:#fff5f2;border:1px solid #e7c3b8;border-radius:8px;color:#9a3423;font-size:13px;line-height:1.8}
 .deskSource{display:grid;gap:12px;padding:17px;margin:0 0 7px;border:1px solid #d5e3ec;border-radius:9px;background:#f5f9fc;min-width:0}
 .deskSource>a{font-size:14px;line-height:1.7;font-weight:700;color:#24556d;text-decoration:underline;text-underline-offset:4px;overflow-wrap:anywhere}
+.staffFallback{margin-top:26px;border:1px solid #d8e3eb;border-radius:13px;background:#fff;scroll-margin-top:100px;min-width:0}
+.staffFallback>summary{padding:20px 24px;cursor:pointer;font-size:16px;font-weight:700;line-height:1.6;color:#29475d}
+.staffFallback>summary small{display:block;font-size:11px;font-weight:400;color:#52647a;margin:5px 0 0 20px}
+.staffFallbackBody{max-width:760px;padding:0 24px 26px;min-width:0}
+.staffFallbackIntro{font-size:13px;line-height:1.85;color:#52647a;padding:0 0 20px;margin:0 0 20px;border-bottom:1px solid #e3ebf1}
 .page summary:focus-visible{outline:3px solid #2782b1;outline-offset:3px}
 @media(max-width:850px){.deskHero{grid-template-columns:minmax(0,1fr);gap:28px;align-items:start}.deskStatus{max-width:none}.deskStatus dl{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}.deskGrid{grid-template-columns:minmax(0,1fr)}.deskSidebar{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}.deskInquiry{padding:26px}.deskProtocol{padding:10px 0}}
 @media(max-width:540px){.deskHero{padding-top:8px;padding-bottom:28px;margin-bottom:24px}.deskHero h1{font-size:56px}.deskLead{font-size:18px}.deskStatus{padding:18px}.deskStatus dl{grid-template-columns:1fr}.deskInquiry{padding:22px 17px}.deskFieldGrid,.deskSidebar{grid-template-columns:minmax(0,1fr)}.deskSectionHeader h2{font-size:25px}.deskReplyRoute{padding:14px}.deskProtocol{padding:6px 0}.deskReference>summary{font-size:17px}.deskContract pre{font-size:12px}.emailCard{padding:22px 17px}}
