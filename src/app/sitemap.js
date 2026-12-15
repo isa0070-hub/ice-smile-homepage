@@ -212,7 +212,7 @@ export default async function sitemap() {
     },
     {
       url: `${baseUrl}/assistant`,
-      lastModified: new Date("2026-12-14T00:00:00+09:00"),
+      lastModified: new Date("2026-12-15T00:00:00+09:00"),
       changeFrequency: "monthly",
       priority: 0.7,
     },

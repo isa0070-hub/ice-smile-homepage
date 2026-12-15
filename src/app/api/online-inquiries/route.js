@@ -202,7 +202,9 @@ export async function POST(request) {
 
   try {
     await sendTelegramInquiryAlert(
-      validation.telegramConsent ? validation.inquiry : null,
+      validation.telegramConsent
+        ? { ...validation.inquiry, reply_to_email: validation.replyEmail }
+        : null,
       insertion.id,
     );
   } catch (error) {

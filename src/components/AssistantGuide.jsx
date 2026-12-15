@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import InquiryForm from "@/components/InquiryForm";
+import AgentInquiryForm from "@/components/AgentInquiryForm";
 import AssistantAttribution, { trackAssistantEvent } from "@/components/AssistantAttribution";
 import { assistantTopics, getAssistantAnswer } from "@/lib/assistantGuide";
 import { branchSeo, branchSlugs } from "@/lib/branchSeo";
@@ -16,7 +16,6 @@ export default function AssistantGuide({ initialBranch = "" }) {
   const [lastFreeQuestion, setLastFreeQuestion] = useState("");
   const [messages, setMessages] = useState([]);
   const [handoff, setHandoff] = useState(null);
-  const [submitted, setSubmitted] = useState(false);
   const [resolved, setResolved] = useState(false);
   const handoffRef = useRef(null);
   const messagesRef = useRef(null);
@@ -41,16 +40,22 @@ export default function AssistantGuide({ initialBranch = "" }) {
   };
 
   const startHandoff = () => {
+    if (handoff) {
+      // Preserve entered details and any pending idempotent submission.
+      // Reopening guidance must not remount the intake or replace its token.
+      handoffRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      handoffRef.current?.focus({ preventScroll: true });
+      return;
+    }
     const latestQuestion = question.trim() || lastFreeQuestion;
     const resolvedBranch = getAssistantAnswer({ question: latestQuestion, branchSlug: branch }).branchSlug;
     // Keep customer text in memory. Never put it in a URL or analytics event.
     setHandoff({
       symptom: latestQuestion.slice(0, 500),
-      branchName: branchSeo[resolvedBranch]?.shortName || "",
+      branchSlug: resolvedBranch,
       actor,
-      version: (handoff?.version || 0) + 1,
+      version: 1,
     });
-    setSubmitted(false);
     void trackAssistantEvent("assistant_handoff", { actor, branch, handoff: "online_inquiry" });
     window.requestAnimationFrame(() => {
       handoffRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -114,19 +119,14 @@ export default function AssistantGuide({ initialBranch = "" }) {
 
       {handoff && <section ref={handoffRef} tabIndex={-1} className={styles.handoff} id="assistant-inquiry" aria-labelledby="assistant-inquiry-title" data-assistant-interaction>
         <h2 id="assistant-inquiry-title">지점에 추가 내용 문의</h2>
-        <p className={styles.muted}>담당자가 내용을 확인한 뒤 남겨 주신 연락처로 안내합니다. 접수만으로 방문 예약이나 수리 비용이 확정되지는 않습니다.</p>
+        <p className={styles.muted}>회신받을 이메일을 지정해 추가 질문을 남길 수 있습니다. 담당자 확인이 필요하며 자동 이메일 회신은 아직 연결되지 않았습니다. 접수만으로 방문 예약이나 수리 비용이 확정되지는 않습니다.</p>
         {handoff.actor === "customer_ai" && <p className={styles.scope}>고객의 연락처 제공과 문의 제출에 대한 동의를 확인한 뒤 작성해 주세요.</p>}
-        {submitted ? <div role="status" className={styles.success}><strong>추가 문의가 접수되었습니다.</strong><p>지점에서 확인 후 연락드립니다. 같은 내용을 다시 제출하지 않으셔도 됩니다.</p></div> : <InquiryForm
+        <AgentInquiryForm
           key={handoff.version}
-          formLocation="assistant_page"
-          idPrefix="assistant-inquiry"
-          initialPreferredBranch={handoff.branchName}
+          initialBranch={handoff.branchSlug}
           initialSymptom={handoff.symptom}
-          initialMemo={`자동 안내에서 추가 문의 / 문의 주체: ${handoff.actor === "customer_ai" ? "고객 AI 비서 대리 문의(선택값)" : handoff.actor === "self" ? "고객 직접 문의(선택값)" : "선택 안 함"}`}
-          feedbackMode="inline"
-          requireBranchSelection
-          onSubmitted={() => setSubmitted(true)}
-        />}
+          initialMemo={`Guidance follow-up. Requester (self-declared): ${handoff.actor || "unspecified"}. Email reply requested.`}
+        />
       </section>}
     </>
   );

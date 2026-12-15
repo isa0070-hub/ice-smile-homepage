@@ -51,6 +51,7 @@ export function buildTelegramInquiryMessage(inquiry, inquiryId) {
     `접수일시: ${new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "medium" }).format(new Date())}`,
     `성함: ${telegramSingleLine(inquiry.customer_name)}`,
     `연락처: ${telegramSingleLine(inquiry.phone)}`,
+    ...(inquiry.reply_to_email ? [`요청 회신 이메일: ${telegramSingleLine(inquiry.reply_to_email)}`] : []),
     `희망지점: ${telegramSingleLine(inquiry.preferred_branch)}`,
     `기기: ${telegramSingleLine(inquiry.device)}`,
     `모델: ${telegramSingleLine(inquiry.model)}`,

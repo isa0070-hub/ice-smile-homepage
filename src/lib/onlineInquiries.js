@@ -3,6 +3,7 @@ import "server-only";
 import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { prepareInquiryReply } from "@/lib/inquiryReply";
 import {
   buildTelegramInquiryLinkMessage,
   buildTelegramInquiryMessage,
@@ -24,7 +25,7 @@ const ALLOWED_STATUSES = new Set([
 ]);
 const SUBMISSION_TOKEN_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const PRIVACY_NOTICE_VERSION = "2026-09-03";
+const PRIVACY_NOTICE_VERSION = "2026-12-15";
 
 const rateLimitStore =
   globalThis.__ismileInquiryRateLimitStore || new Map();
@@ -285,8 +286,24 @@ export function validateInquirySubmission(body) {
     return { error: "희망 지점을 다시 선택해 주세요." };
   }
 
+  const reply = prepareInquiryReply({
+    email: body.reply_to_email,
+    confirmed: body.reply_to_confirmed,
+    memo,
+  });
+  if (reply.error) {
+    const messages = {
+      email_required: "회신받을 이메일 주소를 입력해 주세요.",
+      invalid_email: "회신 이메일 주소를 확인해 주세요. 주소 하나만 입력할 수 있습니다.",
+      confirmation_required: "본인 또는 위임받은 회신 주소인지 확인해 주세요.",
+      memo_too_long: "회신 주소를 포함한 메모가 너무 깁니다. 추가 메모를 줄여 주세요.",
+    };
+    return { error: messages[reply.error] || "회신 정보를 확인해 주세요." };
+  }
+
   return {
     telegramConsent: body.telegram_consent === true,
+    replyEmail: reply.email,
     inquiry: {
       customer_name: customerName,
       phone,
@@ -295,7 +312,9 @@ export function validateInquirySubmission(body) {
       model,
       contact_time: contactTime,
       symptom,
-      memo,
+      // Compatibility with the existing schema: preserve the validated
+      // destination in the private memo shown to staff and in consented alerts.
+      memo: reply.memo,
       status: "접수대기",
     },
   };

@@ -97,7 +97,7 @@ export default function SiteHeader() {
             <Link href="/#repair-items" style={navStyle}>수리품목</Link>
             <Link style={navStyle} href="/repair-cases">수리사례</Link>
             <Link style={navStyle} href="/notices">공지사항</Link>
-            <Link className="assistant-desktop-link" style={navStyle} href="/assistant?entry=header" data-assistant-discovery>자동 안내</Link>
+            <Link className="assistant-desktop-link" style={navStyle} href="/assistant?entry=header" data-assistant-discovery>AI Desk</Link>
             <button type="button" data-ga-contact="online_inquiry" onClick={() => setIsOpen(true)} style={navButtonStyle}>
               온라인접수
             </button>
@@ -156,7 +156,7 @@ export default function SiteHeader() {
             <Link href="/notices" onClick={closeMenu} style={mobileNavStyle}>공지사항</Link>
             <button type="button" data-ga-contact="online_inquiry" onClick={openInquiry} style={mobileNavButtonStyle}>간편 온라인접수</button>
             <Link href="/branches" onClick={closeMenu} style={mobileNavStyle}>지점안내</Link>
-            <Link href="/assistant?entry=mobile_menu" data-assistant-discovery onClick={closeMenu} style={mobileNavStyle}>고객·AI 비서용 자동 안내</Link>
+            <Link href="/assistant?entry=mobile_menu" data-assistant-discovery onClick={closeMenu} style={mobileNavStyle}>AI Desk</Link>
 
             <PhoneContactButton buttonStyle={mobilePhoneButtonStyle} />
           </div>

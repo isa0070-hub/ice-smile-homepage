@@ -79,7 +79,7 @@ export default function RootLayout({ children }) {
 
             <p style={{ marginTop: "14px" }}>
               <Link href="/assistant?entry=footer" data-assistant-discovery style={footerTalkLinkStyle}>
-                고객·AI 비서용 수리 자동 안내
+                AI Desk
               </Link>
               {" — 지점·모델 확인·접수 방법을 먼저 확인하세요."}
             </p>

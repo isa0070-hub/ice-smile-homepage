@@ -1,0 +1,206 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { trackGoogleInquiryEvent, trackGoogleLead } from "@/components/GoogleAnalyticsTracker";
+import { trackNaverLead } from "@/components/NaverConversionTracker";
+import { createInquirySubmissionToken, submitOnlineInquiry } from "@/lib/inquiryClient";
+import { normalizeReplyEmail, prepareInquiryReply, REPLY_EMAIL_MAX_LENGTH } from "@/lib/inquiryReply";
+import { ASSISTANT_EMAIL } from "@/lib/assistantContact";
+import { branchSeo, branchSlugs } from "@/lib/branchSeo";
+import styles from "@/app/assistant/page.module.css";
+
+const BRANCH_LABELS = { gangbyeon: "Gangbyeon", seolleung: "Seolleung", sindorim: "Sindorim" };
+const FORM_LOCATION = "assistant_page";
+
+export default function AgentInquiryForm({ initialBranch = "", initialSymptom = "", initialMemo = "" }) {
+  const [form, setForm] = useState({
+    customer_name: "", phone: "", device: "", model: "", symptom: initialSymptom,
+    preferred_branch: branchSlugs.includes(initialBranch) ? branchSeo[initialBranch].shortName : "",
+    reply_to_email: "", reply_to_confirmed: false,
+    privacy_consent: false, telegram_consent: false, website: "",
+  });
+  const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+  const [retryPending, setRetryPending] = useState(false);
+  const requestRef = useRef(null);
+  const submittingRef = useRef(false);
+  const startedRef = useRef(false);
+  const viewedRef = useRef(false);
+  const feedbackRef = useRef(null);
+
+  useEffect(() => {
+    if (viewedRef.current) return;
+    const timer = window.setTimeout(() => {
+      viewedRef.current = true;
+      trackGoogleInquiryEvent("inquiry_form_view", { formLocation: FORM_LOCATION });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const markStarted = () => {
+    if (startedRef.current) return;
+    startedRef.current = true;
+    trackGoogleInquiryEvent("inquiry_form_start", { formLocation: FORM_LOCATION });
+  };
+  const change = (event) => {
+    const { name, value, type, checked } = event.target;
+    setForm((previous) => ({
+      ...previous,
+      [name]: type === "checkbox" ? checked : value,
+      ...(name === "reply_to_email" ? { reply_to_confirmed: false } : {}),
+    }));
+  };
+  const showFeedback = (value) => {
+    setFeedback(value);
+    window.requestAnimationFrame(() => feedbackRef.current?.focus());
+  };
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (submittingRef.current || feedback?.kind === "success") return;
+    markStarted();
+    if (!requestRef.current) {
+      const reply = prepareInquiryReply({
+        email: form.reply_to_email, confirmed: form.reply_to_confirmed, required: true,
+      });
+      if (reply.error) {
+        showFeedback({ kind: "error", message: "Enter one valid reply email and confirm that you may receive replies there." });
+        return;
+      }
+      if (!form.customer_name.trim() || !form.symptom.trim() || !/^[0-9+().\-\s]{7,30}$/.test(form.phone.trim())) {
+        showFeedback({ kind: "error", message: "Check the customer name, contact phone and repair question." });
+        return;
+      }
+      if (!form.preferred_branch || !form.privacy_consent || !form.telegram_consent) {
+        showFeedback({ kind: "error", message: "Select a branch and confirm the required consents." });
+        return;
+      }
+      // Retain exactly this payload and token for an uncertain-result retry.
+      // A later edit must never be presented as the saved destination of an
+      // earlier request that may already have reached the server.
+      requestRef.current = {
+        token: createInquirySubmissionToken(),
+        uncertain: false,
+        payload: { ...form, reply_to_email: reply.email, memo: initialMemo || "Submitted through AI Desk. Email reply requested." },
+      };
+    }
+    const request = requestRef.current;
+    submittingRef.current = true;
+    setLoading(true);
+    setFeedback(null);
+    try {
+      const result = await submitOnlineInquiry(request.payload, request.token);
+      if (result.inserted === true) {
+        await Promise.allSettled([
+          Promise.resolve().then(() => trackNaverLead()),
+          Promise.resolve().then(() => trackGoogleLead({
+            formLocation: FORM_LOCATION, preferredBranch: request.payload.preferred_branch,
+          })),
+        ]);
+      }
+      showFeedback({ kind: "success", email: request.payload.reply_to_email });
+      setRetryPending(false);
+    } catch (error) {
+      // These responses are produced before storage. Other failures may have
+      // an uncertain outcome, so retries keep the original request unchanged.
+      const beforeStorage = [400, 403, 413, 415, 429, 503].includes(error?.status);
+      // A rejected retry cannot settle an earlier uncertain attempt.
+      const mayEdit = beforeStorage && !request.uncertain;
+      if (mayEdit) requestRef.current = null;
+      else request.uncertain = true;
+      setRetryPending(!mayEdit);
+      showFeedback({
+        kind: "error",
+        message: error?.status === 429
+          ? "Too many requests. Please wait and try again."
+          : mayEdit
+            ? "The inquiry was not accepted. Check your details or try again later."
+            : "Receipt could not be confirmed. Retry the same request below; your details are held unchanged to avoid duplicate inquiries.",
+      });
+    } finally {
+      submittingRef.current = false;
+      setLoading(false);
+    }
+  };
+
+  if (feedback?.kind === "success") {
+    return <div ref={feedbackRef} tabIndex={-1} role="status" className={styles.deskReceipt} lang="en" data-assistant-interaction>
+      <span className={styles.deskStep}>RECEIPT CONFIRMED</span>
+      <h3>Inquiry received.</h3>
+      <p>Requested reply destination</p>
+      <strong className={styles.deskAddress}>{feedback.email}</strong>
+      <p>The address is recorded with your inquiry. Staff review is pending; no email has been sent by this form.</p>
+      <p className={styles.small}>Automatic replies are not connected. This receipt does not confirm a repair price, stock or booking.</p>
+    </div>;
+  }
+
+  const formId = initialMemo ? "agent-inquiry-followup" : "agent-inquiry";
+  const replyId = `${formId}-reply-email`;
+  return <form id={`${formId}-form`} name={formId} action="/assistant" method="post" lang="en" onSubmit={submit} onFocusCapture={markStarted} className={styles.deskForm} data-assistant-interaction>
+    <noscript><p>Web submission requires JavaScript. Use the email address below if your assistant cannot submit forms.</p></noscript>
+    {feedback?.kind === "error" && <div ref={feedbackRef} tabIndex={-1} role="alert" className={styles.deskError}>{feedback.message}</div>}
+    <fieldset disabled={loading || retryPending} className={styles.deskFields}>
+      <legend className={styles.deskStep}>01 / REPAIR CONTEXT</legend>
+      <div className={styles.deskFieldGrid}>
+        <label><span>Branch <span aria-hidden="true">*</span></span>
+          <select name="preferred_branch" value={form.preferred_branch} onChange={change} required>
+            <option value="">Select a branch</option>
+            {branchSlugs.map((slug) => <option key={slug} value={branchSeo[slug].shortName}>{BRANCH_LABELS[slug]}</option>)}
+          </select>
+        </label>
+        <label>Device
+          <select name="device" value={form.device} onChange={change}>
+            <option value="">Select if known</option>
+            {["iPhone", "iPad", "MacBook", "Surface", "Windows laptop", "Other"].map((device) => <option key={device}>{device}</option>)}
+          </select>
+        </label>
+      </div>
+      <label>Model
+        <input name="model" value={form.model} onChange={change} placeholder="e.g. iPad Air 5 / A2588" maxLength={100} autoComplete="off" />
+      </label>
+      <label><span>Symptoms &amp; questions <span aria-hidden="true">*</span></span>
+        <textarea name="symptom" value={form.symptom} onChange={change} maxLength={2000} rows={5} required placeholder="Describe the symptoms, when they started and any prior damage or repair. List what you need confirmed: repair options, estimated cost, parts or turnaround." />
+      </label>
+      <p className={styles.deskHelp}>Do not include passwords, unlock codes or payment details.</p>
+
+      <div className={styles.deskFieldHeading}><span className={styles.deskStep}>02 / REPLY DESTINATION</span></div>
+      <label htmlFor={replyId}><span>Reply-to email <span aria-hidden="true">*</span></span></label>
+      <input id={replyId} name="reply_to_email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} value={form.reply_to_email} onChange={change} maxLength={REPLY_EMAIL_MAX_LENGTH} aria-describedby={`${formId}-reply-help`} placeholder="customer@example.com" required />
+      <p id={`${formId}-reply-help`} className={styles.deskHelp}>Use the customer’s inbox or an authorized assistant’s inbox that can receive replies. It may differ from the sending address.</p>
+      <div className={styles.deskReplyRoute}>
+        <div><span>REQUESTED REPLY TO</span><strong>{normalizeReplyEmail(form.reply_to_email) || "Enter a reply email above"}</strong></div>
+        <div><span>SHOP CONTACT</span><strong>{ASSISTANT_EMAIL}</strong></div>
+        <p>Email reply requested · Staff review · No automatic email sent</p>
+      </div>
+      <label className={styles.deskCheckbox}>
+        <input type="checkbox" name="reply_to_confirmed" checked={form.reply_to_confirmed} onChange={change} required />
+        <span>I checked this address and am authorized to receive the inquiry reply there.</span>
+      </label>
+
+      <div className={styles.deskFieldHeading}><span className={styles.deskStep}>03 / CONTACT &amp; CONSENT</span></div>
+      <div className={styles.deskFieldGrid}>
+        <label><span>Customer name <span aria-hidden="true">*</span></span>
+          <input name="customer_name" value={form.customer_name} onChange={change} autoComplete="name" maxLength={40} required />
+        </label>
+        <label><span>Contact phone <span aria-hidden="true">*</span></span>
+          <input name="phone" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={change} maxLength={30} required />
+        </label>
+      </div>
+      <p className={styles.deskHelp}>The web intake also requires a customer name and phone. For an email-only inquiry, use <a href="#email-inquiry">Email intake</a>.</p>
+      <div className={styles.deskHoneypot} aria-hidden="true">
+        <label>Website<input name="website" value={form.website} onChange={change} autoComplete="off" tabIndex={-1} /></label>
+      </div>
+      <label className={styles.deskCheckbox}>
+        <input type="checkbox" name="privacy_consent" checked={form.privacy_consent} onChange={change} required />
+        <span>I agree to the <Link href="/privacy" target="_blank" rel="noreferrer">Privacy Policy (Korean)</Link>. An assistant must have the customer’s authorization to submit these details.</span>
+      </label>
+      <label className={styles.deskCheckbox}>
+        <input type="checkbox" name="telegram_consent" checked={form.telegram_consent} onChange={change} required />
+        <span>I agree to sending the inquiry and reply email to the shop’s staff through Telegram work notifications for handling this inquiry. <Link href="/privacy#telegram-transfer" target="_blank" rel="noreferrer">Details (Korean)</Link></span>
+      </label>
+    </fieldset>
+    <button className={styles.deskSubmit} type="submit" disabled={loading} aria-busy={loading}>{loading ? "Submitting…" : retryPending ? "Retry submission" : "Submit inquiry"}<span aria-hidden="true">↗</span></button>
+    <p className={styles.deskHelp}>Submission records the inquiry and requested reply address. It does not send an email or confirm a quote, parts availability or booking.</p>
+  </form>;
+}

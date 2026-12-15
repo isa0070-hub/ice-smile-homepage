@@ -80,7 +80,7 @@ export default function PhoneContactButton({
               onClick={() => setOpen(false)}
               style={{ display: "block", margin: "12px 0 20px", padding: "12px", background: "#edf6fa", borderRadius: "12px", color: "#185b79", fontSize: "14px", fontWeight: 800 }}
             >
-              고객·AI 비서용 자동 안내
+              AI Desk
             </Link>
 
             {orderedBranches.map((slug) => (

@@ -810,7 +810,7 @@ export default async function BranchDetailPage({ params }) {
               사진·증상 온라인 문의
             </Link>
             <Link href={`/assistant?entry=branch&branch=${seo.slug}`} data-assistant-discovery style={styles.secondaryButton}>
-              고객·AI 비서용 자동 안내
+              AI Desk
             </Link>
           </div>
         </article>

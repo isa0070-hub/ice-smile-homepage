@@ -46,7 +46,7 @@ export default async function ContactPage({ searchParams }) {
         </p>
 
         <p style={styles.desc}>
-          기본 안내를 먼저 확인하려면 <Link href="/assistant?entry=contact" data-assistant-discovery style={{ color: "#1d4ed8", textDecoration: "underline" }}>고객·AI 비서용 자동 안내</Link>를 이용해 주세요.
+          AI 비서의 수리 문의와 회신 주소 등록은 <Link href="/assistant?entry=contact" data-assistant-discovery style={{ color: "#1d4ed8", textDecoration: "underline" }}>AI Desk</Link>를 이용해 주세요.
         </p>
         <InquiryForm
           key={`${preferredBranch}:${device}`}
