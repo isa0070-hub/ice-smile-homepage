@@ -63,6 +63,15 @@ The answer passed, but resource cleanup and persistent-service latency remain
 unresolved. Do not claim the warnings are harmless, blame the iMac's age, or
 repeat authentication tests merely to prove the already-observed reply.
 
+A source and pure local calculation against the exact installed provider confirm
+that this model's bundled thinking-effort default is **medium**, with **low**
+also supported. Agent/model/global or session overrides can change the effective
+choice; the shop Mac's effective overrides were not read here. The website
+adapter currently leaves effort selection to that supported host behavior.
+`replyOptions.thinkingLevelOverride: "low"` is an available one-shot SDK setting
+if later latency measurements justify it. No such tuning was added to 0.1.2,
+and reasoning visibility stays separate.
+
 The SQL gate has now executed successfully with **PGlite 0.6.3** in an isolated
 in-memory PostgreSQL engine: **14 contract scenarios plus the parent test passed,
 with no skips**. No production database was accessed or changed. This checks

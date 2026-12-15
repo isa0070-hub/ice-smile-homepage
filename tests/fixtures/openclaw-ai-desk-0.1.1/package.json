@@ -1,0 +1,15 @@
+{
+  "name": "@ismileagain/openclaw-ai-desk",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "description": "Outbound-only website inquiry channel; OpenClaw host compatibility must be verified before activation.",
+  "openclaw": {
+    "extensions": ["./index.mjs"],
+    "channel": {
+      "id": "ismile-ai-desk",
+      "label": "iSmile AI Desk",
+      "blurb": "A private queue connection for the website's separate customer conversations."
+    }
+  }
+}
