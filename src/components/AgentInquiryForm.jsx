@@ -8,12 +8,13 @@ import { createInquirySubmissionToken, submitOnlineInquiry } from "@/lib/inquiry
 import { normalizeReplyEmail, prepareInquiryReply, REPLY_EMAIL_MAX_LENGTH } from "@/lib/inquiryReply";
 import { ASSISTANT_EMAIL } from "@/lib/assistantContact";
 import { branchSeo, branchSlugs } from "@/lib/branchSeo";
+import { STAFF_INQUIRY_QUESTION_MAX_LENGTH } from "@/lib/assistantChatHandoff";
 import styles from "@/app/assistant/page.module.css";
 
 const BRANCH_LABELS = { gangbyeon: "Gangbyeon", seolleung: "Seolleung", sindorim: "Sindorim" };
 const FORM_LOCATION = "assistant_page";
 
-export default function AgentInquiryForm({ initialBranch = "", initialSymptom = "", initialMemo = "", reference = null, idPrefix = "agent-inquiry" }) {
+export default function AgentInquiryForm({ initialBranch = "", initialSymptom = "", initialMemo = "", reference = null, idPrefix = "agent-inquiry", reviewDraft = false, isDraftCurrent = null }) {
   const [form, setForm] = useState({
     customer_name: "", phone: "", device: "", model: "", symptom: initialSymptom,
     preferred_branch: branchSlugs.includes(initialBranch) ? branchSeo[initialBranch].shortName : "",
@@ -61,8 +62,16 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
   const submit = async (event) => {
     event.preventDefault();
     if (submittingRef.current || feedback?.kind === "success") return;
+    if (isDraftCurrent && !isDraftCurrent()) {
+      showFeedback({ kind: "error", message: "This chat has ended or expired. This draft cannot be submitted from this chat. An earlier submission may still have been received; check before submitting another inquiry." });
+      return;
+    }
     markStarted();
     if (!requestRef.current) {
+      if (form.symptom.length > STAFF_INQUIRY_QUESTION_MAX_LENGTH) {
+        showFeedback({ kind: "error", message: "The full draft is retained. Edit the summary to 2,000 characters or fewer before submitting; keep the questions that still need confirmation." });
+        return;
+      }
       const reply = prepareInquiryReply({
         email: form.reply_to_email, confirmed: form.reply_to_confirmed, required: true,
       });
@@ -147,8 +156,13 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
   const formId = idPrefix;
   const replyId = `${formId}-reply-email`;
   const displayedReference = loading || retryPending ? heldReference : reference;
+  const symptomTooLong = form.symptom.length > STAFF_INQUIRY_QUESTION_MAX_LENGTH;
   return <form id={`${formId}-form`} name={formId} action="/assistant" method="post" lang="en" onSubmit={submit} onFocusCapture={markStarted} className={styles.deskForm} data-assistant-interaction>
     <noscript><p>Web submission requires JavaScript. Use the email address below if your assistant cannot submit forms.</p></noscript>
+    {reviewDraft && <div className={styles.deskSource} role="status">
+      <p className={styles.deskStep}>{loading ? "SUBMITTING" : retryPending ? "RECEIPT UNCONFIRMED" : "DRAFT · NOT SUBMITTED"}</p>
+      <p className={styles.deskHelp}>{loading ? "Waiting for the intake receipt." : retryPending ? "The previous attempt may have been saved. Retry the unchanged request below to check its receipt." : "Review the copied question and AI reply, keeping confirmed information and questions that need the owner’s answer. Nothing is sent until you complete the contact details, consents and submission."}</p>
+    </div>}
     {feedback?.kind === "error" && <div ref={feedbackRef} tabIndex={-1} role="alert" className={styles.deskError}>{feedback.message}</div>}
     <fieldset disabled={loading || retryPending} className={styles.deskFields}>
       <legend className={styles.deskStep}>01 / REPAIR CONTEXT</legend>
@@ -163,7 +177,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
       </div>}
       <div className={styles.deskFieldGrid}>
         <label><span>Branch <span aria-hidden="true">*</span></span>
-          <select name="preferred_branch" value={form.preferred_branch} onChange={change} required>
+          <select name="preferred_branch" value={form.preferred_branch} onChange={change} required disabled={reviewDraft && branchSlugs.includes(initialBranch)}>
             <option value="">Select a branch</option>
             {branchSlugs.map((slug) => <option key={slug} value={branchSeo[slug].shortName}>{BRANCH_LABELS[slug]}</option>)}
           </select>
@@ -175,12 +189,15 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
           </select>
         </label>
       </div>
-      <label>Model
-        <input name="model" value={form.model} onChange={change} placeholder="e.g. iPad Air 5 / A2588" maxLength={100} autoComplete="off" />
+      {reviewDraft && branchSlugs.includes(initialBranch) && <p className={styles.deskHelp}>The branch is kept from this chat.</p>}
+      <label>Model / model number
+        <input name="model" value={form.model} onChange={change} placeholder="Exact model / MTM, or Unknown" maxLength={100} autoComplete="off" aria-describedby={`${formId}-model-help`} />
       </label>
-      <label><span>Symptoms &amp; questions <span aria-hidden="true">*</span></span>
-        <textarea name="symptom" value={form.symptom} onChange={change} maxLength={2000} rows={5} required placeholder="Describe the symptoms, when they started and any prior damage or repair. List what you need confirmed: repair options, estimated cost, parts or turnaround." />
+      <p id={`${formId}-model-help`} className={styles.deskHelp}>For Lenovo screen repair, check the exact model or MTM on the device label. A series name alone does not confirm compatible parts. Enter Unknown if you cannot check it; do not guess.</p>
+      <label><span>{reviewDraft ? "Review summary & questions" : "Symptoms & questions"} <span aria-hidden="true">*</span></span>
+        <textarea name="symptom" value={form.symptom} onChange={change} maxLength={reviewDraft ? undefined : STAFF_INQUIRY_QUESTION_MAX_LENGTH} rows={reviewDraft ? 10 : 5} required aria-invalid={symptomTooLong} aria-describedby={`${formId}-summary-limit`} placeholder="Describe the symptoms, when they started and any prior damage or repair. List what you need confirmed: repair options, estimated cost, parts or turnaround." />
       </label>
+      <p id={`${formId}-summary-limit`} className={symptomTooLong ? styles.deskError : styles.deskHelp} role={symptomTooLong ? "alert" : undefined}>{form.symptom.length.toLocaleString("en-US")} / 2,000 characters.{symptomTooLong ? " The full draft is retained. Edit it to 2,000 characters or fewer before submitting; keep unresolved questions." : reviewDraft ? " Edit this draft before submitting. Later chat replies will not replace your edits." : ""}</p>
       <p className={styles.deskHelp}>Do not include passwords, unlock codes or payment details.</p>
 
       <div className={styles.deskFieldHeading}><span className={styles.deskStep}>02 / REPLY DESTINATION</span></div>
@@ -219,7 +236,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
         <span>I agree to sending the inquiry and reply email to the shop’s staff through Telegram work notifications for handling this inquiry. <Link href="/privacy#telegram-transfer" target="_blank" rel="noreferrer">Details (Korean)</Link></span>
       </label>
     </fieldset>
-    <button className={styles.deskSubmit} type="submit" disabled={loading} aria-busy={loading}>{loading ? "Submitting…" : retryPending ? "Retry submission" : "Submit inquiry"}<span aria-hidden="true">↗</span></button>
+    <button className={styles.deskSubmit} type="submit" disabled={loading || symptomTooLong} aria-busy={loading}>{loading ? "Submitting…" : retryPending ? "Retry submission" : "Submit inquiry"}<span aria-hidden="true">↗</span></button>
     <p className={styles.deskHelp}>Submission records the inquiry and requested reply address. It does not send an email or confirm a quote, parts availability or booking.</p>
   </form>;
 }

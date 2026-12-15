@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import test, { before } from "node:test";
 import vm from "node:vm";
+import * as handoff from "../src/lib/assistantChatHandoff.js";
 
 const require = createRequire(import.meta.url);
 const swc = require("next/dist/build/swc");
@@ -74,10 +75,15 @@ function fakeServer() {
       return ok({ session: server.session });
     }
     assert.equal(path, `/api/assistant-chat/sessions/${server.session.id}`);
-    return ok({
-      session: server.session, messages: structuredClone(server.messages),
+    const readResult = ok({
+      session: structuredClone(server.session), messages: structuredClone(server.messages),
       available: server.available, reason: server.available ? "ready" : "worker_offline",
     });
+    if (server.holdRead) {
+      server.holdRead = false;
+      return new Promise((resolve) => { server.releaseRead = () => resolve(readResult); });
+    }
+    return readResult;
   };
   return server;
 }
@@ -86,7 +92,7 @@ function fakeServer() {
 // This is not a DOM, React-concurrency, layout, or browser accessibility test.
 // The separate SSR test below uses the actual installed React renderer.
 function eventHarness(server, stored = new Map()) {
-  const harness = { hooks: [], index: 0, effects: [], tree: null, active: true, queued: false, timers: new Map(), nextTimer: 1, now: 0, stored };
+  const harness = { hooks: [], index: 0, effects: [], tree: null, active: true, queued: false, timers: new Map(), nextTimer: 1, now: Date.now(), stored, props: { initialBranch: "gangbyeon" } };
   const sameDependencies = (left, right) => left && right && left.length === right.length && left.every((value, index) => Object.is(value, right[index]));
   const renderLater = () => {
     if (harness.queued || !harness.active) return;
@@ -133,15 +139,22 @@ function eventHarness(server, stored = new Map()) {
     crypto: { randomUUID },
     setTimeout: (callback, delay = 0) => { const id = harness.nextTimer++; harness.timers.set(id, { callback, at: harness.now + delay }); return id; },
     clearTimeout: (id) => harness.timers.delete(id),
+    requestAnimationFrame: (callback) => { queueMicrotask(callback); return 0; },
   };
   const componentModule = { exports: {} };
   vm.runInNewContext(componentCode, {
     module: componentModule, exports: componentModule.exports, window, document, AbortController,
+    Date: class extends Date {
+      constructor(...args) { super(...(args.length ? args : [harness.now])); }
+      static now() { return harness.now; }
+    },
     navigator: { clipboard: { writeText: async () => {} } }, fetch: server.fetch,
     require(name) {
       if (name === "react") return hooks;
       if (name === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "fragment" };
       if (name === "@/lib/branchSeo") return { branchSlugs: BRANCHES };
+      if (name === "@/lib/assistantChatHandoff") return handoff;
+      if (name === "./AgentInquiryForm") return { __esModule: true, default: "AgentInquiryForm" };
       if (name === "./AgentChat.module.css") return new Proxy({}, { get: (_, key) => key });
       throw new Error(`Unexpected component dependency: ${name}`);
     },
@@ -149,7 +162,7 @@ function eventHarness(server, stored = new Map()) {
   harness.render = () => {
     harness.index = 0;
     harness.effects = [];
-    harness.tree = componentModule.exports.default({ initialBranch: "gangbyeon" });
+    harness.tree = componentModule.exports.default(harness.props);
     const effects = harness.effects;
     harness.effects = [];
     effects.forEach((effect) => effect());
@@ -350,6 +363,8 @@ test("real React SSR defaults to disconnected, sends nothing, and asks for no co
     module: componentModule, exports: componentModule.exports,
     require(name) {
       if (name === "@/lib/branchSeo") return { branchSlugs: BRANCHES };
+      if (name === "@/lib/assistantChatHandoff") return handoff;
+      if (name === "./AgentInquiryForm") return { __esModule: true, default: "AgentInquiryForm" };
       if (name === "./AgentChat.module.css") return new Proxy({}, { get: (_, key) => key });
       if (name === "react" || name === "react/jsx-runtime") return require(name);
       throw new Error(`Unexpected component dependency: ${name}`);
@@ -365,4 +380,99 @@ test("real React SSR defaults to disconnected, sends nothing, and asks for no co
   assert.ok(html.includes('href="/privacy#assistant-chat"'));
   assert.ok(!html.includes("Bearer"));
   assert.ok(!html.includes(TEST_TOKEN));
+});
+
+async function completedChat(t, reply = "Owner review: exact panel and price require confirmation.") {
+  const server = fakeServer();
+  const harness = await startHarness(t, server);
+  await harness.draft("Lenovo screen question. Reply address mentioned in chat: customer@example.com");
+  await harness.consent();
+  await harness.submit();
+  assert.equal(harness.button("Prepare staff inquiry"), undefined);
+  server.messages[0].state = "completed";
+  server.messages.push({ id: randomUUID(), role: "assistant", content: reply, state: "completed", replyTo: server.messages[0].id });
+  await harness.advance(2000);
+  return { server, harness };
+}
+
+test("staff draft requires a deliberate action, preserves all text and pins public session context", async (t) => {
+  const reply = "Owner review summary\n" + "Full uncertain repair information. ".repeat(100);
+  const { server, harness } = await completedChat(t, reply);
+  server.session.context = { branch: "gangbyeon", reference: { kind: "repair_case", slug: "lenovo-case", label: "Original repair case", token: "must-not-copy" } };
+  await harness.click("Check connection");
+  harness.props = { initialBranch: "sindorim", reference: { kind: "repair_service", slug: "surface", label: "New page" } };
+  harness.render();
+  await harness.flush();
+  assert.equal(harness.find((node) => node.type === "AgentInquiryForm"), undefined);
+  const before = server.calls.length;
+  await harness.click("Prepare staff inquiry");
+  const form = harness.find((node) => node.type === "AgentInquiryForm");
+  assert.ok(form);
+  assert.equal(server.calls.length, before);
+  assert.equal(form.props.initialBranch, "gangbyeon");
+  assert.equal(form.props.reference.slug, "lenovo-case");
+  assert.equal(form.props.reference.token, undefined);
+  assert.equal(form.props.initialSymptom, `Latest customer question\n${server.messages[0].content}\n\nLatest AI reply — review before submission\n${reply}`);
+  assert.ok(form.props.initialSymptom.length > 2000);
+  assert.equal(form.props.reviewDraft, true);
+  assert.equal(form.props.isDraftCurrent(), true);
+  assert.equal(form.props.reply_to_email, undefined);
+  assert.equal(form.props.phone, undefined);
+  const transmittedProps = { ...form.props, isDraftCurrent: undefined };
+  assert.equal(JSON.stringify(transmittedProps).includes(TEST_TOKEN), false);
+  assert.equal(JSON.stringify(transmittedProps).includes(server.session.id), false);
+  assert.equal(harness.stored.get(STORAGE_KEY).includes(reply), false);
+});
+
+test("later pending questions and completed replies do not replace an opened staff draft", async (t) => {
+  const { server, harness } = await completedChat(t);
+  await harness.click("Prepare staff inquiry");
+  const original = harness.find((node) => node.type === "AgentInquiryForm");
+  await harness.draft("A further question that is not part of the earlier draft");
+  await harness.submit();
+  assert.equal(harness.button("Prepare staff inquiry"), undefined);
+  assert.equal(harness.find((node) => node.type === "AgentInquiryForm").props.initialSymptom, original.props.initialSymptom);
+  server.messages.at(-1).state = "completed";
+  server.messages.push({ id: randomUUID(), role: "assistant", content: "Later owner review summary", state: "completed", replyTo: server.messages.at(-1).id });
+  await harness.advance(2000);
+  await harness.click("View staff inquiry");
+  const retained = harness.find((node) => node.type === "AgentInquiryForm");
+  assert.equal(retained.key, original.key);
+  assert.equal(retained.props.initialSymptom, original.props.initialSymptom);
+});
+
+test("ending a private chat clears its staff draft and a stale action cannot recreate it", async (t) => {
+  const { harness } = await completedChat(t);
+  const stalePrepare = harness.button("Prepare staff inquiry").props.onClick;
+  await harness.click("Prepare staff inquiry");
+  const formerForm = harness.find((node) => node.type === "AgentInquiryForm");
+  await harness.click("End and clear chat");
+  await harness.click("End and clear");
+  stalePrepare();
+  await harness.flush();
+  assert.equal(formerForm.props.isDraftCurrent(), false);
+  assert.equal(harness.find((node) => node.type === "AgentInquiryForm"), undefined);
+  assert.equal(harness.button("Prepare staff inquiry"), undefined);
+});
+
+test("private expiry clears the staff draft and ignores a delayed older session read", async (t) => {
+  const { server, harness } = await completedChat(t);
+  server.session.expiresAt = new Date(harness.now + 1000).toISOString();
+  await harness.click("Check connection");
+  await harness.click("Prepare staff inquiry");
+  const formerForm = harness.find((node) => node.type === "AgentInquiryForm");
+  server.holdRead = true;
+  const pendingRead = harness.button("Check connection").props.onClick();
+  await harness.flush();
+  assert.equal(typeof server.releaseRead, "function");
+  await harness.advance(1001);
+  assert.equal(harness.find((node) => node.type === "AgentInquiryForm"), undefined);
+  assert.equal(formerForm.props.isDraftCurrent(), false);
+  server.releaseRead();
+  await pendingRead;
+  await harness.flush();
+  assert.equal(harness.find((node) => node.type === "AgentInquiryForm"), undefined);
+  assert.equal(harness.button("Prepare staff inquiry"), undefined);
+  assert.equal(JSON.parse(harness.stored.get(STORAGE_KEY)).session.expiresAt, server.session.expiresAt);
+  assert.ok(harness.button("Clear and start again"));
 });

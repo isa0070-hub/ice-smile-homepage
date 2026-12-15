@@ -221,7 +221,9 @@ test("long Telegram symptoms cannot remove the top-level reply address or admin 
   assert.ok(inquiry.symptom.length <= 2000);
   assert.equal(inquiry.memo.length, 1000);
   assert.ok(message.includes(replyLine));
-  assert.ok(message.indexOf(replyLine) < message.indexOf("┌ 증상"));
+  assert.ok(message.indexOf(replyLine) < message.indexOf("┌ 고객 문의·상담 요약"));
+  assert.ok(message.startsWith("🔔 수리 상담 · 확인 후 회신 요청"));
+  assert.ok(message.includes("현재 이 알림의 답글은 고객 채팅으로 자동 전달되지 않습니다."));
   assert.ok(message.includes("긴 내용 일부 생략"));
   assert.ok(Array.from(message).length <= 3900);
   assert.ok(message.endsWith(ADMIN_INQUIRY_URL));
@@ -233,6 +235,8 @@ test("legacy Telegram notifications do not invent a reply address", () => {
 
   assert.equal(message.includes("요청 회신 이메일:"), false);
   assert.equal(message.includes("undefined"), false);
+  assert.ok(message.startsWith("🔔 새 온라인 접수"));
+  assert.equal(message.includes("고객 채팅으로 자동 전달"), false);
   assert.ok(message.includes(inquiry.symptom));
   assert.ok(message.endsWith(ADMIN_INQUIRY_URL));
 });

@@ -137,6 +137,11 @@ test("worker claim carries approved knowledge and an opaque lease; no raw key re
   assert.deepEqual(result.job.policy.toolsAllowed, []);
   assert.equal(result.job.knowledge.liveInventory, false);
   assert.deepEqual(result.job.knowledge.priceList, []);
+  assert.equal(result.job.knowledge.repairTraining.lenovoScreenRepair.version, "2026-12-15.owner-v1");
+  assert.equal(result.job.knowledge.staffReview.summaryStatus, "draft_until_explicit_form_submission_and_confirmed_receipt");
+  assert.equal(result.job.knowledge.staffReview.chatCanSendEmail, false);
+  assert.ok(JSON.stringify(result.job.policy).length <= 12000);
+  assert.ok(JSON.stringify(result.job.knowledge).length <= 160000);
   assert.equal(JSON.stringify(result).includes(workerToken), false);
   assert.equal(JSON.stringify(result).includes(env.SUPABASE_SECRET_KEY), false);
 });

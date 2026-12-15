@@ -21,10 +21,10 @@ Deployment blockers at the time of implementation:
 - There is no remote execution connection to the shop computer. The exact
   OpenClaw 2026.12.12 package is now installed in a separate local validation
   fixture, and its public SDK/CLI boundaries have been exercised. Actual shop
-  Gateway execution and a real model reply remain gates.
-- The operator must select an always-running host, configure an eligible model
-  connection and its usage limits, and confirm model/transcript data processing
-  and retention before enabling customer submissions.
+  Gateway execution and a website-to-model-to-website reply remain gates.
+- The operator has selected the shop iMac and connected a model account. Service
+  lifecycle, actual usage limits and model/transcript processing and retention
+  must still be checked before enabling customer submissions.
 - Executable browser tooling is unavailable here. Local compile/SSR checks do
   not establish mobile visual layout, LCP or CLS.
 
@@ -45,9 +45,23 @@ public-only workspace, validates a native configuration patch and leaves the
 plugin/channel disabled. The operator has now reported the real iMac helper's
 `AI_DESK_PREPARED` receipt: the account was preserved, the public workspace was
 prepared, and the plugin/channel remain disabled. The receipt explicitly states
-that no model request or Gateway start was performed. The next host check is a
-synthetic terminal-only `agent --local` reply, which is not website chat traffic
-and does not contribute to the website consultation counters.
+that no model request or Gateway start was performed.
+
+The operator subsequently supplied a successful terminal-only `agent --local`
+reply with `--thinking low`: the model returned the two requested Korean
+questions about a synthetic dropped iPhone, without inventing a diagnosis,
+price, stock or schedule. The run ended with `stopReason=stop`. This establishes
+an actual iMac/model round trip, not website queue traffic, and contributes
+nothing to the website consultation counters. The earlier `--thinking off`
+argument was invalid for this model; `reasoningDefault: "off"` is a separate
+reasoning-visibility setting and must not be changed for that reason.
+
+This one-shot run reported about 51.647 seconds in prepared-runtime work before
+dispatch and then 5-second CLI resource-cleanup warnings, including a remaining
+Codex plugin call. The built-in superseded-runtime retry recovered in this run.
+The answer passed, but resource cleanup and persistent-service latency remain
+unresolved. Do not claim the warnings are harmless, blame the iMac's age, or
+repeat authentication tests merely to prove the already-observed reply.
 
 The SQL gate has now executed successfully with **PGlite 0.6.3** in an isolated
 in-memory PostgreSQL engine: **14 contract scenarios plus the parent test passed,
@@ -71,8 +85,9 @@ but disabled, the channel stayed disabled, and the original main agent and
 workspace file were preserved. No model request or Gateway start occurred.
 This establishes the local preparation flow, not the shop Mac's completion.
 
-The later operator-provided `AI_DESK_PREPARED` receipt establishes the shop Mac's
-preparation completion, while actual model and website round trips remain open.
+The later operator-provided receipts establish the shop Mac's preparation and
+a real terminal model reply. The persistent Gateway and website round trip
+remain open.
 
 ## Operator conversation history and counts
 
@@ -273,6 +288,53 @@ another system was contacted, and should not send every query back to a phone.
 The model used by OpenClaw does not inherit this ChatGPT conversation or memories.
 Changes to shop policies or prices must be supplied through a reviewed data
 source. Authentication and customer content do not grant operator authority.
+
+### Owner-approved Lenovo screen-repair consultation
+
+`assistantRepairTraining.js` now records the owner's 2026-12-15 direction:
+confirm the exact model/model number, give supported information first, label
+uncertain supported guidance as approximate, and prepare unanswered questions
+for later owner review. A family name, screen size or historical repair case
+does not establish this customer's exact model or compatible part. Unknown
+model information stays unknown; it does not block all general consultation.
+
+An approximate label never permits an invented price range, stock claim or
+repair deadline. No approved price list or inventory connection was added.
+The training contains a fictional multi-turn example, explicit model-check
+guidance, and a draft summary format covering model confirmation, symptoms,
+information already given, unresolved questions and missing information.
+Every website job receives the approved version through the existing worker
+claim. It is not automatic learning from chat, and the bare CLI smoke command
+does not exercise this website-supplied policy.
+
+The optional **Prepare staff inquiry** bridge is a separate consented step.
+The customer can review and edit the current completed question/reply draft,
+then use the existing intake form for a phone, authorized reply email and
+required consent. Oversize text must be edited rather than silently truncated.
+The form's confirmed receipt means the inquiry was stored. It does not prove
+that Telegram notification succeeded, an owner read the inquiry, or email was
+sent. A submitted staff inquiry follows the existing intake retention, not the
+private chat's seven-day access period.
+
+The owner can read submitted questions in the existing online-inquiries admin.
+The owner also selected the existing website intake Telegram room for these
+review requests. No recipient or bot credential was changed. In that existing
+notification path, an inquiry with an authorized reply email is labelled as a
+confirmation/reply request and the footer explains that a Telegram reply does
+not yet flow back into the customer chat. Actual notification delivery remains
+unverified, and no test message was sent by this development work.
+That admin currently stores status changes only. An owner answer field,
+approved answer delivery back to the private room, and outgoing email remain
+unimplemented; do not describe this training/form bridge as a completed
+automatic owner-answer loop. Detailed response examples and acceptance cases
+are recorded in `docs/assistant-lenovo-training-20261215.md`.
+
+This revision's focused boundary checks passed **81 tests, zero failures/skips**:
+policy delivery through the actual adapter assembly, optional protected-Preview
+headers, chat/inquiry state, preserved oversize drafts and idempotent receipt
+handling. The local production build and eight compiled-server checks also
+passed. These are offline fixture checks; they do not establish actual model
+adherence to every example or Telegram reception.
 
 ## Validation record
 

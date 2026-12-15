@@ -53,7 +53,8 @@ export function createAiDeskPlugin({ sdk,
       const runtime = ctx.channelRuntime ? { channel: ctx.channelRuntime } : storedRuntime;
       const runReply = createOpenClawReplyRunner({ runtime, cfg: ctx.cfg, account, sdk });
       const client = createQueueClient({ endpoint: account.endpoint, workerId: account.workerId,
-        token: env.ASSISTANT_CHAT_WORKER_TOKEN, fetchImpl });
+        token: env.ASSISTANT_CHAT_WORKER_TOKEN,
+        vercelProtectionBypass: env.ASSISTANT_CHAT_VERCEL_PROTECTION_BYPASS, fetchImpl });
       const worker = createQueueWorker({ client, runReply, signal: ctx.abortSignal,
         onState: ({ state }) => ctx.setStatus?.({ ...ctx.getStatus?.(),
           running: !ctx.abortSignal.aborted, connected: ["ready", "working", "committing", "completed"].includes(state),

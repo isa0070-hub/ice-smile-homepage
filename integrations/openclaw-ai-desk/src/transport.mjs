@@ -3,6 +3,7 @@ export const MAX_ANSWER_LENGTH = 8000;
 export const MAX_RESPONSE_BYTES = 1024 * 1024;
 const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const FAIL_CODES = new Set(["generation_failed", "invalid_answer", "timeout", "adapter_unavailable"]);
+const MAX_PROTECTION_BYPASS_LENGTH = 2048;
 
 export class WorkerError extends Error {
   constructor(code, { status = 0, retryable = false } = {}) {
@@ -24,6 +25,20 @@ export function validateWorkerEndpoint(value, { allowLocalhost = false } = {}) {
     throw new WorkerError("invalid_endpoint");
   }
   return url.href;
+}
+
+function vercelProtectionHeaders(target, value) {
+  if (value === undefined) return {};
+  if (typeof value !== "string" || value.length < 1 || value.length > MAX_PROTECTION_BYPASS_LENGTH ||
+      !/^[\x21-\x7e]+$/.test(value)) {
+    throw new WorkerError("invalid_vercel_protection_bypass");
+  }
+  const url = new URL(target);
+  if (url.protocol !== "https:" || url.port ||
+      !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+vercel\.app$/.test(url.hostname)) {
+    throw new WorkerError("vercel_protection_bypass_endpoint");
+  }
+  return { "x-vercel-protection-bypass": value };
 }
 
 function identifier(value) {
@@ -104,12 +119,13 @@ async function readBoundedJson(response) {
   } finally { reader.releaseLock(); }
 }
 
-export function createQueueClient({ endpoint, token, workerId, fetchImpl = globalThis.fetch,
+export function createQueueClient({ endpoint, token, workerId, vercelProtectionBypass, fetchImpl = globalThis.fetch,
   requestTimeoutMs = 10000, allowLocalhost = false }) {
   const target = validateWorkerEndpoint(endpoint, { allowLocalhost });
   if (typeof token !== "string" || !/^[0-9a-f]{64}$/.test(token)) throw new WorkerError("invalid_worker_token");
   if (typeof workerId !== "string" || !/^[A-Za-z0-9_-]{1,80}$/.test(workerId)) throw new WorkerError("invalid_worker_id");
   if (typeof fetchImpl !== "function") throw new WorkerError("fetch_unavailable");
+  const protectionHeaders = vercelProtectionHeaders(target, vercelProtectionBypass);
 
   async function request(action, fields = {}, { signal } = {}) {
     if (signal?.aborted) throw new WorkerError("stopped");
@@ -120,7 +136,7 @@ export function createQueueClient({ endpoint, token, workerId, fetchImpl = globa
     try {
       const response = await fetchImpl(target, {
         method: "POST", redirect: "error", cache: "no-store", credentials: "omit",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...protectionHeaders },
         body: JSON.stringify({ action, workerId, ...fields }), signal: controller.signal,
       });
       if (!response.ok) {

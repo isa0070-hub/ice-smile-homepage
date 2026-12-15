@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { branchSlugs } from "@/lib/branchSeo";
+import { isChatStaffDraftCurrent, prepareChatStaffDraft } from "@/lib/assistantChatHandoff";
+import AgentInquiryForm from "./AgentInquiryForm";
 import styles from "./AgentChat.module.css";
 
 const STORAGE_KEY = "ismile_ai_desk_chat_v1";
@@ -42,6 +44,7 @@ function publicReference(value) {
 
 export default function AgentChat({ initialBranch = "", reference = null }) {
   const [session, setSession] = useState(null);
+  const [sessionCheckedAt, setSessionCheckedAt] = useState(0);
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -61,7 +64,9 @@ export default function AgentChat({ initialBranch = "", reference = null }) {
   const [notice, setNotice] = useState("");
   const [connectionIssue, setConnectionIssue] = useState("");
   const [copied, setCopied] = useState(false);
+  const [staffDraft, setStaffDraft] = useState(null);
   const sessionRef = useRef(null);
+  const messagesRef = useRef([]);
   const draftRef = useRef("");
   const pendingRef = useRef(null);
   const endingRef = useRef(false);
@@ -72,6 +77,7 @@ export default function AgentChat({ initialBranch = "", reference = null }) {
   const readVersionRef = useRef(0);
   const historyRef = useRef(null);
   const textareaRef = useRef(null);
+  const staffDraftRef = useRef(null);
 
   const persist = useCallback(() => {
     if (!initializedRef.current) return true;
@@ -92,8 +98,13 @@ export default function AgentChat({ initialBranch = "", reference = null }) {
   }, []);
 
   const updateSession = useCallback((value) => {
-    sessionRef.current = value;
-    setSession(value);
+    const checkedAt = Date.now();
+    const next = value?.status === "open" && Date.parse(value.expiresAt) <= checkedAt
+      ? { ...value, status: "expired" } : value;
+    sessionRef.current = next;
+    setSession(next);
+    setSessionCheckedAt(checkedAt);
+    setStaffDraft((held) => isChatStaffDraftCurrent(held, next, checkedAt) ? held : null);
     persist();
   }, [persist]);
   const updateDraft = useCallback((value) => {
@@ -158,6 +169,7 @@ export default function AgentChat({ initialBranch = "", reference = null }) {
     const nextMessages = data.messages.filter((message) => message && ["user", "assistant"].includes(message.role)
       && typeof message.id === "string" && typeof message.content === "string");
     updateSession({ ...auth, ...data.session, token: auth.token });
+    messagesRef.current = nextMessages;
     setMessages(nextMessages);
     setConnection({ available: data.available === true, reason: data.reason || (data.available ? "ready" : "worker_offline") });
     setConnectionIssue("");
@@ -207,6 +219,7 @@ export default function AgentChat({ initialBranch = "", reference = null }) {
         pendingRef.current = saved.pending;
         endingRef.current = saved.ending;
         setSession(saved.session);
+        setSessionCheckedAt(Date.now());
         setDraft(saved.draft);
         setPending(saved.pending);
         setEnding(saved.ending);
@@ -238,6 +251,22 @@ export default function AgentChat({ initialBranch = "", reference = null }) {
   const pendingId = pending?.clientMessageId;
   const sessionId = session?.id;
   const sessionOpen = session?.status === "open";
+  const sessionExpiresAt = session?.expiresAt;
+  useEffect(() => {
+    const expiresAt = Date.parse(sessionExpiresAt);
+    if (!sessionId || !sessionOpen || !Number.isFinite(expiresAt)) return undefined;
+    const timer = window.setTimeout(() => {
+      const active = sessionRef.current;
+      if (active?.id !== sessionId || active.status !== "open") return;
+      // Invalidate in-flight reads before clearing the local staff draft. An
+      // older response must not revive a private room after its expiry.
+      readVersionRef.current += 1;
+      updateSession({ ...active, status: "expired" });
+      setConnectionIssue("This chat has expired. Its local staff inquiry draft has been cleared. An inquiry already submitted is a separate record.");
+    }, Math.max(0, expiresAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [sessionId, sessionOpen, sessionExpiresAt, updateSession]);
+
   useEffect(() => {
     if (!initialized || restoring || !sessionId || !sessionOpen || !pendingId || ending) return undefined;
     let stopped = false;
@@ -397,10 +426,12 @@ export default function AgentChat({ initialBranch = "", reference = null }) {
   const clearLocal = () => {
     readVersionRef.current += 1;
     sessionRef.current = null;
+    messagesRef.current = [];
     pendingRef.current = null;
     draftRef.current = "";
     endingRef.current = false;
     setSession(null); setPending(null); setDraft(""); setMessages([]); setEnding(false);
+    setStaffDraft(null);
     setConfirmEnd(false); setConsent(false); setNotice(""); setConnectionIssue(""); setCopied(false);
     persist();
     textareaRef.current?.focus();
@@ -432,11 +463,29 @@ export default function AgentChat({ initialBranch = "", reference = null }) {
     catch { setNotice("Copy was unavailable. Select the conversation text to copy it manually."); }
   };
 
+  const prepareStaffInquiry = () => {
+    if (busyRef.current || endingRef.current || restoring || checking) return;
+    if (!isChatStaffDraftCurrent(staffDraft, sessionRef.current, Date.now())) {
+      const next = prepareChatStaffDraft({
+        session: sessionRef.current, messages: messagesRef.current,
+        pending: Boolean(pendingRef.current), ending: endingRef.current, now: Date.now(),
+      });
+      if (!next) return;
+      setStaffDraft(next);
+    }
+    window.requestAnimationFrame(() => {
+      staffDraftRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      staffDraftRef.current?.focus({ preventScroll: true });
+    });
+  };
+
   const activeReference = publicReference(session ? session.context?.reference : reference);
   const activeBranch = session ? session.context?.branch || "" : branch;
   const turns = messages.filter((message) => message.role === "user").length;
   const closed = Boolean(session && session.status !== "open");
   const uncertain = pending && ["uncertain", "sending"].includes(pending.phase) && !pending.acknowledged;
+  const showStaffDraft = isChatStaffDraftCurrent(staffDraft, session, sessionCheckedAt);
+  const canPrepareStaffInquiry = Boolean(prepareChatStaffDraft({ session, messages, pending: Boolean(pending), ending, now: sessionCheckedAt }));
   const canSend = initialized && !restoring && connection.available && storageOk && !busy && !pending && !ending && !closed
     && Boolean(draft.trim()) && draft.trim().length <= limits.maxMessageChars && turns < limits.maxTurns && (session || consent);
   const statusTitle = checking ? "Checking chat availability…" : connection.available ? "Chat is available"
@@ -492,6 +541,10 @@ export default function AgentChat({ initialBranch = "", reference = null }) {
     </div>}
     {closed && <p className={styles.notice}>This chat is closed, expired or no longer accessible. Clear its browser copy to start another conversation.</p>}
     {turns >= limits.maxTurns && !pending && <p className={styles.notice}>This chat has reached its {limits.maxTurns}-question limit. Copy the conversation before ending it.</p>}
+    {(showStaffDraft || canPrepareStaffInquiry) && <div className={styles.staffAction}>
+      <div><strong>Need the owner to confirm something?</strong><p>Prepare a separate inquiry with the question and latest completed reply. Contact details are entered only in that form.</p></div>
+      <button type="button" className={styles.secondary} onClick={prepareStaffInquiry} disabled={busy || restoring || checking || ending}>{showStaffDraft ? "View staff inquiry" : "Prepare staff inquiry"}</button>
+    </div>}
     <form onSubmit={submit} action="/assistant" method="post" className={styles.composer}>
       <label htmlFor="agent-chat-message">Your question</label>
       <textarea ref={textareaRef} id="agent-chat-message" name="message" value={draft}
@@ -508,9 +561,24 @@ export default function AgentChat({ initialBranch = "", reference = null }) {
           : draft && <button type="button" className={styles.textButton} onClick={clearLocal} disabled={busy}>Clear draft</button>}</div>
     </form>
     {confirmEnd && <div className={styles.endConfirmation} role="group" aria-label="End this chat">
-      <p>End this chat and remove its browser copy? Copy any information you want to keep first. This ends the conversation; it does not promise immediate deletion from server storage.</p>
+      <p>End this chat and remove its browser copy and local staff inquiry draft? Copy any information you want to keep first. This ends the conversation; it does not promise immediate deletion from server storage or delete an inquiry already submitted.</p>
       <div><button type="button" className={styles.secondary} onClick={endChat} disabled={busy}>End and clear</button><button type="button" className={styles.textButton} onClick={() => setConfirmEnd(false)}>Keep chat</button></div>
     </div>}
+    {showStaffDraft && <section ref={staffDraftRef} tabIndex={-1} className={styles.staffDraft} aria-labelledby="chat-staff-inquiry-title">
+      <p className={styles.eyebrow}>OWNER REVIEW</p>
+      <h3 id="chat-staff-inquiry-title">Staff inquiry</h3>
+      <p className={styles.small}>Review the copied text below and add the questions that remain unanswered. This local form is cleared when this chat ends or expires. An inquiry already submitted is kept separately.</p>
+      <AgentInquiryForm
+        key={staffDraft.sourceSessionId}
+        idPrefix="agent-chat-staff-inquiry"
+        initialBranch={staffDraft.branch}
+        initialSymptom={staffDraft.symptom}
+        initialMemo="Chat follow-up draft. Email reply requested."
+        reference={staffDraft.reference}
+        reviewDraft
+        isDraftCurrent={() => isChatStaffDraftCurrent(staffDraft, sessionRef.current, Date.now()) && !endingRef.current}
+      />
+    </section>}
     <p id="agent-chat-privacy" className={styles.privacy}>Session access expires after {retentionDays} days. Messages are stored to continue this consultation. This tab saves your draft, pending question and the information needed to reopen the chat after a refresh; closing the tab may remove access. Prices, parts and repair schedules require confirmation.</p>
   </div>;
 }

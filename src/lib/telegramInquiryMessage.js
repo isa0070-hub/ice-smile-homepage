@@ -44,8 +44,11 @@ function keepFooterWithinLimit(body, footer) {
 }
 
 export function buildTelegramInquiryMessage(inquiry, inquiryId) {
+  // Reply requests may come from a person or an assistant. This label is a
+  // workflow hint, not a verified agent identity or an owner-approval signal.
+  const replyRequested = Boolean(inquiry.reply_to_email);
   const body = [
-    "🔔 새 온라인 접수",
+    replyRequested ? "🔔 수리 상담 · 확인 후 회신 요청" : "🔔 새 온라인 접수",
     "",
     `접수번호: ${telegramSingleLine(String(inquiryId ?? "-"))}`,
     `접수일시: ${new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "medium" }).format(new Date())}`,
@@ -57,9 +60,9 @@ export function buildTelegramInquiryMessage(inquiry, inquiryId) {
     `모델: ${telegramSingleLine(inquiry.model)}`,
     `연락가능시간: ${telegramSingleLine(inquiry.contact_time)}`,
     "",
-    "┌ 증상·문의 내용",
+    replyRequested ? "┌ 고객 문의·상담 요약" : "┌ 증상·문의 내용",
     telegramMultiline(inquiry.symptom),
-    "└ 증상·문의 내용 끝",
+    replyRequested ? "└ 고객 문의·상담 요약 끝" : "└ 증상·문의 내용 끝",
     "",
     "┌ 추가 메모",
     telegramMultiline(inquiry.memo),
@@ -68,7 +71,7 @@ export function buildTelegramInquiryMessage(inquiry, inquiryId) {
 
   return keepFooterWithinLimit(
     body,
-    `관리자 확인: ${TELEGRAM_ADMIN_URL}`,
+    `${replyRequested ? "담당자 확인 후 요청 회신 이메일 또는 연락처로 회신해 주세요.\n현재 이 알림의 답글은 고객 채팅으로 자동 전달되지 않습니다.\n" : ""}관리자 확인: ${TELEGRAM_ADMIN_URL}`,
   );
 }
 

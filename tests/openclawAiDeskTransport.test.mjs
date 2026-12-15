@@ -5,6 +5,8 @@ import { createQueueWorker } from "../integrations/openclaw-ai-desk/src/worker.m
 import { createAssistantChatHandlers, chatHash } from "../src/lib/assistantChat.js";
 
 const endpoint = "https://example.com/api/assistant-chat/worker";
+const previewEndpoint = "https://ismile-desk-test.vercel.app/api/assistant-chat/worker";
+const protectionBypass = "fixture-vercel-automation-secret";
 const token = "a".repeat(64); // Test fixture only; never used against a network service.
 const job = () => ({
   id: "11111111-1111-4111-8111-111111111111", leaseToken: "b".repeat(64),
@@ -45,9 +47,80 @@ test("queue request keeps credentials in headers, refuses redirects, and sends f
   assert.equal(requests[1].body.activeJobId, job().id);
   for (const request of requests) {
     assert.equal(request.init.redirect, "error");
+    assert.equal(request.init.credentials, "omit");
     assert.equal(request.init.headers.Authorization, `Bearer ${token}`);
+    assert.equal(request.init.headers["x-vercel-protection-bypass"], undefined);
     assert.equal(request.url.includes(token), false);
     assert.equal(request.init.body.includes(token), false);
+  }
+});
+
+test("optional Vercel automation access stays in a header alongside independent queue authorization", async () => {
+  const requests = [];
+  const client = createQueueClient({ endpoint: previewEndpoint, token, workerId: "test",
+    vercelProtectionBypass: protectionBypass, fetchImpl: async (url, init) => {
+      requests.push({ url, init });
+      return response({ ok: true, job: null });
+    } });
+  assert.equal(await client.claim(), null);
+  await client.heartbeat(job());
+  await client.complete(job(), "Public answer");
+  await client.fail(job(), "generation_failed");
+  assert.equal(requests.length, 4);
+  for (const { url, init } of requests) {
+    assert.equal(url, previewEndpoint);
+    assert.equal(init.redirect, "error");
+    assert.equal(init.credentials, "omit");
+    assert.equal(init.headers.Authorization, `Bearer ${token}`);
+    assert.equal(init.headers["x-vercel-protection-bypass"], protectionBypass);
+    assert.equal(new Headers(init.headers).has("cookie"), false);
+    assert.equal(new Headers(init.headers).has("origin"), false);
+    assert.equal(url.includes(protectionBypass), false);
+    assert.equal(init.body.includes(protectionBypass), false);
+  }
+});
+
+test("configured Vercel secret is bounded printable ASCII and rejects whitespace or controls before any request", () => {
+  let requests = 0;
+  const make = (value) => createQueueClient({ endpoint: previewEndpoint, token, workerId: "test",
+    vercelProtectionBypass: value, fetchImpl: async () => { requests += 1; } });
+  assert.doesNotThrow(() => make(undefined));
+  assert.doesNotThrow(() => make("a".repeat(2048)));
+  for (const value of ["", null, false, {}, "a".repeat(2049), "secret with space", " secret", "secret ",
+    "secret\tvalue", "secret\r\nheader:value", "secret\0value", "secret\u007f", "secret\u0085", "secret\u00a0", "secret\u200b"]) {
+    assert.throws(() => make(value), (error) => error.code === "invalid_vercel_protection_bypass" &&
+      error.message === "AI Desk worker: invalid_vercel_protection_bypass");
+  }
+  assert.equal(requests, 0);
+});
+
+test("configured Vercel secret refuses other origins and local-test endpoints before any request", () => {
+  let requests = 0;
+  for (const value of [endpoint, "https://vercel.app/api/assistant-chat/worker",
+    "https://not-vercel.app/api/assistant-chat/worker", "https://app.vercel.app.example.com/api/assistant-chat/worker",
+    "https://app.vercel.app:8443/api/assistant-chat/worker", "https://.vercel.app/api/assistant-chat/worker",
+    "http://127.0.0.1:3210/api/assistant-chat/worker"]) {
+    assert.throws(() => createQueueClient({ endpoint: value, token, workerId: "test", allowLocalhost: true,
+      vercelProtectionBypass: protectionBypass, fetchImpl: async () => { requests += 1; } }),
+    { code: "vercel_protection_bypass_endpoint" });
+  }
+  assert.equal(requests, 0);
+});
+
+test("hosting errors and refused redirects never disclose the optional Vercel secret or trigger another request", async () => {
+  for (const failure of ["authorization", "redirect"]) {
+    let requests = 0;
+    const client = createQueueClient({ endpoint: previewEndpoint, token, workerId: "test",
+      vercelProtectionBypass: protectionBypass, fetchImpl: async (_url, init) => {
+        requests += 1;
+        assert.equal(init.redirect, "error");
+        if (failure === "authorization") return response({ error: protectionBypass }, 403);
+        throw new TypeError(`Redirect refused: ${protectionBypass}`);
+      } });
+    await assert.rejects(client.claim(), (error) =>
+      error.code === (failure === "authorization" ? "worker_unauthorized" : "request_failed") &&
+      !String(error).includes(protectionBypass) && !JSON.stringify(error).includes(protectionBypass));
+    assert.equal(requests, 1);
   }
 });
 
