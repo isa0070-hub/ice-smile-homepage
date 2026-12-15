@@ -1,4 +1,6 @@
 import PhoneContactButton from "@/components/PhoneContactButton";
+import AssistantDiscovery from "@/components/AssistantDiscovery";
+import { getAssistantDiscoveryPage } from "@/lib/assistantDiscovery";
 import Image from "@/components/SiteImage";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -727,6 +729,9 @@ function makeJsonLd({ item, detailImages = [], phoneNumber, talkUrl = "" }) {
     BASE_URL,
   );
   const faqItems = makeFaqItems(item, phoneNumber, talkUrl);
+  const assistantDiscovery = getAssistantDiscoveryPage({
+    kind: "repair_case", slug: item.slug, branchSlug: branchInfo?.seo?.slug,
+  });
 
   return {
     "@context": "https://schema.org",
@@ -802,6 +807,7 @@ function makeJsonLd({ item, detailImages = [], phoneNumber, talkUrl = "" }) {
           },
         })),
       },
+      ...(assistantDiscovery ? [assistantDiscovery] : []),
     ],
   };
 }
@@ -1366,6 +1372,8 @@ export default async function RepairCaseDetailPage({ params }) {
           </Link>
         </aside>
       )}
+
+      <AssistantDiscovery kind="repair_case" slug={item.slug} branchSlug={branchInfo?.seo?.slug} />
 
       {legacyPresentation.repairContent && (
         <section style={contentStyle}>{legacyPresentation.repairContent}</section>

@@ -5,6 +5,8 @@ import AssistantReference from "@/components/AssistantReference";
 import { assistantTopics } from "@/lib/assistantGuide";
 import { ASSISTANT_EMAIL, ASSISTANT_EMAIL_HREF } from "@/lib/assistantContact";
 import { branchSeo, branchSlugs } from "@/lib/branchSeo";
+import { assistantReferenceFromQuery, resolveAssistantReference } from "@/lib/assistantDiscovery";
+import { getPublicRepairCaseBySlug } from "@/lib/publicRepairCaseData";
 import styles from "./page.module.css";
 
 const canonical = "https://www.ismileagain.co.kr/assistant";
@@ -25,7 +27,14 @@ export const metadata = {
 
 export default async function AssistantPage({ searchParams }) {
   const query = await searchParams;
-  const initialBranch = branchSlugs.includes(query?.branch) ? query.branch : "";
+  const referenceRequest = assistantReferenceFromQuery(query);
+  let reference = null;
+  if (referenceRequest) {
+    try { reference = await resolveAssistantReference(referenceRequest, getPublicRepairCaseBySlug); }
+    catch { /* Keep general intake usable if public reference data is unavailable. */ }
+  }
+  const initialBranch = branchSlugs.includes(query?.branch) ? query.branch : reference?.branchSlug || "";
+  const referenceUnavailable = !reference && (Object.hasOwn(query || {}, "case") || Object.hasOwn(query || {}, "service"));
 
   return (
     <main className={styles.page} lang="en">
@@ -61,7 +70,8 @@ export default async function AssistantPage({ searchParams }) {
               <h2 id="agent-inquiry-title">Repair inquiry</h2>
               <p>Send the context once. Keep the reply destination clear.</p>
             </div>
-            <AgentInquiryForm initialBranch={initialBranch} />
+            {referenceUnavailable && <p className={styles.scope}>The reference page could not be confirmed. You can still enter your device and questions below.</p>}
+            <AgentInquiryForm initialBranch={initialBranch} reference={reference} />
           </section>
           <aside className={styles.deskSidebar}>
             <section className={styles.deskProtocol} aria-labelledby="desk-format-title">
@@ -97,7 +107,7 @@ export default async function AssistantPage({ searchParams }) {
         </section>
 
         <AssistantReference>
-          <AssistantGuide initialBranch={initialBranch} />
+          <AssistantGuide initialBranch={initialBranch} reference={reference} />
           <section className={styles.section} id="faq-guide" aria-labelledby="public-guide-title">
             <p className={styles.eyebrow}>대화 없이 바로 확인</p>
             <h2 id="public-guide-title">기본 수리 안내</h2>

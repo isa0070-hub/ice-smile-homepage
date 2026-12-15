@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { prepareInquiryReply } from "@/lib/inquiryReply";
+import { normalizeAssistantReferenceRequest } from "@/lib/assistantDiscovery";
 import {
   buildTelegramInquiryLinkMessage,
   buildTelegramInquiryMessage,
@@ -301,9 +302,15 @@ export function validateInquirySubmission(body) {
     return { error: messages[reply.error] || "회신 정보를 확인해 주세요." };
   }
 
+  const reference = body.reference === undefined ? null : normalizeAssistantReferenceRequest(body.reference);
+  if (body.reference !== undefined && !reference) {
+    return { error: "참고 페이지 정보를 확인해 주세요." };
+  }
+
   return {
     telegramConsent: body.telegram_consent === true,
     replyEmail: reply.email,
+    reference,
     inquiry: {
       customer_name: customerName,
       phone,
@@ -339,6 +346,20 @@ export function validateInquiryId(value) {
       value,
     )
   );
+}
+
+export async function hasInquirySubmissionToken(submissionToken) {
+  if (!validateSubmissionToken(submissionToken)) {
+    throw new Error("Invalid inquiry submission token.");
+  }
+  const { data, error } = await supabaseAdmin
+    .from("online_inquiries")
+    .select("id")
+    .eq("submission_token", submissionToken)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data?.id != null;
 }
 
 export async function insertInquiryOnce(

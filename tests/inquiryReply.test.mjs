@@ -271,6 +271,7 @@ async function loadLocalInquiryModule() {
   const imports = new Map([
     ['"server-only"', JSON.stringify(moduleUrl("export {};"))],
     ['"@/lib/supabaseAdmin"', JSON.stringify(databaseUrl)],
+    ['"@/lib/assistantDiscovery"', JSON.stringify(new URL("../src/lib/assistantDiscovery.js", import.meta.url).href)],
     [
       '"@/lib/inquiryReply"',
       JSON.stringify(new URL("../src/lib/inquiryReply.js", import.meta.url).href),

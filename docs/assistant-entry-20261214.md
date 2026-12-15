@@ -2,11 +2,72 @@
 
 작성일: 2026-12-14 (Asia/Seoul)
 
+## 2026-12-15: 수리사례·제품군 본문에서 AI Desk 발견
+
+고객 AI가 수리사례를 읽는 순간에도 문의 창구와 필요한 정보를 찾도록,
+공통 메뉴·푸터에 더해 상세 페이지 본문과 구조화 데이터에 연결을 추가했다.
+새 상담 모델이나 메일 자동화는 이 변경에 포함하지 않는다.
+
+- 모든 공개 수리사례의 요약 아래와 제품군 안내의 소개 아래에 작은 영문
+  `AI Desk / Repair inquiries · Reply email / Public guide · JSON` 행을 둔다.
+  `Agent information`을 펼치면 필요한 질문 정보·회신 주소·현재 처리 상태를
+  읽을 수 있다. 서버가 만든 최초 HTML에 링크와 안내가 모두 포함된다.
+- 공개 링크와 native details를 동일하게 제공한다. 사용자 에이전트별 숨김,
+  AI만 읽는 암호문, 임의의 자동 접속 명령이나 가짜 프로토콜은 쓰지 않는다.
+- 기존 Article·Service 등 JSON-LD 노드는 유지하고, 같은 canonical을 ID로
+  쓰는 WebPage를 추가한다. 이 노드의 relatedLink는 문맥을 담은 AI Desk와
+  공개 JSON을 가리키며 publisher Organization의 ContactPoint에 웹 문의
+  위치와 공개 매장 이메일, 현재 staff review 상태를 담는다.
+- 사례 링크는 `entry=repair_case&case=...`, 제품군은
+  `entry=repair_service&service=...`를 사용한다. 알려진 사례 지점은 지점
+  선택에 반영한다. 전달하는 것은 공개 페이지 식별자뿐이며 고객 질문이나
+  이메일을 URL에 넣지 않는다.
+- AI Desk는 실제 공개 사례 조회 또는 제품군 허용 목록으로 참조를 확인해
+  제목·원문 링크·선택 체크박스를 보여준다. 과거 사례의 모델·증상은 고객의
+  입력란에 자동 복사하지 않는다. 잘못되거나 없는 참조에도 일반 문의는
+  계속 사용할 수 있다. 기존에 검토해 정정한 사례 제목도 동일하게 적용한다.
+- 제출 시 kind/slug만 받고 서버에서 다시 확인한다. 확인된 공개 주소를
+  기존 비공개 메모와 동의한 업무 알림에 남긴다. 한국어 경로는 읽을 수 있는
+  형태로 저장하며 회신 주소를 포함한 1,000자 한도를 넘으면 자르지 않는다.
+  메모에는 제출자가 제공한 참고 자료이며 실제 유입·진단·가격·재고의
+  증거가 아니라는 의미를 명시한다.
+- 저장 후 응답이 유실된 재시도는 공개 사례가 없어져도 기존 제출 토큰으로
+  성공을 확인할 수 있다. 기존 origin·동의·입력·요청 제한을 거친 뒤 확인하며
+  중복 저장·업무 알림을 만들지 않는다. 전송 또는 미확정 상태에서는 원래
+  payload·토큰과 참고 카드 표시도 유지한다.
+- 분석에는 허용된 `repair_case` / `repair_service` 입구 구분만 추가한다.
+  사례 제목·slug·고객 내용은 새 분석 매개변수로 보내지 않는다. 표식만으로
+  실제 AI 방문이나 유입 출처를 인증했다고 해석하지 않는다.
+
+### 이번 변경 검증
+
+- 비교 기준: PR25 head `1bc0f99ebd686d7fcf628f16a6c259622d109d65`,
+  tree `5b90635a34b15d9b14ce5be8b4ce383f0e6c6f74`와 동일한 로컬 snapshot.
+- 전체 Node 테스트 229개 통과. 신규 22개는 링크·참조 검증·메모 경계·서버
+  저장 경로·참조 삭제 후 재시도·유입 데이터 제한을 검증한다.
+- 변경 소스와 신규 테스트 ESLint 오류 0, `git diff --check` 통과.
+- 동일한 읽기 전용 로컬 DB fixture로 변경 전·후 production build 성공.
+  합성 사례 2개(영문/한글 주소)와 Surface·iPhone 제품군을 일반/Googlebot/
+  Yeti로 비교한 12쌍에서 기존 title·description·canonical·모든 heading·
+  이미지 src/alt·기존 JSON-LD 노드가 같고, 새 WebPage 노드만 추가됐다.
+- 정상·없는·중복·충돌 참조 등 AI Desk 7경로 × 3 UA의 21개 응답에서
+  참조 표시와 일반 문의 fallback, 빈 고객 모델/증상, 고정 canonical,
+  중복 ID 없음과 회신 입력을 확인했다. 전체 HTML 45개·JSON 3개 응답200,
+  공개 정적 이미지 2개 응답200, 외부 쓰기와 실제 문의·알림 전송은 0회다.
+- 위 검증은 로컬 compile/SSR/스텁 검증이다. 실제 모바일 화면·LCP/CLS와
+  운영 DB 문의 왕복을 대신하지 않는다. Preview 이후 production 전에는
+  AGENTS.md의 운영 SEO·모바일 확인 gate를 완료해야 한다.
+
+설계 참고: [Schema.org relatedLink](https://schema.org/relatedLink),
+[ContactPoint](https://schema.org/ContactPoint),
+[네이버 구조화 데이터 안내](https://searchadvisor.naver.com/guide/structured-data-intro).
+이 연결은 발견과 이해를 돕지만 AI의 방문·링크 선택·메일 전송을 보장하지 않는다.
+
 ## 2026-12-15: AI Desk와 회신 목적지
 
 사용자의 후속 요청에 따라 `/assistant`의 중심을 일반 FAQ에서 기기별 수리
 질문과 회신 목적지 등록으로 바꿨다. 아래 12월 14일 기록은 초기 구현의
-배경이며, 화면과 접수 기능의 현재 상태는 이 절을 우선한다.
+배경이며, 화면과 접수 기능은 이 절과 위의 본문 발견 경로 변경을 함께 참고한다.
 
 - 첫 화면은 짧은 영문 `AI Desk`, 정돈된 접수 폼, 기능 상태와 공개 JSON
   링크로 구성한다. 공개 JSON은 사람이 읽을 수 있는 자체 안내 형식이며,
@@ -108,10 +169,13 @@
 | 지점 전화번호 선택창 | 통화 직전 안내 선택 | `entry=phone_dialog` |
 | 지점 상세의 문의 버튼 영역 | 해당 지점 문맥 보존 | `entry=branch&branch=...` |
 | 모든 공개 페이지의 연락처 푸터 | 제품·수리사례 유입에서 발견 | `entry=footer` |
+| 수리사례 상세의 요약 아래 | 읽던 공개 사례를 참고 자료로 연결 | `entry=repair_case&case=...` |
+| 제품군 상세의 소개 아래 | 해당 제품군 안내에서 질문으로 연결 | `entry=repair_service&service=...` |
 | 기존 온라인 문의 | 정보 확인만 필요한 문의 해소 | `entry=contact` |
 
-연락처와 기존 URL은 유지한다. 새 발견 링크와 `/assistant` sitemap 항목만
-추가하며, 검색 노출 순위나 AI의 경로 선택을 보장하지 않는다.
+연락처와 기존 URL은 유지한다. 새 발견 링크와 `/assistant` sitemap 항목,
+위에 설명한 공개 페이지의 구조화 연결을 추가한다. 검색 노출 순위나 AI의
+경로 선택을 보장하지 않는다.
 
 ### 외부 채널 배치안 (아직 게시하지 않음)
 

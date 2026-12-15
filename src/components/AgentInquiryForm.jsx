@@ -13,7 +13,7 @@ import styles from "@/app/assistant/page.module.css";
 const BRANCH_LABELS = { gangbyeon: "Gangbyeon", seolleung: "Seolleung", sindorim: "Sindorim" };
 const FORM_LOCATION = "assistant_page";
 
-export default function AgentInquiryForm({ initialBranch = "", initialSymptom = "", initialMemo = "" }) {
+export default function AgentInquiryForm({ initialBranch = "", initialSymptom = "", initialMemo = "", reference = null, idPrefix = "agent-inquiry" }) {
   const [form, setForm] = useState({
     customer_name: "", phone: "", device: "", model: "", symptom: initialSymptom,
     preferred_branch: branchSlugs.includes(initialBranch) ? branchSeo[initialBranch].shortName : "",
@@ -23,6 +23,8 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [retryPending, setRetryPending] = useState(false);
+  const [includeReference, setIncludeReference] = useState(Boolean(reference));
+  const [heldReference, setHeldReference] = useState(null);
   const requestRef = useRef(null);
   const submittingRef = useRef(false);
   const startedRef = useRef(false);
@@ -82,8 +84,13 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
       requestRef.current = {
         token: createInquirySubmissionToken(),
         uncertain: false,
-        payload: { ...form, reply_to_email: reply.email, memo: initialMemo || "Submitted through AI Desk. Email reply requested." },
+        payload: {
+          ...form, reply_to_email: reply.email,
+          memo: initialMemo || "Submitted through AI Desk. Email reply requested.",
+          ...(includeReference && reference ? { reference: { kind: reference.kind, slug: reference.slug } } : {}),
+        },
       };
+      setHeldReference(reference ? { ...reference } : null);
     }
     const request = requestRef.current;
     submittingRef.current = true;
@@ -112,7 +119,9 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
       setRetryPending(!mayEdit);
       showFeedback({
         kind: "error",
-        message: error?.status === 429
+        message: error?.code === "reference_unavailable" && mayEdit
+          ? "The reference page could not be confirmed. You can uncheck Include reference and submit your questions, or try again later."
+          : error?.status === 429
           ? "Too many requests. Please wait and try again."
           : mayEdit
             ? "The inquiry was not accepted. Check your details or try again later."
@@ -135,13 +144,23 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
     </div>;
   }
 
-  const formId = initialMemo ? "agent-inquiry-followup" : "agent-inquiry";
+  const formId = idPrefix;
   const replyId = `${formId}-reply-email`;
+  const displayedReference = loading || retryPending ? heldReference : reference;
   return <form id={`${formId}-form`} name={formId} action="/assistant" method="post" lang="en" onSubmit={submit} onFocusCapture={markStarted} className={styles.deskForm} data-assistant-interaction>
     <noscript><p>Web submission requires JavaScript. Use the email address below if your assistant cannot submit forms.</p></noscript>
     {feedback?.kind === "error" && <div ref={feedbackRef} tabIndex={-1} role="alert" className={styles.deskError}>{feedback.message}</div>}
     <fieldset disabled={loading || retryPending} className={styles.deskFields}>
       <legend className={styles.deskStep}>01 / REPAIR CONTEXT</legend>
+      {displayedReference && <div className={styles.deskSource}>
+        <p className={styles.deskStep}>REFERENCE PAGE</p>
+        <Link href={displayedReference.href} target="_blank" rel="noreferrer">{displayedReference.label} ↗</Link>
+        <p className={styles.deskHelp}>Reference only. Describe the customer’s current device and symptoms below; this page does not confirm the same diagnosis, price or availability.</p>
+        <label className={styles.deskCheckbox}>
+          <input type="checkbox" name="include_reference" checked={includeReference} onChange={(event) => setIncludeReference(event.target.checked)} />
+          <span>Include this reference with the inquiry.</span>
+        </label>
+      </div>}
       <div className={styles.deskFieldGrid}>
         <label><span>Branch <span aria-hidden="true">*</span></span>
           <select name="preferred_branch" value={form.preferred_branch} onChange={change} required>

@@ -39,6 +39,7 @@ export async function submitOnlineInquiry(form, submissionToken) {
       result?.message || "접수 저장에 실패했습니다. 잠시 후 다시 시도해 주세요.",
     );
     error.status = response.status;
+    if (typeof result?.code === "string") error.code = result.code;
     throw error;
   }
 

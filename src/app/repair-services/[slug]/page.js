@@ -1,4 +1,6 @@
 import Link from "next/link";
+import AssistantDiscovery from "@/components/AssistantDiscovery";
+import { getAssistantDiscoveryPage } from "@/lib/assistantDiscovery";
 import Image from "@/components/SiteImage";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -237,6 +239,7 @@ export default async function RepairServicePage({ params }) {
 
   const canonicalUrl = `${baseUrl}/repair-services/${service.slug}`;
 
+  const assistantDiscovery = getAssistantDiscoveryPage({ kind: "repair_service", slug: service.slug });
   const pageJsonLd = {
     "@context": "https://schema.org",
     "@graph": [
@@ -305,6 +308,7 @@ export default async function RepairServicePage({ params }) {
           },
         })),
       }] : []),
+      ...(assistantDiscovery ? [assistantDiscovery] : []),
     ],
   };
 
@@ -385,6 +389,8 @@ export default async function RepairServicePage({ params }) {
           <h2 style={styles.sectionTitle}>{service.name} 안내</h2>
           <p style={styles.paragraph}>{service.intro}</p>
         </section>
+
+        <AssistantDiscovery kind="repair_service" slug={service.slug} />
 
         <section style={styles.threeGrid}>
           <article style={styles.infoCard}>

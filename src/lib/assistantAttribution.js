@@ -24,6 +24,8 @@ export const ASSISTANT_ENTRY_IDS = Object.freeze([
   "direct",
   "homepage",
   "mobile_menu",
+  "repair_case",
+  "repair_service",
 ]);
 
 export const ASSISTANT_BRANCH_IDS = Object.freeze([

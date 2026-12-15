@@ -9,6 +9,7 @@ import {
   consumeInquiryGlobalRateLimit,
   consumeInquiryIpRateLimit,
   INQUIRY_MAX_BODY_SIZE,
+  hasInquirySubmissionToken,
   insertInquiryOnce,
   readLimitedJson,
   sendTelegramInquiryAlert,
@@ -16,6 +17,8 @@ import {
   validateSubmissionToken,
 } from "@/lib/onlineInquiries";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { appendAssistantReferenceMemo, resolveAssistantReference } from "@/lib/assistantDiscovery";
+import { getPublicRepairCaseBySlug } from "@/lib/publicRepairCaseData";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -178,10 +181,38 @@ export async function POST(request) {
   }
 
   let insertion;
+  let inquiry = validation.inquiry;
+
+  if (validation.reference) {
+    // A retry can outlive the public reference page. Confirm a previously
+    // saved token before reading that page again; the unique constraint in
+    // insertInquiryOnce still handles concurrent requests.
+    try {
+      if (await hasInquirySubmissionToken(submissionToken)) {
+        return publicResponse({ ok: true, inserted: false, duplicate: true });
+      }
+    } catch {
+      return publicResponse({ ok: false, message: "기존 접수 여부를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요." }, 500);
+    }
+    let reference;
+    try {
+      reference = await resolveAssistantReference(validation.reference, getPublicRepairCaseBySlug);
+    } catch {
+      return publicResponse({ ok: false, code: "reference_unavailable", message: "참고 페이지를 확인하지 못했습니다. 참고 자료 포함을 해제하거나 잠시 후 다시 시도해 주세요." }, 503);
+    }
+    if (!reference) {
+      return publicResponse({ ok: false, code: "reference_unavailable", message: "참고 페이지를 확인하지 못했습니다. 참고 자료 포함 여부를 확인해 주세요." }, 400);
+    }
+    const memo = appendAssistantReferenceMemo(inquiry.memo, reference);
+    if (memo === null) {
+      return publicResponse({ ok: false, code: "reference_unavailable", message: "참고 페이지와 회신 주소를 포함한 메모가 너무 깁니다." }, 400);
+    }
+    inquiry = { ...inquiry, memo };
+  }
 
   try {
     insertion = await insertInquiryOnce(
-      validation.inquiry,
+      inquiry,
       submissionToken,
       validation.telegramConsent,
     );
@@ -203,7 +234,7 @@ export async function POST(request) {
   try {
     await sendTelegramInquiryAlert(
       validation.telegramConsent
-        ? { ...validation.inquiry, reply_to_email: validation.replyEmail }
+        ? { ...inquiry, reply_to_email: validation.replyEmail }
         : null,
       insertion.id,
     );

@@ -9,7 +9,7 @@ import { branchSeo, branchSlugs } from "@/lib/branchSeo";
 import { ASSISTANT_EMAIL_HREF } from "@/lib/assistantContact";
 import styles from "@/app/assistant/page.module.css";
 
-export default function AssistantGuide({ initialBranch = "" }) {
+export default function AssistantGuide({ initialBranch = "", reference = null }) {
   const [branch, setBranch] = useState(initialBranch);
   const [actor, setActor] = useState("");
   const [question, setQuestion] = useState("");
@@ -123,8 +123,10 @@ export default function AssistantGuide({ initialBranch = "" }) {
         {handoff.actor === "customer_ai" && <p className={styles.scope}>고객의 연락처 제공과 문의 제출에 대한 동의를 확인한 뒤 작성해 주세요.</p>}
         <AgentInquiryForm
           key={handoff.version}
+          idPrefix="agent-inquiry-followup"
           initialBranch={handoff.branchSlug}
           initialSymptom={handoff.symptom}
+          reference={reference}
           initialMemo={`Guidance follow-up. Requester (self-declared): ${handoff.actor || "unspecified"}. Email reply requested.`}
         />
       </section>}

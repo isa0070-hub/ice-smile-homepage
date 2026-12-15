@@ -6,7 +6,7 @@ export const dynamic = "force-static";
 
 export function GET() {
   return Response.json({
-    version: "2026-12-15",
+    version: "2026-12-15.1",
     organization: "아이스마일어게인",
     language: "ko",
     url: "https://www.ismileagain.co.kr/assistant",
@@ -38,6 +38,14 @@ export function GET() {
       customer_authorization_required: true,
       submission_effect: "Successful form submission records the inquiry and requested reply address. It does not send an email or confirm a booking or quote.",
       email_only_alternative: ASSISTANT_EMAIL,
+      public_reference: {
+        entry_routes: ["repair_case", "repair_service"],
+        identifiers: { repair_case: "case", repair_service: "service" },
+        checked_on_load_and_submission: true,
+        inclusion_optional: true,
+        customer_device_and_symptom_autofill: false,
+        meaning: "A supplied public reference, not proof of referral or a diagnosis, quote or availability for this customer.",
+      },
     },
     topics: assistantTopics,
     branches: branchSlugs.map((slug) => {
