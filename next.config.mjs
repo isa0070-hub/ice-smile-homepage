@@ -25,6 +25,20 @@ const nextConfig = {
           { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
         ],
       },
+      // Site-wide headers are applied after route-handler headers. Keep the
+      // private chat contract explicit here, including error and login states.
+      ...[
+        "/admin/assistant-chat/:path*",
+        "/api/admin/assistant-chat/:path*",
+        "/api/assistant-chat/:path*",
+      ].map((source) => ({
+        source,
+        headers: [
+          { key: "Cache-Control", value: "private, no-store, max-age=0" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      })),
     ];
   },
 

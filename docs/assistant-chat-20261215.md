@@ -42,7 +42,12 @@ The separate `integrations/openclaw-ai-desk/setup/prepare-mac.mjs` helper prepar
 this exact profile without starting a service or enabling public chat. It keeps
 the authenticated agent, preserves its original workspace, prepares a new
 public-only workspace, validates a native configuration patch and leaves the
-plugin/channel disabled. The operator still needs to execute it on the iMac.
+plugin/channel disabled. The operator has now reported the real iMac helper's
+`AI_DESK_PREPARED` receipt: the account was preserved, the public workspace was
+prepared, and the plugin/channel remain disabled. The receipt explicitly states
+that no model request or Gateway start was performed. The next host check is a
+synthetic terminal-only `agent --local` reply, which is not website chat traffic
+and does not contribute to the website consultation counters.
 
 The SQL gate has now executed successfully with **PGlite 0.6.3** in an isolated
 in-memory PostgreSQL engine: **14 contract scenarios plus the parent test passed,
@@ -65,6 +70,63 @@ with a temporary home and injected platform check. Plugin 0.1.1 was installed
 but disabled, the channel stayed disabled, and the original main agent and
 workspace file were preserved. No model request or Gateway start occurred.
 This establishes the local preparation flow, not the shop Mac's completion.
+
+The later operator-provided `AI_DESK_PREPARED` receipt establishes the shop Mac's
+preparation completion, while actual model and website round trips remain open.
+
+## Operator conversation history and counts
+
+The administrator menu includes `/admin/assistant-chat`. Existing signed admin
+authentication protects the page and a separate read-only admin API. This is an
+owner review surface, not another route for customers or the reply worker.
+
+- The dashboard shows new consultations today, this calendar month and across
+  the recorded history, plus separate question and stored AI-reply counts. A
+  seven-day date table uses `Asia/Seoul` explicitly.
+- A consultation starts with its first accepted user question. An empty room is
+  not a consultation, and repeated questions in one room do not create new
+  consultation counts. Idempotent resends and reply commits do not add counts.
+  These are room counts, not unique people or verified AI-service identities.
+- Date-only aggregate rows contain numeric consultation/question/reply counts,
+  not message text, room IDs, contact data, IP hashes or authentication values.
+  They survive raw-session deletion so lifetime statistics do not shrink after
+  seven days. Applied tracking time and optional available-history backfill
+  time are shown; already-deleted history cannot be reconstructed.
+- The paginated list shows the selected branch/reference, first question,
+  start/latest times, question/reply counts and latest question state. Selecting
+  a room displays its question/answer text in order, rendered as plain text.
+  A stored answer does not establish that it was read or that a repair was sold.
+- Only nonempty, unexpired rooms are returned. Admin access also ends seven days
+  after room creation, even if worker maintenance has not physically removed the
+  rows. Expired queue/lease states are reported as failed without mutating jobs
+  from a read-only admin request.
+- Authentication is checked before the server-only Supabase client is loaded.
+  Responses are private/no-store/noindex, omit tokens and hashes, and return an
+  unavailable state rather than invented zero counts if setup or storage fails.
+  Saved history remains readable while new customer chat is paused.
+- Refreshing the dashboard reads stored data only. It does not call an AI model,
+  send a message, start the Gateway or enable customer submissions.
+
+The separate `20261215160000_assistant_chat_admin.sql` migration must be applied
+after the base chat migration before these counts and views are available. Until actual Supabase
+configuration is completed, the Preview correctly reports that the history
+store is not connected. The privacy notice now covers owner review and separate
+date-only cumulative statistics without extending raw-transcript access.
+
+Monitoring validation: **336 repository tests passed, zero failures/skips**. This
+includes 8 new HTTP-boundary checks, 12 real local PostgreSQL checks and 6 UI
+checks. The SQL output was also passed through the actual HTTP projection.
+Tests cover first-question counting, duplicate sends/replies, rollback, expiry,
+cleanup, KST boundaries, authenticated access, stale UI responses and escaping.
+
+The final production build passed against a read-only local data fixture. Eight
+checks against the compiled Next server confirmed login redirects, unauthorized
+API rejection before DB access, authenticated admin/noindex HTML, bounded query
+validation, honest missing-migration states and disabled customer chat. These
+used synthetic local credentials only. No live DB or model request occurred.
+Runtime testing found the site's global Referrer-Policy overriding individual
+handlers; scoped private-chat rules now preserve no-referrer/no-store/noindex in
+the actual HTTP responses. Public SEO fields and image caching are unchanged.
 
 ## Components and authority
 
@@ -166,8 +228,9 @@ Use the existing Git Preview. Keep the public website working with chat disabled
 until all gates below are verified. Never use production customer messages to
 debug an unverified worker.
 
-1. Review and execute `supabase/migrations/20261215120000_assistant_chat.sql` in
-   the intended database through an authorized database administration path.
+1. Review and execute `supabase/migrations/20261215120000_assistant_chat.sql`, then
+   `supabase/migrations/20261215160000_assistant_chat_admin.sql`, in the intended
+   database through an authorized database administration path.
    It adds private chat tables and service-role-only functions; no legacy inquiry
    table is repurposed. Confirm access denial for public database roles.
 2. Configure the Preview server with the existing `NEXT_PUBLIC_SUPABASE_URL` and
