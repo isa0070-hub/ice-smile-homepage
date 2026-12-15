@@ -18,14 +18,53 @@ Deployment blockers at the time of implementation:
 - No callable Vercel environment-management or Supabase database-management
   connector is available in this workspace. The new migration has not been
   applied to a live database and the feature environment variables are not set.
-- There is no installed OpenClaw host/SDK here and no remote execution connection
-  to the shop computer. The channel adapter is based on official SDK documentation
-  and source, with mock-runtime tests; actual host compatibility remains a gate.
+- There is no remote execution connection to the shop computer. The exact
+  OpenClaw 2026.12.12 package is now installed in a separate local validation
+  fixture, and its public SDK/CLI boundaries have been exercised. Actual shop
+  Gateway execution and a real model reply remain gates.
 - The operator must select an always-running host, configure an eligible model
   connection and its usage limits, and confirm model/transcript data processing
   and retention before enabling customer submissions.
 - Executable browser tooling is unavailable here. Local compile/SSR checks do
   not establish mobile visual layout, LCP or CLS.
+
+## Installation and validation checkpoint
+
+The operator reported successful installation on the shop's Intel iMac running
+macOS Sonoma 14.8.7 (32 GB memory). The private prefix is
+`~/.ismile-ai-desk/runtime`, with OpenClaw **2026.12.12 (7ee53db)** and Node
+24.22.1. The `ismile-ai-desk` profile's `customer-desk` agent was authenticated
+through **Sign in with ChatGPT**, and `openai/gpt-6-astra` was selected. This is
+an operator-provided installation/authentication receipt, not a model test.
+Credentials and OAuth URLs are not retained in these project files.
+
+The separate `integrations/openclaw-ai-desk/setup/prepare-mac.mjs` helper prepares
+this exact profile without starting a service or enabling public chat. It keeps
+the authenticated agent, preserves its original workspace, prepares a new
+public-only workspace, validates a native configuration patch and leaves the
+plugin/channel disabled. The operator still needs to execute it on the iMac.
+
+The SQL gate has now executed successfully with **PGlite 0.6.3** in an isolated
+in-memory PostgreSQL engine: **14 contract scenarios plus the parent test passed,
+with no skips**. No production database was accessed or changed. This checks
+SQL execution and contracts; it does not replace actual Supabase/PostgREST
+integration or concurrent-connection load testing.
+
+The released OpenClaw package also exposed issues hidden by mock-only tests:
+top-level `await` in the plugin entry failed host compilation, and an empty
+allowlist rejected jobs under the SDK's open-message policy. The entry is now
+synchronous, and public website admission is explicit while command authority
+remains denied. Real SDK routing and context helpers are exercised; the model
+dispatcher remains a fixture. The exact CLI plugin validator passes.
+
+After these updates, the combined repository suite passed **310 tests, with
+zero failures and zero skips**, using the isolated PGlite engine and released
+SDK. The new Mac preparation tests account for 14 checks. A separate fixture
+ran the full preparation helper through 11 actual OpenClaw CLI calls on Linux,
+with a temporary home and injected platform check. Plugin 0.1.1 was installed
+but disabled, the channel stayed disabled, and the original main agent and
+workspace file were preserved. No model request or Gateway start occurred.
+This establishes the local preparation flow, not the shop Mac's completion.
 
 ## Components and authority
 

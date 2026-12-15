@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { CHANNEL_ID, createOpenClawReplyRunner } from "../integrations/openclaw-ai-desk/src/sdk-adapter.mjs";
 import { createAiDeskPlugin } from "../integrations/openclaw-ai-desk/src/plugin.mjs";
 
@@ -17,8 +19,11 @@ function fixtures({ allowed = true, outputs = ["Final public answer"], alternate
   const observed = { contexts: [], plans: [], inputs: [], admissions: [] };
   const sdk = {
     defineStableChannelIngressIdentity: (value) => value,
-    isReplyPayloadTerminalContent: (value) => !value.reasoning && !value.supplemental,
-    defineChannelPluginEntry: (value) => value,
+    isReplyPayloadTerminalContent: (value) => !value.isReasoning && !value.isCommentary && !value.isStatusNotice,
+    // These are the public entry names returned by the published 2026.12.12 SDK.
+    defineChannelPluginEntry: ({ plugin, setRuntime, ...value }) => ({
+      ...value, channelPlugin: plugin, setChannelRuntime: setRuntime,
+    }),
     createChannelPluginBase: (value) => value,
     createChatChannelPlugin: ({ base }) => ({ ...base }),
   };
@@ -38,7 +43,9 @@ function fixtures({ allowed = true, outputs = ["Final public answer"], alternate
         const plan = await adapter.resolveTurn();
         observed.plans.push(plan);
         await plan.delivery.deliver({ text: "Internal progress" }, { kind: "tool" });
-        await plan.delivery.deliver({ text: "Internal reasoning", reasoning: true }, { kind: "final" });
+        await plan.delivery.deliver({ text: "Internal reasoning", isReasoning: true }, { kind: "final" });
+        await plan.delivery.deliver({ text: "Internal commentary", isCommentary: true }, { kind: "final" });
+        await plan.delivery.deliver({ text: "Internal status", isStatusNotice: true }, { kind: "final" });
         for (const text of outputs) {
           const receipt = await plan.delivery.deliver({ text }, { kind: "final" });
           assert.equal(receipt.visibleReplySent, false);
@@ -139,11 +146,13 @@ test("disabled channel loads without starting a transport or scheduling any work
   const { sdk } = fixtures();
   let requests = 0;
   let schedules = 0;
-  const entry = await createAiDeskPlugin({ loadSdk: async () => sdk, env: {}, fetchImpl: async () => { requests += 1; } });
-  await entry.plugin.gateway.startAccount({ cfg: cfg(), accountId: "default", scheduler: { schedule: () => { schedules += 1; } } });
+  const entry = createAiDeskPlugin({ sdk, env: {}, fetchImpl: async () => { requests += 1; } });
+  await entry.channelPlugin.gateway.startAccount({ cfg: cfg(), accountId: "default", scheduler: { schedule: () => { schedules += 1; } } });
   assert.equal(requests, 0);
   assert.equal(schedules, 0);
-  assert.equal(entry.plugin.config.inspectAccount(cfg()).tokenStatus, "missing");
+  assert.equal(entry.channelPlugin.config.inspectAccount(cfg()).tokenStatus, "missing");
+  assert.equal(entry.channelPlugin.meta.label, "iSmile AI Desk");
+  assert.equal(entry.channelPlugin.threading, undefined);
 });
 
 test("channel registration schedules heartbeat and polling only after SDK and agent checks", async () => {
@@ -152,13 +161,80 @@ test("channel registration schedules heartbeat and polling only after SDK and ag
     endpoint: "https://example.com/api/assistant-chat/worker", workerId: "test-worker", agentId: account.agentId } } };
   const scheduled = [];
   const controller = new AbortController();
-  const entry = await createAiDeskPlugin({ loadSdk: async () => sdk,
+  const entry = createAiDeskPlugin({ sdk,
     env: { ASSISTANT_CHAT_WORKER_TOKEN: "a".repeat(64) },
     fetchImpl: async () => { throw new Error("Not invoked in this registration test"); } });
-  entry.setRuntime(runtime);
-  const running = entry.plugin.gateway.startAccount({ cfg: config, accountId: "default", abortSignal: controller.signal,
+  entry.setChannelRuntime(runtime);
+  const running = entry.channelPlugin.gateway.startAccount({ cfg: config, accountId: "default", abortSignal: controller.signal,
     scheduler: { schedule: (value) => { scheduled.push(value); return { cancel() {} }; } } });
   assert.deepEqual(scheduled.map((item) => item.everyMs), [30000, 2000]);
   controller.abort();
   await running;
+});
+
+// The host SDK remains an operator-provided dependency. Set this to an isolated
+// openclaw@2026.12.12/package.json to run the released helper/registration gate.
+// This test uses no Gateway, auth store, model call, customer endpoint, or service.
+const sdkTestPackage = process.env.OPENCLAW_SDK_TEST_PACKAGE;
+test("published 2026.12.12 SDK registers the external channel and preserves isolated public contexts", {
+  skip: !sdkTestPackage,
+}, async () => {
+  const req = createRequire(sdkTestPackage);
+  assert.equal(req("./package.json").version, "2026.12.12");
+  const readSdk = (subpath) => import(pathToFileURL(req.resolve(`openclaw/plugin-sdk/${subpath}`)).href);
+  const [core, ingress, reply, routing, context] = await Promise.all([
+    readSdk("channel-core"), readSdk("channel-ingress-runtime"), readSdk("reply-payload"),
+    readSdk("routing"), readSdk("channel-inbound"),
+  ]);
+  const sdk = { ...core, ...ingress, ...reply };
+  let requests = 0;
+  const entry = createAiDeskPlugin({ sdk, env: {},
+    fetchImpl: async () => { requests += 1; throw new Error("Network is not part of this test"); } });
+  const registered = [];
+  entry.register({ registrationMode: "full", runtime: {}, registerChannel: (value) => registered.push(value) });
+  assert.equal(registered.length, 1);
+  assert.equal(registered[0].plugin, entry.channelPlugin);
+  for (const key of ["id", "label", "selectionLabel", "docsPath", "blurb"]) {
+    assert.equal(typeof entry.channelPlugin.meta[key], "string");
+    assert.ok(entry.channelPlugin.meta[key].length > 0);
+  }
+  assert.equal(entry.channelPlugin.threading, undefined);
+  await entry.channelPlugin.gateway.startAccount({ cfg: {}, accountId: "default" });
+  assert.equal(requests, 0);
+
+  // Run the released pure route/ingress/context/reply helpers, keeping the
+  // inference dispatcher replaced by the in-memory final-text fixture.
+  const fixture = fixtures();
+  const finalized = [];
+  fixture.runtime.channel.routing.resolveAgentRoute = routing.resolveAgentRoute;
+  const admissions = [];
+  fixture.runtime.channel.inbound.ingress.resolve = async (input) => {
+    const value = await ingress.resolveChannelMessageIngress(input);
+    admissions.push(value);
+    return value;
+  };
+  fixture.runtime.channel.inbound.buildContext = (input) => {
+    const value = context.buildChannelInboundEventContext(input);
+    finalized.push(value);
+    return value;
+  };
+  const current = { agents: { defaults: cfg().agents.defaults, entries: {
+    [account.agentId]: { workspace: "/tmp/openclaw-public-workspace", tools: { deny: ["*"] },
+      memory: { search: { enabled: false, rememberAcrossConversations: false } } },
+  } } };
+  const runner = createOpenClawReplyRunner({ runtime: fixture.runtime, sdk, cfg: current, account });
+  const signal = new AbortController().signal;
+  assert.equal(await runner(job(), { signal }), "Final public answer");
+  assert.equal(await runner(job("session-2"), { signal }), "Final public answer");
+  assert.equal(admissions[0].senderAccess.allowed, true);
+  assert.equal(admissions[0].commandAccess.authorized, false);
+  assert.notEqual(finalized[0].SessionKey, finalized[1].SessionKey);
+  assert.equal(finalized[0].AgentId, account.agentId);
+  assert.equal(finalized[0].CommandAuthorized, false);
+  assert.equal(finalized[0].BodyForCommands, "");
+  assert.equal(finalized[0].ChatType, "direct");
+  assert.equal(finalized[0].To, "session-1");
+  assert.equal(finalized[0].OriginatingTo, "session-1");
+  assert.equal(finalized[0].ReplyToId, "message-1");
+  assert.ok(finalized[0].BodyForAgent.includes(job().policy.instructions[0]));
 });

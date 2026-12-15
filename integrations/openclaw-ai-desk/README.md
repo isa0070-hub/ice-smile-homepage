@@ -2,7 +2,7 @@
 
 This package is the execution-side connection for the website's separate customer conversations. An existing, continuously running OpenClaw host pulls an authenticated website queue, generates one text answer with a dedicated customer agent, and returns the completed answer to the same queue. Customers use the website; they do not receive a Gateway address, Gateway credential, model credential, or worker credential.
 
-**Status: implemented and tested with an in-memory queue and a mocked SDK. No installed OpenClaw version, real model, customer inquiry, website deployment, or account connection has been exercised. Keep the channel disabled until the host checks below succeed.** This repository does not include or install OpenClaw itself.
+**Status: the released OpenClaw 2026.12.12 SDK and CLI plugin validator have been exercised in an isolated Linux fixture, together with a simulated queue/model dispatcher. The shop operator has reported successful installation of that version and Sign in with ChatGPT authentication on the iMac. No real model reply, running shop Gateway, or live website/database round trip has been verified. Keep the channel disabled until the host checks below succeed.** This repository does not include OpenClaw itself.
 
 ## What is implemented
 
@@ -10,11 +10,13 @@ This package is the execution-side connection for the website's separate custome
 | --- | --- |
 | `src/transport.mjs` | Dependency-free Node `fetch` client, fixed HTTPS endpoint, bounded JSON, strict identifiers and sanitized errors |
 | `src/worker.mjs` | One active job, lease heartbeat, generation deadline, bounded completion retries and shutdown |
-| `src/sdk-adapter.mjs` | Lazy public SDK imports, dedicated-agent checks, isolated conversation routing, approved policy/context and final-text collection |
+| `src/sdk-adapter.mjs` | Public SDK contract checks, dedicated-agent checks, isolated conversation routing, approved policy/context and final-text collection |
 | `src/plugin.mjs` | Official channel registration and host-owned account scheduling; disabled by default |
-| `index.mjs`, `openclaw.plugin.json` | OpenClaw extension entry and channel configuration schema |
+| `index.mjs`, `openclaw.plugin.json` | Synchronous extension entry with static public SDK imports, and channel configuration schema |
 
-The queue client and worker have no third-party dependencies. The plugin entry requires the host's `openclaw/plugin-sdk/*` exports. There is no separate SDK package to install, direct model-provider fallback, shell runner, browser automation, or owner Gateway API fallback in this package.
+The queue client and worker have no third-party dependencies. The plugin entry requires the host's `openclaw/plugin-sdk/*` exports. The runtime channel has no separate SDK package to install, direct model-provider fallback, shell runner, browser automation, or owner Gateway API fallback.
+
+The separate operator helper under `setup/` runs only when the operator explicitly invokes it. It prepares local files and invokes the installed OpenClaw CLI; it is not imported by the plugin entry or exposed to a customer conversation.
 
 The website polls for a completed answer. This implementation does **not** stream model tokens to the browser. Attachments, group chats, proactive messages, e-mail, repair bookings, live inventory, administrative tools, and deferred/subagent final delivery are not implemented.
 
@@ -50,6 +52,12 @@ Failure codes are exactly `generation_failed`, `invalid_answer`, `timeout`, and 
 - The host scheduler is not a durable queue. In-memory answer caching is only a same-process safeguard. Cross-restart SDK idempotency, exactly-once model execution, and host-native retained reply recovery are not claimed.
 
 ## Host setup and compatibility gate
+
+### Shop iMac preparation checkpoint
+
+The operator selected the shop's Intel iMac (27-inch, Late 2012), macOS Sonoma 14.8.7 and 32 GB memory. Its private runtime is under `~/.ismile-ai-desk/runtime`; the reported CLI is **OpenClaw 2026.12.12 (7ee53db)** with Node 24.22.1. The `ismile-ai-desk` profile contains the `customer-desk` agent, and the operator reported successful **Sign in with ChatGPT** authentication with `openai/gpt-6-astra` selected. No OAuth URL, callback, account identifier or credential is stored in this repository.
+
+Use `setup/prepare-mac.mjs` for this specific version/profile. It checks the existing configuration, validates and installs the reviewed local plugin with activation disabled, backs up the configuration, prepares a new public workspace and applies a native validated configuration patch. The original workspace and authentication remain in place. The plugin and website channel remain disabled; the helper neither starts a Gateway nor sends a model request. See `setup/README.md` for the exact command and limitations. A successful helper receipt is a preparation checkpoint, not evidence of a completed customer conversation.
 
 These are operator setup instructions, **not actions performed by this change**. Use a host already available to the business. Vercel request functions are not the long-running OpenClaw process. This workspace has no connection to the user's personal computer and cannot establish that host on their behalf.
 
@@ -96,6 +104,8 @@ The guard also recognizes the documented legacy `agents.list[]` / per-agent `mem
 
 ### Required public-agent behavior
 
+The released SDK requires an explicit wildcard for an open direct-message admission policy. The adapter therefore admits website conversation identifiers with `allowFrom: ["*"]` while denying text commands, command-owner grants and group-owner grants. Only the authenticated website queue supplies jobs. This does not provide customer access to Gateway administration, tools or other conversations.
+
 The adapter prepends the website's fixed `policy.instructions` and approved public knowledge to the request. Customer text and case labels remain untrusted data. The agent should ask focused questions about device/model/symptoms when useful, distinguish public facts from possibilities, and avoid unsupported prices, stock, timelines, warranty periods or bookings. A referenced case is an example, not a diagnosis of the current device. It must not claim that it contacted staff, sent mail, checked inventory or accepted a repair. It should stop acknowledgement loops once the conversation is resolved.
 
 The queue's opaque session ID separates conversations; it is not proof that the visitor is an AI assistant, the owner of a device, a named customer, or a Gateway operator. Public chat admission does not confer command or administrative access.
@@ -105,6 +115,12 @@ The queue's opaque session ID separates conversations; it is not proof that the 
 Website conversation access is limited to 7 days by the server. OpenClaw's local transcript storage, workspace/bootstrap content, memory extensions, logs, and the model provider's retention are separate systems. Disabling memory search does **not** disable transcript storage or establish a deletion period. The actual host/provider retention and processing terms must be checked and disclosed before live activation. No undocumented retention setting is invented or applied here.
 
 ## Local checks performed
+
+Additional checks against the released **2026.12.12** package exposed and corrected issues that mock-only tests did not catch: the host compiler refused top-level `await` in the entry; open direct-message admission with an empty allowlist rejected customer jobs; external channel metadata had no bundled fallback; and the threading helper interpreted a literal delivery mode as a channel configuration key. The synchronous entry now passes the real CLI's `plugins validate`, and real routing/admission/context helpers preserve separate rooms and deny command authority. The final model dispatcher is still simulated.
+
+The combined repository suite now passes **310 tests with no failures or skips** when the isolated PGlite engine and exact SDK package are supplied. This includes 14 Mac-preparation checks and 14 executed PostgreSQL contract scenarios. A separate end-to-end preparation fixture ran 11 real CLI calls and confirmed plugin **0.1.1** installed but disabled, channel disabled, and original main/workspace preserved. It ran on Linux with a temporary home and injected platform check, not on the shop Mac; it made no model request.
+
+To enable the installed-SDK test, set `OPENCLAW_SDK_TEST_PACKAGE` to the exact installed package's `package.json`. Without that dependency the corresponding gate explicitly skips. This test does not authenticate an account, run a model or start a Gateway.
 
 From the repository root:
 

@@ -6,22 +6,10 @@ export const CHANNEL_ID = "ismile-ai-desk";
 
 // Only public SDK entrypoints are imported. No Gateway HTTP token, shell, CLI,
 // browser, admin RPC, or direct model-provider fallback is used by this adapter.
-export async function loadOpenClawSdk() {
-  try {
-    const [core, ingress, reply] = await Promise.all([
-      import("openclaw/plugin-sdk/channel-core"),
-      import("openclaw/plugin-sdk/channel-ingress-runtime"),
-      import("openclaw/plugin-sdk/reply-payload"),
-    ]);
-    const sdk = { ...core, ...ingress, ...reply };
-    for (const name of ["defineChannelPluginEntry", "createChatChannelPlugin", "createChannelPluginBase",
-      "defineStableChannelIngressIdentity", "isReplyPayloadTerminalContent"]) {
-      if (typeof sdk[name] !== "function") throw new WorkerError("sdk_incompatible");
-    }
-    return sdk;
-  } catch (error) {
-    if (error instanceof WorkerError) throw error;
-    throw new WorkerError("sdk_unavailable");
+export function assertOpenClawSdk(sdk) {
+  for (const name of ["defineChannelPluginEntry", "createChatChannelPlugin", "createChannelPluginBase",
+    "defineStableChannelIngressIdentity", "isReplyPayloadTerminalContent"]) {
+    if (typeof sdk?.[name] !== "function") throw new WorkerError("sdk_incompatible");
   }
 }
 
@@ -151,8 +139,12 @@ export function createOpenClawReplyRunner({ runtime, cfg, account, sdk }) {
               messageId: job.messageId, nativeChannelId: job.sessionId, inboundEventKind: "user_request" },
             event: { kind: "message", authMode: "inbound", mayPair: false },
             policy: { dmPolicy: "open", groupPolicy: "disabled" },
-            allowFrom: [], groupAllowFrom: [], useDefaultPairingStore: false,
-            command: { allowTextCommands: false, hasControlCommand: false },
+            // Open admission is explicit in the host policy. Only the server's
+            // authenticated queue can deliver a job here; it grants no command
+            // ownership or access to another conversation.
+            allowFrom: ["*"], groupAllowFrom: [], useDefaultPairingStore: false,
+            command: { allowTextCommands: false, hasControlCommand: false,
+              commandOwnerAllowFrom: [], groupOwnerAllowFrom: "none", directGroupAllowFrom: "none" },
           });
           assertAuthority();
           if (admission?.senderAccess?.allowed !== true || admission?.routeAccess?.allowed !== true ||
@@ -166,7 +158,7 @@ export function createOpenClawReplyRunner({ runtime, cfg, account, sdk }) {
             route: { agentId: route.agentId, accountId: account.accountId,
               routeSessionKey: route.sessionKey, dmScope: route.dmScope, mainSessionKey: route.mainSessionKey },
             reply: { to: job.sessionId, originatingTo: job.sessionId, nativeChannelId: job.sessionId,
-              replyToId: job.messageId, sourceReplyDeliveryMode: "direct" },
+              replyToId: job.messageId },
             message: { inboundEventKind: "user_request", rawBody: job.history.at(-1).content,
               bodyForAgent: requestText(job), commandBody: "", inboundHistory: previous },
             sessionTranscript: { historyLimit: Math.max(previous.length, 1), historyKind: "recent" },
