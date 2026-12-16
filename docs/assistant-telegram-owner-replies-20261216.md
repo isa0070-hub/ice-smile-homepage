@@ -71,3 +71,26 @@ whether the Preview-specific owner-review and reply-receiver gates are active.
 It does not show the actual bot token, webhook URL, secret, chat ID or
 sender allowlist and does not alter the bot's existing routing. An existing
 other consumer is a stop condition for installing a new webhook.
+
+
+## Existing work-chat outgoing test (added to Draft PR #25)
+
+An authenticated administrator can request an **explicit manual test send** from
+`/admin/assistant-chat/owner-reviews` after the Preview Telegram status check.
+This button sends **one clearly labeled synthetic `[AI Desk 테스트 문의]`**
+message to the existing `TELEGRAM_CHAT_ID` using the existing bot credentials.
+The test POST route requires a valid administrator session, strict same-origin
+request, `VERCEL_ENV=preview` and `ASSISTANT_CHAT_ENABLED=true`.
+It does not accept a client-supplied destination or message content.
+
+This does **not** create an online inquiry or any customer DB row, touch
+existing send-inquiry logic, register a webhook, read polling updates, send
+email, or establish Telegram replies back to customers. The text explicitly
+states the message is synthetic and that Telegram replies will not reach AI
+Desk. The result `telegramAccepted=true` means Telegram's API returned
+`ok:true`; human observation of the work chat is still required.
+
+Unit tests cover synthetic labeling, the work-chat-only target, Preview gates,
+and failure responses. **No live Telegram message has been sent as part of the
+repository change.** This remains a Draft PR and must not be merged into
+Production before Preview confirmation and regression checks.
