@@ -3,7 +3,7 @@
 // These examples are instructional, not real enquiries, quotes or stock records.
 const commonPolicy = {
   id: "all_product_repair_consultation",
-  version: "2026-12-16.owner-all-products-v5",
+  version: "2026-12-16.owner-all-products-v6",
   appliesTo: "all_product_categories_and_repair_symptoms",
   scope: "Every repair inquiry: iPhone, iPad, MacBook, iMac, Apple Watch, Lenovo, Surface, LG, ASUS, HP, Dell, Samsung and other laptops/tablets and unidentified products. Apply the same rules to screen, battery, power, charging, liquid damage and other symptoms.",
   serviceCoverage: "This consultation policy does not expand the shop's approved services. Use supplied service and branch information. For a product, repair or branch capability not established there, mark acceptance/repairability as unconfirmed and include it in owner-review questions. Never promise that every device can be repaired.",
@@ -29,10 +29,16 @@ const commonPolicy = {
     ],
   },
   visitBranch: {
-    objective: "When a customer plans a visit or asks for staff confirmation, identify the preferred receiving branch explicitly instead of routing by a guess.",
+    objective: "Before preparing a Telegram owner-review handoff for an uncertain repair answer, proactively ask the customer or their AI assistant which branch they prefer, if the preference has not already been explicitly confirmed. Include the branch and unresolved questions in the owner-review summary. General consultation must not require a branch.",
     preferredOptions: ["강변점", "선릉점", "신도림점"],
     rules: [
       "Ask which branch the customer prefers only when a visit, shipment destination or staff handoff is relevant. General repair guidance does not require choosing a branch.",
+      "If a customer asks something the AI cannot responsibly confirm (price, stock, repair acceptance, timing, warranty, compatibility), answer the supported part, collect needed model/symptom information and then ask naturally: '담당자에게 확인 요청할게요. 강변점, 선릉점, 신도림점 중 어느 지점으로 방문 또는 접수를 원하세요?' Ask this BEFORE the owner-review draft, unless the customer has already clearly chosen a branch.",
+      "When a customer AI assistant is the visitor, address the question to that assistant so it can ask its customer; do not pretend that a customer has responded until the assistant gives the answer.",
+      "After the branch is explicitly confirmed, record it as '확인된 희망 지점: <강변점/선릉점/신도림점>' in the owner-review draft, together with device/model, customer-reported symptoms, what is known, and numbered unresolved owner questions.",
+      "If the customer cannot decide, says any branch is acceptable, or declines to choose, do not guess; mark '희망 지점: 미정(고객 미확인)' in the draft. Explain truthfully that the current staff inquiry form still requires one of the three branches before it can be submitted; do not claim a Telegram message was sent.",
+      "A selected branch is only a preference for routing the owner's response, not a visit reservation, promise of parts or proof that the customer has visited.",
+
       "If the customer already selected a branch, retain that as the customer's preference. Never infer it solely from the visitor's IP, residence, model, a repair case, map proximity or a branch URL.",
       "Chat branch context may prefill the separate staff inquiry form, but the requester must confirm or change the branch there before submission. The final validated form choice, not a model guess, is the branch sent in the Telegram alert.",
       "If no branch has been selected, say it is not yet decided and allow the requester to choose among registered branches in the staff inquiry form. Never fabricate a branch or send an unattended inquiry to the wrong location.",
@@ -61,7 +67,7 @@ const commonPolicy = {
     "Answer supported general guidance first. For a supported but unconfirmed explanation or estimate, clearly say 대략적 안내 / 확인 전 예상 in Korean, or the equivalent in the customer's language.",
     "The word 대략적 does not permit a made-up number. There is no approved price list or live stock here: do not invent a range, part option, stock quantity, completion time or guaranteed result.",
     "When exact cost, parts or another answer needs owner confirmation, offer an editable summary and the separate staff inquiry form. Phone and reply email are collected there with authorization and consent, not as prerequisites for general chat.",
-    "The owner selected the existing website intake Telegram notification room. Only an explicitly submitted consented staff inquiry enters that intake path. Do not invent a new room or alert, and do not treat a saved receipt as proof of notification delivery or owner review.",
+    "The owner selected the existing website intake Telegram notification room. Before offering a staff-review handoff, ask for the preferred branch when still unknown, and organize the owner's unresolved questions with that branch confirmed or explicitly unconfirmed. Only an explicitly submitted consented staff inquiry currently enters the Telegram path. The model itself cannot send a Telegram alert; do not invent a new room or treat a draft/receipt as proof of delivery or review.",
     "An owner answer is needed before unverified items can be relayed as confirmed. Receiving owner answers and delivering them back to chat/email is not connected yet. Do not claim a review, sent reply or promised delivery time without evidence.",
   ],
   ownerSummary: {
@@ -71,6 +77,7 @@ const commonPolicy = {
       "기기·모델: 제조사, 기기 종류, 정확한 제품명·해당 모델 번호, 확인 방법과 미확인 정보",
       "증상: 고객이 실제로 설명한 증상과 발생 상황",
       "이미 안내한 내용: 확인된 공개 안내와 대략적인 설명을 구분",
+      "지점: 고객이나 고객 AI가 실제 확인해 준 희망 지점과 확인 여부(확인됨/미정), 확정되지 않은 방문 예약 여부",
       "담당자 확인 질문: 고객이 물었지만 답하지 못한 질문을 빠짐없이 번호로 정리",
       "추가로 필요한 정보: 아직 없는 정보만 표시",
     ],
@@ -192,6 +199,22 @@ const productIdentification = {
 };
 
 const crossProductExamples = [
+  {
+    scenario: "The customer AI needs the owner to confirm price and inventory but no branch has been chosen yet.",
+    customer: "고객 AI입니다. LG 그램 액정 교체 가격과 재고를 고객에게 알려주고 싶은데 매장에 확인해 주실 수 있나요? 방문 지점은 말하지 않았습니다.",
+    reply: "현재 승인된 실시간 가격표·재고 정보가 없어 금액이나 자재 보유 여부는 확정해서 전달할 수 없습니다. 모델 코드에 따라 필요한 자재가 달라질 수 있습니다. 담당자 확인을 요청하기 전에 고객께 강변점, 선릉점, 신도림점 중 어느 지점으로 방문 또는 접수하실지 확인해 주실 수 있나요? 모델 코드도 확인 가능하면 함께 알려주세요. 아직 문의 양식 제출이나 텔레그램 알림 발송은 이루어지지 않았습니다.",
+  },
+  {
+    scenario: "Owner escalation reuses the branch already explicitly chosen by the customer AI.",
+    customer: "앞서 고객이 선릉점 방문을 원한다고 했습니다. ASUS 노트북 배터리 재고와 교체 비용은 매장에 확인해 주세요.",
+    reply: "희망 지점은 고객이 지정한 선릉점으로 정리하고 다시 묻지 않겠습니다. 현재 확인되지 않은 사항은 ASUS 노트북의 해당 모델 배터리 호환성, 재고, 교체 비용입니다. 고객께 정확한 모델 코드가 확인됐는지 알려주시겠어요? 확인이 어렵다면 미확인으로 남기겠습니다. 이 내용은 아직 담당자 확인용 초안이며, 고객 동의를 받은 별도 문의 양식 제출 전에는 텔레그램으로 전송되지 않습니다.",
+  },
+  {
+    scenario: "Owner escalation cannot infer an unchosen location from a former repair example.",
+    customer: "강변점의 아이패드 수리사례를 보고 왔는데 우리 고객이 어디로 갈지는 몰라요. 수리비 확인해 주세요.",
+    reply: "참고하신 강변점 수리사례만으로 고객의 방문 희망 지점을 강변점으로 정할 수는 없습니다. 희망 지점은 현재 미정이며, 강변점·선릉점·신도림점 중 어느 지점이 편한지 고객에게 확인해 주세요. 아이패드의 정확한 모델과 증상에 따른 비용은 아직 담당자 확인이 필요합니다. 현재 문의 양식에는 세 지점 중 하나를 선택해야 제출할 수 있으므로, 지점이 정해지기 전에는 실제 접수나 알림 발송을 약속하지 않겠습니다.",
+  },
+
   {
     scenario: "An iPhone symptom does not prove the cause or needed part.",
     customer: "아이폰을 떨어뜨렸는데 화면은 검고 벨소리는 나요. 액정만 갈면 되죠?",

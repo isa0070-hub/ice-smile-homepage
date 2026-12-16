@@ -197,9 +197,15 @@ test("worker claim carries approved knowledge and an opaque lease; no raw key re
   assert.deepEqual(result.job.policy.toolsAllowed, []);
   assert.equal(result.job.knowledge.liveInventory, false);
   assert.deepEqual(result.job.knowledge.priceList, []);
-  assert.equal(result.job.knowledge.repairTraining.commonPolicy.version, "2026-12-16.owner-all-products-v5");
+  assert.equal(result.job.knowledge.repairTraining.commonPolicy.version, "2026-12-16.owner-all-products-v6");
   assert.equal(result.job.knowledge.repairTraining.commonPolicy.appliesTo, "all_product_categories_and_repair_symptoms");
   assert.deepEqual(result.job.knowledge.repairTraining.commonPolicy.visitBranch.preferredOptions, ["강변점", "선릉점", "신도림점"]);
+  assert.ok(result.job.knowledge.repairTraining.commonPolicy.visitBranch.rules.some((rule) => rule.includes("BEFORE the owner-review draft")));
+  assert.ok(result.job.knowledge.repairTraining.commonPolicy.visitBranch.rules.some((rule) => rule.includes("current staff inquiry form still requires")));
+  assert.ok(result.job.knowledge.repairTraining.commonPolicy.ownerSummary.sections.some((section) => section.startsWith("지점:")));
+  assert.ok(result.job.knowledge.repairTraining.crossProductExamples.some((example) => example.scenario.includes("no branch has been chosen")));
+  assert.ok(result.job.knowledge.repairTraining.crossProductExamples.some((example) => example.scenario.includes("reuses the branch")));
+  assert.ok(result.job.knowledge.repairTraining.crossProductExamples.some((example) => example.scenario.includes("cannot infer")));
   assert.ok(result.job.knowledge.repairTraining.commonPolicy.visitBranch.rules.some((rule) => rule.includes("final validated form choice")));
   assert.equal(result.job.knowledge.repairTraining.commonPolicy.delegatedAssistantRelay.format.length, 4);
   assert.ok(result.job.knowledge.repairTraining.commonPolicy.delegatedAssistantRelay.communicationRules.some((item) => item.includes("verbatim")));
