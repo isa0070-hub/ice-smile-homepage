@@ -42,3 +42,13 @@ test("default-off review bridge refuses reads, submissions and admin writes",asy
  assert.equal((await h.customerRead(request(null,{method:"GET"}),id)).status,503);
  assert.equal((await h.adminReply(request({reviewId:id,answer:"test"}))).status,503);
 });
+
+test("admin list/reply responses use the existing adminFetch success contract", async () => {
+ const h=createOwnerReviewHttp({enabled:()=>true,authorizeAdmin:async()=>null,store:async(a)=>({ok:true,...(a==="admin_list"?{reviews:[]}:{status:"answered"})})});
+ const list=await (await h.adminList(request(null,{method:"GET"}))).json();
+ assert.equal(list.success,true);
+ assert.deepEqual(list.reviews,[]);
+ const reply=await (await h.adminReply(request({reviewId:id,answer:"1차 확인\\n부품 확인 필요"}))).json();
+ assert.equal(reply.success,true);
+ assert.equal(reply.status,"answered");
+});

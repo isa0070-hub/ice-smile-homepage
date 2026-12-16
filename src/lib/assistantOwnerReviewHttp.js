@@ -25,7 +25,7 @@ export function createOwnerReviewHttp({store,enabled,authorizeAdmin}) {
     try {
       const v=await store(action,payload);
       if (v?.ok!==true) return fail(v?.code==="conflict"?409:v?.code==="not_found"?404:503,v?.code==="conflict"?"conflict":v?.code==="not_found"?"not_found":"backend_unavailable");
-      return json(v);
+      return json(action.startsWith("admin_") ? { ...v, success: true } : v);
     } catch {return fail(503,"backend_unavailable");}
   };
   return {
@@ -63,7 +63,7 @@ export function createOwnerReviewHttp({store,enabled,authorizeAdmin}) {
       try {body=await request.json();}catch{return fail(400,"invalid_request");}
       if (!body||Array.isArray(body)||typeof body!=="object"||Object.keys(body).sort().join(",")!=="answer,reviewId"
          || !ID.test(body.reviewId)||typeof body.answer!=="string"||!body.answer.trim()||body.answer.length>1800
-         || /[\u0000-\u001f\u007f]/.test(body.answer)) return fail(400,"invalid_request");
+         || /[\u0000-\u0009\u000b-\u001f\u007f]/.test(body.answer)) return fail(400,"invalid_request");
       return invoke("admin_reply",{reviewId:body.reviewId,answer:body.answer.trim()});
     },
   };

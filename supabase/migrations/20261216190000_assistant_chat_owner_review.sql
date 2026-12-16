@@ -134,7 +134,7 @@ begin
  v_rid:=(p_payload->>'reviewId')::uuid;
  v_text:=btrim(p_payload->>'answer');
  if char_length(v_text) not between 1 and 1800
-      or v_text ~ '[[:cntrl:]]' then return jsonb_build_object('ok',false,'code','invalid_request'); end if;
+      or replace(v_text,chr(10),'') ~ '[[:cntrl:]]' then return jsonb_build_object('ok',false,'code','invalid_request'); end if;
  select r.* into v_item from private.assistant_chat_owner_reviews r
     join private.assistant_chat_sessions s on s.id=r.session_id
     where r.id=v_rid and s.expires_at>v_now for update of r;

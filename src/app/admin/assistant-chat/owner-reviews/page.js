@@ -24,7 +24,7 @@ export default function OwnerReviewsPage() {
   async function submit(item) {
     if(item.status!=="pending"||!drafts[item.id]?.trim())return;
     const answer=drafts[item.id].trim();
-    if(!window.confirm(`접수번호 ${item.inquiryId}의 선릉/강변/신도림 지점 확인 답변을 원래 상담방에 저장할까요? 저장한 답변은 수정할 수 없습니다.`))return;
+    if(!window.confirm(`접수번호 ${item.inquiryId} · ${item.branch} 담당자 답변을 원래 상담방에 저장할까요? 저장한 답변은 수정할 수 없습니다.`))return;
     setBusy(true);setError("");setResult("");
     try {
       const response=await adminFetch("/api/admin/assistant-chat/owner-reviews",{

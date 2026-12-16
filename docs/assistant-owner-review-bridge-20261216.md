@@ -40,3 +40,12 @@ immutable submission token. The AI chat offers a separate authenticated staff-an
 read control. A signed-admin owner-review page lists the linked inquiries and
 records an immutable answer. **Default off** until migration, manual checks and
 appropriate Preview configuration. No Telegram webhook changes.
+
+## Contract verification and protections
+
+Admin actions return the existing `adminFetch` `success: true` envelope;
+public session actions retain their `ok: true` envelope. Owner answers may
+contain ordinary line feeds for a readable customer reply but reject all other
+control characters. Explicit feature flag remains off until the migration,
+staff authorization and actual Preview round trip are verified. Telegram bot
+webhook and delivery settings are untouched.
