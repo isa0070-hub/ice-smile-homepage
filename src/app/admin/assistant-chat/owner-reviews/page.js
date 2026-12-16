@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { adminFetch } from "@/lib/adminClient";
 import styles from "../page.module.css";
 
@@ -13,6 +13,7 @@ export default function OwnerReviewsPage() {
   const [result,setResult]=useState("");
   const [telegramCheck,setTelegramCheck]=useState(null);
   const [telegramChecking,setTelegramChecking]=useState(false);
+  const inspectedAutomatically = useRef(false);
 
   async function refresh() {
     setBusy(true); setError("");
@@ -22,7 +23,15 @@ export default function OwnerReviewsPage() {
     } catch(e) {setError(e?.message||"담당자 확인 요청을 불러오지 못했습니다.");}
     finally {setBusy(false);}
   }
-  useEffect(()=>{void refresh();},[]);
+  useEffect(()=>{
+    void refresh();
+    // One read-only check when an authenticated administrator opens this page.
+    // Does not call setWebhook, getUpdates, or modify the shop's existing bot.
+    if (!inspectedAutomatically.current) {
+      inspectedAutomatically.current = true;
+      void inspectTelegram();
+    }
+  },[]);
   async function inspectTelegram() {
     setTelegramChecking(true); setError("");
     try {
@@ -63,12 +72,13 @@ export default function OwnerReviewsPage() {
       </div>
     </header>
     {error && <p className={styles.errorPanel} role="alert">{error}</p>}
+    {telegramChecking && !telegramCheck && <p role="status">기존 텔레그램 수신 상태를 읽기 전용으로 확인 중이야.</p>}
     {telegramCheck && <aside className={styles.countingNote} role="status">
       <strong>텔레그램 답장 연동 사전점검 (읽기 전용)</strong>
       <p>대상: {telegramCheck.preview ? "미리보기" : "미리보기가 아님"} · 담당자 답변 연결: {telegramCheck.ownerReviewEnabled ? "활성" : "비활성"}
         · 텔레그램 답장 수신: {telegramCheck.telegramReceiverReady ? "활성" : "비활성"}</p>
       <p>기존 봇의 수신 방식: {({
-        none: "등록된 웹훅 없음",
+        none: "등록된 웹훅 없음 (별도 폴링 사용 여부는 확인되지 않음)",
         this_preview: "현재 미리보기 URL",
         other_consumer: "다른 수신 주소 사용 중",
         not_configured: "봇 토큰 없음",
