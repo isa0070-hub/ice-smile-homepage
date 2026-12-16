@@ -685,6 +685,18 @@ export default async function BranchDetailPage({ params }) {
           style={styles.textCard}
         >
           <h2 style={styles.sectionTitle}>인근 지역 방문 안내</h2>
+          {seo.googleDirections && (
+            <p style={styles.paragraph}>
+              <a
+                href={seo.googleDirections}
+                target="_blank"
+                rel="noreferrer"
+                style={styles.serviceHubLink}
+              >
+                구글 지도로 샹제리제센터 길찾기
+              </a>
+            </p>
+          )}
 
           {seo.visitAreas ? (
             <div style={styles.areaGrid}>

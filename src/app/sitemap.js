@@ -24,6 +24,8 @@ const SEO_RELEASE_LAST_MODIFIED = new Date("2026-09-09T00:00:00+09:00");
 // modification time.
 const BRANCH_CONTENT_LAST_MODIFIED = new Date("2026-11-04T00:00:00+09:00");
 
+const SEOLLEUNG_HOURS_LAST_MODIFIED = new Date("2026-12-16T00:00:00+09:00");
+
 function toValidDate(value) {
   if (!value) {
     return undefined;
@@ -237,7 +239,7 @@ export default async function sitemap() {
 
   const branchPages = activeBranchSlugs.map((slug) => ({
     url: `${baseUrl}/branches/${slug}`,
-    lastModified: BRANCH_CONTENT_LAST_MODIFIED,
+    lastModified: slug === "seolleung" ? SEOLLEUNG_HOURS_LAST_MODIFIED : BRANCH_CONTENT_LAST_MODIFIED,
     changeFrequency: "monthly",
     priority: 0.85,
   }));
