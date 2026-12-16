@@ -27,13 +27,23 @@ export function prepareChatStaffDraft({ session, messages, pending = false, endi
       label: typeof source.label === "string" ? source.label : "Repair reference",
     } : null;
 
+  const branch = ["gangbyeon", "seolleung", "sindorim"].includes(session.context?.branch)
+    ? session.context.branch : "";
+  const branchLabel = { gangbyeon: "강변점", seolleung: "선릉점", sindorim: "신도림점" }[branch];
+  const questionHistory = messages.filter((message) => message.role === "user" && message.state === "completed"
+    && typeof message.content === "string" && message.content.trim());
+  const fullQuestions = questionHistory.map((message, index) => `${index + 1}. ${message.content}`).join("\n\n");
+
   return {
-    // Internal component identity only; do not send these identifiers to intake.
+    // Internal component identity only; never submit access tokens to staff.
     sourceSessionId: session.id,
     sourceReplyId: reply.id,
-    branch: ["gangbyeon", "seolleung", "sindorim"].includes(session.context?.branch) ? session.context.branch : "",
+    branch,
     reference,
-    // Preserve every character. An oversized draft must be edited explicitly.
-    symptom: `Latest customer question\n${question.content}\n\nLatest AI reply — review before submission\n${reply.content}`,
+    // A chat's starting branch is not proof of the customer's final preference.
+    // The separate inquiry form requires an explicit, editable final selection.
+    // Preserve ALL questions without silent truncation; the editable form must
+    // ask the submitter to shorten an overlong draft before any transmission.
+    symptom: `희망 지점(채팅 시작 설정, 최종 확인 필요): ${branchLabel || "미정"}\n\n대화 전체 고객 질문(미해결 질문 확인용)\n${fullQuestions}\n\n마지막 AI 답변(사장 확인 전 초안)\n${reply.content}`,
   };
 }
