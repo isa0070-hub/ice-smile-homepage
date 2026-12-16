@@ -36,7 +36,7 @@ def page(origin,path,ua):
         return node.get(field,'') if node else ''
     schema=[json.loads(x.get_text()) for x in html.select('script[type="application/ld+json"]')]
     local=[x for x in walk(schema) if x.get('@type')=='LocalBusiness' and x.get('url')==prod+branch]
-    return dict(title=html.title.get_text() if html.title else '',description=get('meta[name=description]'),og=get('meta[property="og:description"]'),canonical=get('link[rel=canonical]','href'),robots=get('meta[name=robots]'),robotsHeader=headers.get('X-Robots-Tag',''),h1=[norm(x.get_text()) for x in html.find_all('h1')],heads=[norm(x.get_text()) for x in html.select('h2,h3')],schema=schema,local=local,links=[a['href'] for a in html.select('a[href]')],images=[(a.get('src',''),a.get('alt')) for a in html.select('img')],body=norm(html.get_text(' ',strip=True)))
+    return dict(title=html.title.get_text() if html.title else '',description=get('meta[name=description]'),og=get('meta[property="og:description"]'),canonical=get('link[rel=canonical]','href'),robots=get('meta[name=robots]'),robotsHeader=headers.get('X-Robots-Tag',''),h1=[norm(x.get_text()) for x in html.find_all('h1')],heads=[norm(x.get_text()) for x in html.select('h2,h3')],schema=schema,local=local,links=[a['href'] for a in html.select('a[href]')],images=[[a.get('src',''),a.get('alt')] for a in html.select('img')],body=norm(html.get_text(' ',strip=True)))
 def diff(x,y):
     return [k for k in x if x[k]!=y[k]]
 def reverted(after):
