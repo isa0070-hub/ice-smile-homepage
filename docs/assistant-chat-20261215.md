@@ -105,6 +105,46 @@ The later operator-provided receipts establish the shop Mac's preparation and
 a real terminal model reply. The persistent Gateway and website round trip
 remain open.
 
+On 2026-12-16 the operator also supplied the actual Mac's
+`AI_DESK_UPGRADED: 0.1.2 installed` receipt. Account, agent settings and workspaces
+were preserved; plugin and channel remain disabled. The receipt explicitly
+confirms no model request or Gateway start. This upgrade gate is complete and
+must not be repeated merely to prove installation. The next gate is the private
+Preview/worker connection, followed by an actual website reply.
+
+### Private worker-key preparation
+
+`scripts/assistant-prepare-worker-key.cjs --apply` is a separate, dependency-free
+Node 24 helper for the actual shop Mac. It requires the reviewed 0.1.2 package,
+the named `customer-desk` agent and explicitly disabled plugin/channel. It
+creates or reuses a 64-character random worker key in the OS account's
+`~/.openclaw-ismile-ai-desk/.env`, preserves other settings, verifies mode 0600,
+and sends only the key to `/usr/bin/pbcopy` through standard input. It does not
+start OpenClaw, invoke a model or modify the installed runtime/configuration.
+
+Ambiguous/duplicate dotenv assignments, mismatched inherited keys, unsafe file
+types, conflicting edits and active installations stop with fixed error codes.
+Node's dotenv parsing is cross-checked for ordinary multiline values; backticks
+and escaped quotes are refused because OpenClaw's dotenv parser can interpret
+them differently. The ready receipt
+contains only created/reused state and allowlisted Gateway mode labels; it never
+contains the key. If clipboard copying fails after a confirmed save, rerunning
+copies the same saved key rather than rotating it.
+
+The operator must enter `ASSISTANT_CHAT_WORKER_TOKEN` and select Preview in
+Vercel before running the helper, then immediately paste into Value and save.
+Copying field labels after the helper would replace the key on the clipboard.
+Use the current AI Desk branch scope when available. Distribute the helper by
+an immutable commit URL and validate its SHA-256 before execution. The helper's
+18 focused local tests passed; clipboard behavior is stubbed in those tests.
+Actual Mac execution, Vercel save and website readiness remain separate receipts.
+
+The named-profile environment file is loaded by OpenClaw; inherited variables
+and a working-directory `.env` have precedence. Start the later foreground
+Gateway from the dedicated profile directory and check inherited key conflicts
+first. Official Preview automation access and Gateway mode/configuration still
+need preparation. Keep website admission disabled until that connection is ready.
+
 ## Operator conversation history and counts
 
 The administrator menu includes `/admin/assistant-chat`. Existing signed admin
