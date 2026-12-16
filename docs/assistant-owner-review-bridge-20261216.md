@@ -49,3 +49,47 @@ contain ordinary line feeds for a readable customer reply but reject all other
 control characters. Explicit feature flag remains off until the migration,
 staff authorization and actual Preview round trip are verified. Telegram bot
 webhook and delivery settings are untouched.
+
+## 2026-12-16 end-to-end DB transaction verification (Preview preparation)
+
+The guarded owner-review database migration was already applied and the feature
+flag remains **off** by default. A controlled, rollback-only transaction
+exercised the real `public.assistant_chat_owner_review` function using an
+existing synthetic AI chat room and a temporary synthetic, consented online
+inquiry. It did **not** create a permanent customer inquiry, trigger Telegram,
+or email a user.
+
+Verified in a single transaction, with assertions that abort on failure:
+
+1. Link is refused before separately recorded Telegram consent.
+2. Once the synthetic inquiry is consented, linking by the same room token hash,
+   original assistant reply ID and submission token succeeds. Branch is copied
+   from the actual inquiry row, not inferred from the chat.
+3. Repeated linking produces the same review ID, not a duplicate.
+4. Cross-room linking fails.
+5. Reading with an incorrect room key fails.
+6. The signed-admin store operation lists the linked pending review.
+7. One staff answer (including a newline) is saved.
+8. Repeating the same staff answer is idempotent; replacing it with a different
+   answer returns a conflict.
+9. The original room sees exactly its approved answer and branch. A different
+   synthetic room sees zero owner answers.
+
+The transaction was rolled back. Subsequent read-only verification found
+zero owner-review records and zero synthetic inquiry records, and the
+OpenClaw worker remained online. Separately, Supabase's security, performance
+and health checks reported no warning-or-higher issues at the last check.
+
+**Verification boundaries:** This proves the database ownership, duplicate
+handling and reply isolation, not the browser UI, Vercel Preview feature flag,
+live Telegram callback/webhook, real admin session, email delivery or
+human-approved production release. A successful Vercel Preview build does not
+substitute for a browser end-to-end test.
+
+**Operator guidance:** Do not enable `ASSISTANT_OWNER_REVIEW_ENABLED`
+in Production or merge Draft PR #25 on the basis of this DB-only check. First
+enable only Preview after reviewing the environment and test the existing
+consented intake + room-link + admin reply + original-room read, with an
+authorized operator. Preserve the current bot webhook and original online
+inquiry flow. Observe AI response quality without changing the training rules
+until a reproducible problem merits a separate reviewed patch.
