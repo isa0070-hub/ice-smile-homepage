@@ -1,0 +1,73 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { adminFetch } from "@/lib/adminClient";
+import styles from "../page.module.css";
+
+export default function OwnerReviewsPage() {
+  const [reviews,setReviews]=useState([]);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [drafts,setDrafts]=useState({});
+  const [result,setResult]=useState("");
+
+  async function refresh() {
+    setBusy(true); setError("");
+    try {
+      const payload=await adminFetch("/api/admin/assistant-chat/owner-reviews");
+      setReviews(Array.isArray(payload.reviews)?payload.reviews:[]);
+    } catch(e) {setError(e?.message||"담당자 확인 요청을 불러오지 못했습니다.");}
+    finally {setBusy(false);}
+  }
+  useEffect(()=>{void refresh();},[]);
+  async function submit(item) {
+    if(item.status!=="pending"||!drafts[item.id]?.trim())return;
+    const answer=drafts[item.id].trim();
+    if(!window.confirm(`접수번호 ${item.inquiryId}의 선릉/강변/신도림 지점 확인 답변을 원래 상담방에 저장할까요? 저장한 답변은 수정할 수 없습니다.`))return;
+    setBusy(true);setError("");setResult("");
+    try {
+      const response=await adminFetch("/api/admin/assistant-chat/owner-reviews",{
+        method:"POST",body:JSON.stringify({reviewId:item.id,answer}),
+        headers:{"Content-Type":"application/json"},
+      });
+      if(response.status!=="answered")throw new Error("답변 저장을 확인하지 못했습니다.");
+      setResult(`접수번호 ${item.inquiryId}의 담당자 답변이 원래 비공개 상담방에 저장됐어. 고객의 실제 열람까지 확인한 것은 아니야.`);
+      await refresh();
+    } catch(e){setError(e?.message||"답변을 저장하지 못했습니다.");}
+    finally{setBusy(false);}
+  }
+
+  return <main className={styles.page}>
+    <header className={styles.header}>
+      <div><p className={styles.eyebrow}>AI DESK · OWNER REVIEW</p><h1>담당자 확인 요청</h1>
+        <p className={styles.description}>고객 동의를 받아 제출된 온라인 문의 중 원래 AI 상담방과 연결된 건만 표시해.</p>
+      </div>
+      <div className={styles.headerActions}>
+        <button type="button" className={styles.primaryButton} disabled={busy} onClick={()=>void refresh()}>새로고침</button>
+        <Link className={styles.secondaryButton} href="/admin/assistant-chat">AI 상담 내역</Link>
+      </div>
+    </header>
+    {error && <p className={styles.errorPanel} role="alert">{error}</p>}
+    {result && <p role="status">{result}</p>}
+    {reviews.length===0&&!busy&&<p>현재 연결된 확인 요청이 없어. 접수는 완료됐어도 연결되지 않은 건은 기존 온라인 접수 관리자에서 확인해야 해.</p>}
+    <div className={styles.workspace}>
+      <section className={styles.panel} aria-label="AI Desk 담당자 확인 대기 목록">
+        {reviews.map((item)=><article key={item.id} className={styles.countingNote}>
+          <h2>접수번호 {item.inquiryId} · {item.branch} · {item.status==="answered"?"답변 저장됨":"답변 대기"}</h2>
+          <p>기기: {item.device||"미확인"} · 모델: {item.model||"미확인"}</p>
+          <p style={{whiteSpace:"pre-wrap"}}>{item.symptom}</p>
+          {item.status==="pending"?<div>
+            <label htmlFor={`owner-answer-${item.id}`}>고객에게 전달할 확인된 답변</label>
+            <textarea id={`owner-answer-${item.id}`} rows={5} maxLength={1800} value={drafts[item.id]||""}
+              onChange={e=>setDrafts(p=>({...p,[item.id]:e.target.value}))}
+              style={{display:"block",width:"100%",maxWidth:740,margin:"10px 0",padding:12}}/>
+            <button className={styles.primaryButton} type="button" disabled={busy||!drafts[item.id]?.trim()}
+              onClick={()=>void submit(item)}>이 상담방에 답변 저장</button>
+          </div>:<p style={{whiteSpace:"pre-wrap"}}><strong>담당자 확인 답변:</strong> {item.answer}</p>}
+        </article>)}
+      </section>
+    </div>
+    <p className={styles.caption}>이 화면은 텔레그램 답장 봇이 아니야. 고객 채팅에 연결되는 답변만 저장하며 이메일은 발송하지 않아.</p>
+  </main>;
+}

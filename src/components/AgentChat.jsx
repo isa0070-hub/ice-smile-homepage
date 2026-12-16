@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { branchSlugs } from "@/lib/branchSeo";
 import { isChatStaffDraftCurrent, prepareChatStaffDraft } from "@/lib/assistantChatHandoff";
 import AgentInquiryForm from "./AgentInquiryForm";
+import OwnerReviewReplies from "./OwnerReviewReplies";
 import styles from "./AgentChat.module.css";
 
 const STORAGE_KEY = "ismile_ai_desk_chat_v1";
@@ -65,6 +66,7 @@ export default function AgentChat({ initialBranch = "", reference = null }) {
   const [connectionIssue, setConnectionIssue] = useState("");
   const [copied, setCopied] = useState(false);
   const [staffDraft, setStaffDraft] = useState(null);
+  const [ownerReviewLinked,setOwnerReviewLinked] = useState(false);
   const sessionRef = useRef(null);
   const messagesRef = useRef([]);
   const draftRef = useRef("");
@@ -432,6 +434,7 @@ export default function AgentChat({ initialBranch = "", reference = null }) {
     endingRef.current = false;
     setSession(null); setPending(null); setDraft(""); setMessages([]); setEnding(false);
     setStaffDraft(null);
+    setOwnerReviewLinked(false);
     setConfirmEnd(false); setConsent(false); setNotice(""); setConnectionIssue(""); setCopied(false);
     persist();
     textareaRef.current?.focus();
@@ -577,9 +580,12 @@ export default function AgentChat({ initialBranch = "", reference = null }) {
         initialMemo="Chat follow-up draft. Email reply requested."
         reference={staffDraft.reference}
         reviewDraft
+        reviewLink={session ? { sessionId: session.id, token: session.token, replyId: staffDraft.sourceReplyId } : null}
+        onReviewLinked={() => setOwnerReviewLinked(true)}
         isDraftCurrent={() => isChatStaffDraftCurrent(staffDraft, sessionRef.current, Date.now()) && !endingRef.current}
       />
     </section>}
+    <OwnerReviewReplies session={session} linked={ownerReviewLinked}/>
     <p id="agent-chat-privacy" className={styles.privacy}>Session access expires after {retentionDays} days. Messages are stored to continue this consultation. This tab saves your draft, pending question and the information needed to reopen the chat after a refresh; closing the tab may remove access. Prices, parts and repair schedules require confirmation.</p>
   </div>;
 }

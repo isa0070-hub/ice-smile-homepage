@@ -15,7 +15,7 @@ import styles from "@/app/assistant/page.module.css";
 const BRANCH_LABELS = { gangbyeon: "Gangbyeon", seolleung: "Seolleung", sindorim: "Sindorim" };
 const FORM_LOCATION = "assistant_page";
 
-export default function AgentInquiryForm({ initialBranch = "", initialSymptom = "", initialMemo = "", reference = null, idPrefix = "agent-inquiry", reviewDraft = false, isDraftCurrent = null }) {
+export default function AgentInquiryForm({ initialBranch = "", initialSymptom = "", initialMemo = "", reference = null, idPrefix = "agent-inquiry", reviewDraft = false, isDraftCurrent = null, reviewLink = null, onReviewLinked = null }) {
   const [form, setForm] = useState({
     customer_name: "", phone: "", device: "", model: "", symptom: initialSymptom,
     preferred_branch: branchSlugs.includes(initialBranch) ? branchSeo[initialBranch].shortName : "",
@@ -25,6 +25,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [retryPending, setRetryPending] = useState(false);
+  const [linkStatus, setLinkStatus] = useState("idle");
   const [includeReference, setIncludeReference] = useState(Boolean(reference));
   const [heldReference, setHeldReference] = useState(null);
   const requestRef = useRef(null);
@@ -58,6 +59,29 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
   const showFeedback = (value) => {
     setFeedback(value);
     window.requestAnimationFrame(() => feedbackRef.current?.focus());
+  };
+
+  const tryLinkReview = async () => {
+    const request = requestRef.current;
+    if (!reviewDraft || !reviewLink || !request || !reviewLink.sessionId || !reviewLink.token || !reviewLink.replyId) return;
+    setLinkStatus("linking");
+    try {
+      const response = await fetch("/api/assistant-chat/owner-review/link", {
+        method: "POST", cache: "no-store", credentials: "same-origin", redirect: "error",
+        referrerPolicy: "no-referrer",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${reviewLink.token}` },
+        body: JSON.stringify({
+          sessionId: reviewLink.sessionId, replyId: reviewLink.replyId,
+          submissionToken: request.token,
+        }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || result?.ok !== true) throw new Error("Review connection could not be confirmed.");
+      setLinkStatus("linked");
+      onReviewLinked?.();
+    } catch {
+      setLinkStatus("unconfirmed");
+    }
   };
 
   const submit = async (event) => {
@@ -118,6 +142,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
       }
       showFeedback({ kind: "success", email: request.payload.reply_to_email, branch: request.payload.preferred_branch });
       setRetryPending(false);
+      if (reviewLink) void tryLinkReview();
     } catch (error) {
       // These responses are produced before storage. Other failures may have
       // an uncertain outcome, so retries keep the original request unchanged.
@@ -151,7 +176,15 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
       <strong className={styles.deskAddress}>{feedback.email}</strong>
       <p><strong>Preferred visit/intake branch:</strong> {feedback.branch}. This is a request, not a confirmed visit appointment.</p>
       <p>The address is recorded with your inquiry. Staff review is pending; no email has been sent by this form.</p>
-      <p className={styles.small}>Automatic replies are not connected. This receipt does not confirm a repair price, stock or booking.</p>
+      {reviewLink && <div role="status">
+        <p>{linkStatus === "linked"
+          ? "The staff review is linked to this private website chat. Check for an approved staff answer in the chat."
+          : linkStatus === "linking" ? "Connecting this saved inquiry to the private chat…"
+            : linkStatus === "unconfirmed" ? "The inquiry was saved, but the private chat reply link was not confirmed. Your inquiry has not been lost."
+              : "The inquiry is saved. Private chat answer linkage is pending."}</p>
+        {linkStatus === "unconfirmed" && <button className={styles.deskSubmit} type="button" onClick={() => void tryLinkReview()}>Retry linking to this chat</button>}
+      </div>}
+      <p className={styles.small}>A saved inquiry is not confirmation of Telegram delivery, staff review, an outgoing email, or a booking.</p>
     </div>;
   }
 

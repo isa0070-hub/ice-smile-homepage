@@ -28,3 +28,15 @@ Missing work before this workflow is usable:
 - Verify real end-to-end routing without sending arbitrary synthetic Telegram messages.
 - Add separate verified Telegram reply webhook only after inspecting existing bot setup.
 - Test privacy, SEO/mobile and existing production function before merging draft PR #25.
+
+## Draft UI integration
+
+The consented AgentInquiryForm now attempts a separate authenticated room-link POST
+only after the regular online inquiry reports an inserted/duplicate receipt.
+The submission token and room bearer are sent together only to the owner-review
+bridge, never through the online inquiry, Telegram message or analytics. A failed
+link does not undo the saved inquiry; an explicit link retry button uses the same
+immutable submission token. The AI chat offers a separate authenticated staff-answer
+read control. A signed-admin owner-review page lists the linked inquiries and
+records an immutable answer. **Default off** until migration, manual checks and
+appropriate Preview configuration. No Telegram webhook changes.
