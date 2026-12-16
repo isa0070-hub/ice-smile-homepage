@@ -145,6 +145,9 @@ Gateway from the dedicated profile directory and check inherited key conflicts
 first. Official Preview automation access and Gateway mode/configuration still
 need preparation. Keep website admission disabled until that connection is ready.
 
+The next private Preview-access helper and the supervised activation sequence
+are documented in [the Mac connection checkpoint](assistant-mac-connection-20261216.md).
+
 ## Operator conversation history and counts
 
 The administrator menu includes `/admin/assistant-chat`. Existing signed admin

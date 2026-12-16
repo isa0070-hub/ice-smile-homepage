@@ -1,0 +1,90 @@
+# Shop Mac / protected Preview connection
+
+Date: 2026-12-16 (Asia/Seoul)
+
+## Observed state
+
+- The operator supplied the actual Mac's successful 0.1.2 upgrade receipt.
+  Account, agent settings and workspaces were preserved; plugin/channel remained
+  disabled and no Gateway or model was started by that upgrade.
+- The operator subsequently reported entering the Preview worker-token Value.
+  This is an operator report of input,
+  not proof of a matching Mac key, a saved deployment value or a network reply.
+- Commit `3c2a872603e9b411c5fb47b62dc53b9755fbe7d4` has a successful Vercel
+  deployment status. That status alone does not prove that later environment
+  changes were saved or included in that deployment.
+- The chat/admin database migrations are installed and verified. See
+  [the database checkpoint](assistant-db-checkpoint-20261216.md).
+- Production is unmerged. Actual website replies and Telegram receipt remain
+  unverified; the owner-answer return path is still unimplemented.
+
+## Private Preview access preparation
+
+Use Vercel's official [Protection Bypass for Automation](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection/protection-bypass-automation).
+Create a separate secret for the shop Mac when needed; do not regenerate or
+delete another tool's existing secret. The token can authorize protected
+deployments throughout this Vercel project until revoked. The website worker
+still requires its separate `ASSISTANT_CHAT_WORKER_TOKEN`.
+
+The Mac helper is `scripts/assistant-prepare-preview-access.cjs --apply`.
+Distribute an immutable commit and verify SHA-256 before running it. Launch it
+first, wait for the prompt, then use Vercel's Copy button and press Enter in the
+terminal. This ordering avoids replacing the copied secret with the command.
+The helper reads the controlling `/dev/tty`; the bootstrap's stdin is already
+used by its Node heredoc. The secret itself is never typed at that prompt.
+
+Only after acknowledgement does the helper read `/usr/bin/pbpaste`. It verifies
+the named profile, disabled 0.1.2 package, fixed Preview endpoint and existing
+worker key, and stores the automation secret in the profile's private `.env` as
+`ASSISTANT_CHAT_VERCEL_PROTECTION_BYPASS`. A different existing access secret
+requires review rather than automatic rotation. It does not copy another key,
+start OpenClaw or a Gateway service, invoke a model or change OpenClaw configuration.
+
+An on-disk key receipt does not prove that Vercel accepts the secret. The
+reviewed 0.1.2 transport sends it only in `x-vercel-protection-bypass` to the
+approved HTTPS `*.vercel.app` worker endpoint. It is not placed in a URL, job,
+model prompt, public variable or chat message.
+
+Preparation validation: 17 focused tests passed, along with scoped ESLint,
+syntax and diff checks. Two real Linux controlling-PTY checks covered Enter and
+accidental-paste cancellation with stdin supplied as a closed Node-source pipe.
+Both restored full terminal attributes; Enter read the clipboard stub once and
+saved the fixture secret, while cancellation never read it or changed `.env`.
+These are local fixture checks, not actual macOS clipboard or Vercel acceptance.
+
+## Supervised activation order
+
+1. Confirm Preview's worker secret was saved, and confirm the Mac preparation
+   receipt. Keep a real user question out of the first connection test.
+2. Set `ASSISTANT_CHAT_ENABLED=true` only in the test Preview environment and
+   deploy the saved values. The site remains unavailable until the actual
+   worker heartbeats. Never manufacture a heartbeat to make setup look ready.
+3. Check the helper's allowlisted Gateway mode/auth labels. If mode is unset,
+   validate and apply only `{"gateway":{"mode":"local"}}` with the native
+   config commands while plugin/channel remain disabled. If mode is remote or
+   unexpected, review it rather than silently switching it.
+4. Validate and apply the reviewed plugin/channel enabled flags, then run the
+   Gateway in the foreground, bound to loopback with Tailscale off. Use the
+   dedicated profile directory as working directory and review inherited
+   environment overrides so another `.env` or state path cannot take precedence.
+5. Verify two synthetic website rooms, isolation, multiple turns and the admin
+   counters. A model answer stored in the originating room is the acceptance
+   receipt. The prior terminal-only model test is a separate milestone.
+6. Confirm the existing Telegram intake room receives the synthetic handoff;
+   implement and verify the owner-answer return path. Service installation and
+   production promotion are later gates, not consequences of preparing keys.
+
+For exact OpenClaw 2026.12.12, config validation uses
+`config patch --stdin --dry-run --json`; the actual apply drops both `--dry-run`
+and `--json`. `config validate --json` is a separate validation command.
+
+If Gateway auth mode and credentials are absent, the exact release defaults to
+token auth and can generate a runtime-only token on startup. It does not persist
+that token. The startup warning contains no token value. This supports the first
+supervised outbound worker test without a credential dump; it does not establish
+durable auth for later separate CLI/UI clients. Preserve configured auth.
+
+Exact-release references: [config CLI](https://github.com/openclaw/openclaw/blob/v2026.12.12/docs/cli/config.md),
+[environment loading](https://github.com/openclaw/openclaw/blob/v2026.12.12/docs/help/environment.md),
+[startup auth](https://github.com/openclaw/openclaw/blob/v2026.12.12/src/gateway/startup-auth.ts),
+[fixed warning](https://github.com/openclaw/openclaw/blob/v2026.12.12/src/gateway/server-kernel.ts).
