@@ -14,6 +14,8 @@ export default function OwnerReviewsPage() {
   const [result,setResult]=useState("");
   const [telegramCheck,setTelegramCheck]=useState(null);
   const [telegramChecking,setTelegramChecking]=useState(false);
+  const [telegramTestBusy,setTelegramTestBusy]=useState(false);
+  const [telegramTestResult,setTelegramTestResult]=useState("");
   const inspectedAutomatically = useRef(false);
 
   async function refresh() {
@@ -47,6 +49,24 @@ export default function OwnerReviewsPage() {
       setError(error?.message || "텔레그램 수신 설정을 확인하지 못했습니다.");
     } finally { setTelegramChecking(false); }
   }
+  async function sendTelegramTest() {
+    if (!window.confirm("기존 텔레그램 업무방에 AI Desk 테스트 문의 1건을 실제 전송할까? 고객 접수·연락처·DB 기록은 만들지 않아.")) return;
+    setTelegramTestBusy(true); setTelegramTestResult(""); setError("");
+    try {
+      const response = await adminFetch("/api/admin/assistant-chat/telegram-test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      if (response.telegramAccepted !== true) throw new Error("텔레그램 발송 승인 결과를 확인하지 못했어.");
+      setTelegramTestResult("텔레그램 API에서 테스트 메시지 전송을 수락했어. 기존 업무방에 실제 도착했는지 확인해 줘.");
+    } catch (error) {
+      setError(error?.message || "텔레그램 테스트 문의를 보내지 못했어.");
+    } finally {
+      setTelegramTestBusy(false);
+    }
+  }
+
   async function submit(item) {
     if(item.status!=="pending"||!drafts[item.id]?.trim())return;
     const answer=drafts[item.id].trim();
@@ -90,7 +110,15 @@ export default function OwnerReviewsPage() {
         unavailable: "API 조회 실패",
         not_checked: "확인 전",
       })[telegramCheck.webhookStatus] || "미확인"}</p>
-      <p className={styles.caption}>이 버튼은 기존 웹훅이나 봇 설정을 변경하지 않아. 다른 주소에서 수신 중이라면 절대 덮어쓰지 말고 기존 처리 흐름과 연동해야 해.</p>
+      <p className={styles.caption}>이 상태 확인 버튼은 기존 웹훅이나 봇 설정을 변경하지 않아. 다른 주소에서 수신 중이라면 절대 덮어쓰지 말고 기존 처리 흐름과 연동해야 해.</p>
+      {telegramCheck.preview && <div>
+        <button className={styles.secondaryButton} type="button" disabled={telegramTestBusy||busy}
+          onClick={() => void sendTelegramTest()}>
+          {telegramTestBusy ? "텔레그램 테스트 발송 중…" : "AI Desk 테스트 문의 텔레그램 발송"}
+        </button>
+        <p className={styles.caption}>관리자 확인 후 기존 텔레그램 업무방에 테스트 메시지 1건만 보내. 실제 고객 접수·고객 정보·DB 기록·웹훅·답장 연결은 변경하지 않아.</p>
+      </div>}
+      {telegramTestResult && <p role="status">{telegramTestResult}</p>
     </aside>}
     {result && <p role="status">{result}</p>}
     {reviewEnabled===false && <aside className={styles.countingNote} role="status">
