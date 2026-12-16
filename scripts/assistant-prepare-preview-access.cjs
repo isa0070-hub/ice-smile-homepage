@@ -78,8 +78,9 @@ function assignment(text, key) {
   return value;
 }
 function validateBypass(value, worker) {
-  if (typeof value !== "string" || !/^[\x21-\x7e]{1,2048}$/.test(value)) stop("invalid_preview_access");
   if (value === worker) stop("worker_key_is_not_preview_access");
+  // This approved Vercel Add Bypass UI requires exactly 32 characters (observed 2026-12-16).
+  if (typeof value !== "string" || !/^[\x21-\x7e]{32}$/.test(value)) stop("invalid_preview_access");
   if (/["'`\\]/.test(value)) stop("ambiguous_preview_access_quoting");
   if (/^(?:https?:\/\/|#!|\$[({]|\/(?:Users|usr|bin|tmp)\/|--apply$)/i.test(value)
     || /^(?:curl|wget|node|npm|npx|bash|zsh|sh|python3?|export|echo|pbpaste|pbcopy|ls|pwd)(?:$|[;|&<>()])/i.test(value)

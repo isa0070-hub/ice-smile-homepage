@@ -26,6 +26,31 @@ delete another tool's existing secret. The token can authorize protected
 deployments throughout this Vercel project until revoked. The website worker
 still requires its separate `ASSISTANT_CHAT_WORKER_TOKEN`.
 
+### Observed Vercel form constraint
+
+The operator's 2026-12-16 Add Bypass dialog establishes that the first field is
+the secret value and the second field is the optional note. Put the descriptive
+name `ismile-ai-desk-imac` only in the note. The actual UI rejects a 64-character
+secret with `Secret must be 32 characters, provided value is 64.`
+
+For this Preview access key, generate a fresh value on the Mac with
+`crypto.randomBytes(16).toString("hex")` and pass it only to `/usr/bin/pbcopy`
+stdin. This produces the required 32 characters without printing the value.
+The website worker key remains separately generated from 32 bytes as 64 hex
+characters. Do not mix the two key formats or truncate a previously displayed
+value. A fresh 32-character value is also accepted by the already-published
+Preview helper, so an existing waiting helper need not be restarted for this
+correction.
+
+The setup helper now enforces the observed 32-character Vercel requirement;
+the 0.1.2 transport's broader header syntax is not a Vercel creation constraint.
+The installed runtime package is unchanged. The focused regression checks cover
+31, 33 and 64-character rejection before `.env` mutation and valid quoted
+32-character values. The final Vercel creation and actual Mac receipt remain
+operator-side gates.
+
+Official field definitions: [Vercel SDK Generate model](https://github.com/vercel/sdk/blob/00b05193f5f4b359f48d357d5f70ba9e0cda5326/docs/models/generate.md).
+
 The Mac helper is `scripts/assistant-prepare-preview-access.cjs --apply`.
 Distribute an immutable commit and verify SHA-256 before running it. Launch it
 first, wait for the prompt, then use Vercel's Copy button and press Enter in the

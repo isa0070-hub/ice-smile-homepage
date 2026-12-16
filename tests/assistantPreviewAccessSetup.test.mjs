@@ -9,7 +9,7 @@ import helper from "../scripts/assistant-prepare-preview-access.cjs";
 const { preparePreviewAccess, confirmClipboardReady, readClipboard, runCli, PreviewAccessSetupError,
   WORKER_KEY, BYPASS_KEY, PREVIEW_ENDPOINT } = helper;
 const worker = "4a".repeat(32);
-const secret = "fixture_preview_access_abc#123=opaque";
+const secret = "fixture_preview_access#=literal".padEnd(32, "x");
 
 async function fixture(t) {
   const home = await realpath(await mkdtemp(join(tmpdir(), "ismile-preview-access-")));
@@ -57,7 +57,7 @@ test("acknowledges before reading clipboard, appends only bypass and preserves w
 });
 
 test("matching bypass is reused without rotation and different existing bypass is left unchanged", async (t) => {
-  for (const saved of [secret, "old_preview_access_value"]) {
+  for (const saved of [secret, "old_preview_access_value".padEnd(32, "x")]) {
     const f = await fixture(t);
     const original = f.original + "export " + BYPASS_KEY + '="' + saved + '" # retained\n';
     await writeFile(f.envPath, original, { mode: 0o600 });
@@ -69,7 +69,8 @@ test("matching bypass is reused without rotation and different existing bypass i
 });
 
 test("invalid clipboard, worker key, commands and ambiguous quoting cannot change env", async (t) => {
-  for (const value of ["", "x y", "x\ny", "x\ry", "한글", "x".repeat(2049), worker, "node", "curl", "https://vercel.com/key", "$(pbpaste)", "abc\\def", 'abc"def', "abc`def", "export KEY=secret"]) {
+  const invalid = ["x y", "x\ny", "x\ry", "한글", "node;", "curl;", "https://vercel.com/key", "$(pbpaste)", "abc\\def", 'abc"def', "abc`def", "export KEY=secret"];
+  for (const value of ["", worker, ...invalid.map((value) => value.padEnd(32, "x"))]) {
     const f = await fixture(t);
     assert.equal(await f.cli({ clipboard: () => value }), 1);
     assert.equal(await readFile(f.envPath, "utf8"), f.original);
@@ -77,8 +78,15 @@ test("invalid clipboard, worker key, commands and ambiguous quoting cannot chang
   }
 });
 
-test("follows printable ASCII transport bounds without inventing a minimum length", async (t) => {
-  for (const value of ["x", "a".repeat(2048)]) {
+test("requires the observed Vercel UI length of exactly 32, including quoted literal hash", async (t) => {
+  for (const value of ["a".repeat(31), "a".repeat(33), "a".repeat(64)]) {
+    const f = await fixture(t);
+    assert.equal(await f.cli({ clipboard: () => value }), 1);
+    assert.match(f.logs.join(""), /invalid_preview_access/);
+    assert.equal(await readFile(f.envPath, "utf8"), f.original);
+  }
+  for (const value of [secret, "a".repeat(32)]) {
+    assert.equal(value.length, 32);
     const f = await fixture(t);
     assert.equal(await f.cli({ clipboard: () => value }), 0);
     assert.equal(await readFile(f.envPath, "utf8"), f.original + BYPASS_KEY + '="' + value + '"\n');
