@@ -56,3 +56,18 @@ must distinguish a saved owner reply from customer reading it.
 This stage adds only the parser/webhook route, the additive lookup RPC and
 offline tests. It makes no outgoing Telegram API call and does not install
 a webhook. No AI behavior/training rules are changed.
+
+## Administrator read-only Telegram inspection
+
+The signed-admin page
+`/admin/assistant-chat/owner-reviews` includes a manual
+"기존 텔레그램 수신 상태 확인" button that calls the protected
+`/api/admin/assistant-chat/telegram-owner-status?inspect=1` endpoint.
+It invokes only Telegram `getWebhookInfo` (GET), which neither consumes
+updates nor modifies existing webhook registration. It reports sanitized
+statuses (no webhook, this Preview, another consumer, unavailable), and
+whether the Preview-specific owner-review and reply-receiver gates are active.
+
+It does not show the actual bot token, webhook URL, secret, chat ID or
+sender allowlist and does not alter the bot's existing routing. An existing
+other consumer is a stop condition for installing a new webhook.

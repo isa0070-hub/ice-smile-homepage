@@ -11,6 +11,8 @@ export default function OwnerReviewsPage() {
   const [error,setError]=useState("");
   const [drafts,setDrafts]=useState({});
   const [result,setResult]=useState("");
+  const [telegramCheck,setTelegramCheck]=useState(null);
+  const [telegramChecking,setTelegramChecking]=useState(false);
 
   async function refresh() {
     setBusy(true); setError("");
@@ -21,6 +23,16 @@ export default function OwnerReviewsPage() {
     finally {setBusy(false);}
   }
   useEffect(()=>{void refresh();},[]);
+  async function inspectTelegram() {
+    setTelegramChecking(true); setError("");
+    try {
+      const response = await adminFetch("/api/admin/assistant-chat/telegram-owner-status?inspect=1");
+      setTelegramCheck(response);
+    } catch (error) {
+      setTelegramCheck(null);
+      setError(error?.message || "텔레그램 수신 설정을 확인하지 못했습니다.");
+    } finally { setTelegramChecking(false); }
+  }
   async function submit(item) {
     if(item.status!=="pending"||!drafts[item.id]?.trim())return;
     const answer=drafts[item.id].trim();
@@ -46,9 +58,25 @@ export default function OwnerReviewsPage() {
       <div className={styles.headerActions}>
         <button type="button" className={styles.primaryButton} disabled={busy} onClick={()=>void refresh()}>새로고침</button>
         <Link className={styles.secondaryButton} href="/admin/assistant-chat">AI 상담 내역</Link>
+        <button className={styles.secondaryButton} type="button" disabled={telegramChecking}
+          onClick={() => void inspectTelegram()}>{telegramChecking ? "텔레그램 상태 조회 중…" : "기존 텔레그램 수신 상태 확인"}</button>
       </div>
     </header>
     {error && <p className={styles.errorPanel} role="alert">{error}</p>}
+    {telegramCheck && <aside className={styles.countingNote} role="status">
+      <strong>텔레그램 답장 연동 사전점검 (읽기 전용)</strong>
+      <p>대상: {telegramCheck.preview ? "미리보기" : "미리보기가 아님"} · 담당자 답변 연결: {telegramCheck.ownerReviewEnabled ? "활성" : "비활성"}
+        · 텔레그램 답장 수신: {telegramCheck.telegramReceiverReady ? "활성" : "비활성"}</p>
+      <p>기존 봇의 수신 방식: {({
+        none: "등록된 웹훅 없음",
+        this_preview: "현재 미리보기 URL",
+        other_consumer: "다른 수신 주소 사용 중",
+        not_configured: "봇 토큰 없음",
+        unavailable: "API 조회 실패",
+        not_checked: "확인 전",
+      })[telegramCheck.webhookStatus] || "미확인"}</p>
+      <p className={styles.caption}>이 버튼은 기존 웹훅이나 봇 설정을 변경하지 않아. 다른 주소에서 수신 중이라면 절대 덮어쓰지 말고 기존 처리 흐름과 연동해야 해.</p>
+    </aside>}
     {result && <p role="status">{result}</p>}
     {reviews.length===0&&!busy&&<p>현재 연결된 확인 요청이 없어. 접수는 완료됐어도 연결되지 않은 건은 기존 온라인 접수 관리자에서 확인해야 해.</p>}
     <div className={styles.workspace}>
