@@ -10,7 +10,17 @@ Date: 2026-12-16 (Asia/Seoul)
 - The operator subsequently reported entering the Preview worker-token Value.
   This is an operator report of input,
   not proof of a matching Mac key, a saved deployment value or a network reply.
-- Commit `3c2a872603e9b411c5fb47b62dc53b9755fbe7d4` has a successful Vercel
+- The actual Mac subsequently returned
+  `AI_DESK_PREVIEW_ACCESS_READY: saved; worker_key=present; plugin=disabled; channel=disabled; gateway.mode=not_set; gateway.auth.mode=not_set.`
+  Both private key assignments passed the preparation checks. The Preview
+  access secret is saved; do not repeat clipboard setup or generate another key.
+  This receipt does not establish remote acceptance, matching server/Mac worker
+  values, a running Gateway or a website model reply.
+- The operator then supplied the Vercel form with Type `Config`,
+  `ASSISTANT_CHAT_ENABLED=true`, environment `Preview`, and the successful
+  environment-variable update toast. New deployments can now include this
+  saved value; the actual status GET remains the network acceptance check.
+- Commit `44cb3a56c56aeffffc10e6eea777f26ab95cb768` has a successful Vercel
   deployment status. That status alone does not prove that later environment
   changes were saved or included in that deployment.
 - The chat/admin database migrations are installed and verified. See
@@ -46,8 +56,9 @@ The setup helper now enforces the observed 32-character Vercel requirement;
 the 0.1.2 transport's broader header syntax is not a Vercel creation constraint.
 The installed runtime package is unchanged. The focused regression checks cover
 31, 33 and 64-character rejection before `.env` mutation and valid quoted
-32-character values. The final Vercel creation and actual Mac receipt remain
-operator-side gates.
+32-character values. The operator's screenshot confirmed the separate third
+Vercel bypass with note `ismile-ai-desk-imac`, and the actual Mac receipt now
+confirms local saving. Network acceptance is checked separately below.
 
 Official field definitions: [Vercel SDK Generate model](https://github.com/vercel/sdk/blob/00b05193f5f4b359f48d357d5f70ba9e0cda5326/docs/models/generate.md).
 
@@ -84,12 +95,19 @@ These are local fixture checks, not actual macOS clipboard or Vercel acceptance.
 2. Set `ASSISTANT_CHAT_ENABLED=true` only in the test Preview environment and
    deploy the saved values. The site remains unavailable until the actual
    worker heartbeats. Never manufacture a heartbeat to make setup look ready.
-3. Check the helper's allowlisted Gateway mode/auth labels. If mode is unset,
-   validate and apply only `{"gateway":{"mode":"local"}}` with the native
-   config commands while plugin/channel remain disabled. If mode is remote or
-   unexpected, review it rather than silently switching it.
-4. Validate and apply the reviewed plugin/channel enabled flags, then run the
-   Gateway in the foreground, bound to loopback with Tailscale off. Use the
+3. Run the pinned, hash-verified `scripts/assistant-activate-preview.cjs --apply`.
+   It checks the existing profile, keys, reviewed package and public workspace,
+   then makes a read-only GET of the fixed Preview's `/api/assistant-chat/status`.
+   Only HTTP 200 JSON with `ok=true`, `available=false`, `reason=worker_offline`
+   permits the native configuration step. This confirms the deployed chat flag,
+   a valid-shaped server worker key and the database status route; it does not
+   compare the server key with the Mac key.
+4. With the Gateway stopped, the helper validates and applies the three fields
+   `gateway.mode=local`, plugin enabled and channel enabled as one native patch.
+   It preserves the account, auth settings, agent restrictions, workspaces and
+   private `.env`; no Gateway, heartbeat, service or model request is started.
+   After the activation receipt, run the Gateway in the foreground, bound to
+   loopback with Tailscale off. Use the
    dedicated profile directory as working directory and review inherited
    environment overrides so another `.env` or state path cannot take precedence.
 5. Verify two synthetic website rooms, isolation, multiple turns and the admin
@@ -100,8 +118,25 @@ These are local fixture checks, not actual macOS clipboard or Vercel acceptance.
    production promotion are later gates, not consequences of preparing keys.
 
 For exact OpenClaw 2026.12.12, config validation uses
-`config patch --stdin --dry-run --json`; the actual apply drops both `--dry-run`
+`config patch --file <private-patch-file> --dry-run --json`; the actual apply drops both `--dry-run`
 and `--json`. `config validate --json` is a separate validation command.
+
+Activation preparation validation: eight focused test groups passed, together
+with scoped ESLint, Node syntax and diff checks. Tests cover the exact package
+and prepared-workspace bytes, native validation contracts, three-field patch
+preservation, status failures, idempotence, secret-safe errors, concurrent
+changes and refusal to replay or broadly roll back an uncertain native write.
+Native command responses are fixtures checked against the exact released
+source; a native Mac activation has not yet been observed. The helper has no
+clipboard step, does not rewrite `.env`, and does not start a process that
+serves customer questions.
+
+At this checkpoint, saving Config variable `ASSISTANT_CHAT_ENABLED=true` in
+Preview is confirmed by the operator's screenshot. Publish the reviewed helper
+with this checkpoint and verify the resulting Preview deployment, then supply
+its immutable commit URL and SHA-256 checked bootstrap. Do not instruct the
+operator to redo the completed key preparation. The activation helper's
+SHA-256 is `172970a8247973fd0ff62330660c5404eb50bacd94ffe0f66ea90126eb5ff4dd`.
 
 If Gateway auth mode and credentials are absent, the exact release defaults to
 token auth and can generate a runtime-only token on startup. It does not persist
