@@ -126,12 +126,28 @@ function clientIp(request) {
   return isIP(candidate) ? candidate : "unknown";
 }
 
+function configurationState(env) {
+  // Keep the existing activation predicates in one place. URL/key presence is
+  // not a claim that the database connection or credentials have been tested.
+  const requirements = {
+    ASSISTANT_CHAT_ENABLED: env.ASSISTANT_CHAT_ENABLED === "true",
+    ASSISTANT_CHAT_WORKER_TOKEN: TOKEN.test(env.ASSISTANT_CHAT_WORKER_TOKEN || ""),
+    NEXT_PUBLIC_SUPABASE_URL: Boolean(env.NEXT_PUBLIC_SUPABASE_URL),
+    SUPABASE_SECRET_KEY: Boolean(env.SUPABASE_SECRET_KEY),
+  };
+  return {
+    configured: requirements.ASSISTANT_CHAT_ENABLED && requirements.ASSISTANT_CHAT_WORKER_TOKEN,
+    storageConfigured: requirements.NEXT_PUBLIC_SUPABASE_URL && requirements.SUPABASE_SECRET_KEY,
+    missingOrInvalid: Object.keys(requirements).filter((name) => !requirements[name]),
+  };
+}
+
 /** Dependency injection keeps the HTTP/security contract testable without live customer data. */
 export function createAssistantChatHandlers({ store, resolveReference, buildKnowledge, policy,
   env = process.env, now = () => Date.now(), randomToken = () => randomBytes(32).toString("hex"), newId = randomUUID }) {
   const counters = new Map();
-  const configured = () => env.ASSISTANT_CHAT_ENABLED === "true" && TOKEN.test(env.ASSISTANT_CHAT_WORKER_TOKEN || "");
-  const storageConfigured = () => Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.SUPABASE_SECRET_KEY);
+  const configured = () => configurationState(env).configured;
+  const storageConfigured = () => configurationState(env).storageConfigured;
   function ipHash(request) {
     const secret = env.INQUIRY_RATE_LIMIT_SECRET || env.SUPABASE_SECRET_KEY || env.ASSISTANT_CHAT_WORKER_TOKEN;
     if (!secret || Buffer.byteLength(secret) < 32) throw new Error("Missing chat rate-limit configuration.");
@@ -162,7 +178,16 @@ export function createAssistantChatHandlers({ store, resolveReference, buildKnow
   return {
     status: async (request) => safely(async () => {
       const defaults = { ok: true, available: false, reason: "not_configured", limits: CHAT_LIMITS, retentionDays: CHAT_RETENTION_DAYS };
-      if (!configured() || !storageConfigured()) return chatResponse(defaults);
+      const configuration = configurationState(env);
+      if (!configuration.configured || !configuration.storageConfigured) {
+        // Only fixed requirement names leave the server, and only on Preview.
+        // Never return environment values, lengths, hashes, URLs or credentials.
+        if (env.VERCEL_ENV === "preview") return chatResponse({ ...defaults, setup: {
+          schema: "ismile-ai-desk-setup", version: 1,
+          missingOrInvalid: configuration.missingOrInvalid,
+        } });
+        return chatResponse(defaults);
+      }
       const rejected = publicGuard(request, "read");
       if (rejected) return rejected;
       try {

@@ -23,6 +23,28 @@ Date: 2026-12-16 (Asia/Seoul)
 - Commit `44cb3a56c56aeffffc10e6eea777f26ab95cb768` has a successful Vercel
   deployment status. That status alone does not prove that later environment
   changes were saved or included in that deployment.
+- The activation helper was published in
+  `33609b8b5cf957110304de9d2dceed8dee2e5d82`, and its Vercel check succeeded:
+  `https://vercel.com/hwany-s-projects/ice-smile-homepage/4NxBih9biKc41qnBhjbQyLTLhCzW`.
+  The immutable raw helper was compared byte-for-byte with the reviewed source.
+- The actual Mac activation attempt returned
+  `AI_DESK_PREVIEW_ACTIVATION_STOPPED: preview_not_ready_for_activation.`
+  This precise error occurs after HTTP 200 JSON parsing and before native
+  OpenClaw commands or configuration changes. The returned status tuple was not
+  `ok=true`, `available=false`, `reason=worker_offline`; the existing helper
+  intentionally does not print the actual returned reason.
+- Follow-up direct Supabase checks showed complete security/performance/health
+  coverage without warning/critical findings. A read-only transaction with
+  `set local role service_role` returned the expected `worker_offline` status.
+  This checks the database function and permissions, not the deployment's URL
+  or API-key configuration. The operator has been asked to open the exact
+  Preview `/api/assistant-chat/status` URL and return its public status JSON.
+- The operator's next screenshot confirms that exact URL returns
+  `{"ok":true,"available":false,"reason":"not_configured"}` with the expected
+  chat limits. This branch returns before the database RPC: at least one of the
+  deployed enabled flag, 64-character worker-key format, Supabase URL presence
+  or Supabase server-key presence is not satisfied. It does not identify which
+  prerequisite failed, nor establish that the stored Mac key needs replacing.
 - The chat/admin database migrations are installed and verified. See
   [the database checkpoint](assistant-db-checkpoint-20261216.md).
 - Production is unmerged. Actual website replies and Telegram receipt remain
@@ -148,3 +170,24 @@ Exact-release references: [config CLI](https://github.com/openclaw/openclaw/blob
 [environment loading](https://github.com/openclaw/openclaw/blob/v2026.12.12/docs/help/environment.md),
 [startup auth](https://github.com/openclaw/openclaw/blob/v2026.12.12/src/gateway/startup-auth.ts),
 [fixed warning](https://github.com/openclaw/openclaw/blob/v2026.12.12/src/gateway/server-kernel.ts).
+
+## Preview prerequisite diagnosis
+
+The actual deployed `not_configured` result did not identify the failed
+prerequisite. The status handler now includes `setup` only when
+`VERCEL_ENV === "preview"` and the existing configuration check fails. Its
+constant schema is `ismile-ai-desk-setup`, version `1`; `missingOrInvalid`
+contains only failed names from the four existing checks. It never includes
+environment values, lengths, hashes, URLs or deployment identifiers.
+
+The existing activation and authorization predicates are unchanged. This
+response still exits before a database call. Default/production responses and
+configured Preview responses retain their previous shape and behavior. No
+Mac helper, key, runtime package, public page or SEO field changes are needed.
+The HTTP test file passes all 16 tests, including three new diagnostic groups;
+scoped ESLint and diff checks pass. Independent review found no blocker.
+
+After deployment, reload the same `/api/assistant-chat/status` page to identify
+the specific deployed prerequisite before changing any Vercel setting. Keep
+the original pinned activation helper; retry it only after the status becomes
+`worker_offline`. Do not infer that a locally valid key needs regeneration.

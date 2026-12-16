@@ -32,6 +32,66 @@ test("disabled chat stays truthful and makes no database/model call", async () =
   assert.equal((await h.worker(request({ action: "claim", workerId: "desk" }, { token: workerToken }))).status, 503);
 });
 
+test("Preview setup diagnostics list only failed fixed requirements without touching storage", async () => {
+  const privateValues = {
+    ASSISTANT_CHAT_WORKER_TOKEN: "do-not-echo-invalid-worker-key",
+    NEXT_PUBLIC_SUPABASE_URL: "https://do-not-echo-database.invalid",
+    SUPABASE_SECRET_KEY: "do-not-echo-server-secret",
+    VERCEL_GIT_COMMIT_SHA: "do-not-echo-deployment-sha",
+  };
+  const cases = [
+    { values: {}, missing: ["ASSISTANT_CHAT_ENABLED", "ASSISTANT_CHAT_WORKER_TOKEN", "NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SECRET_KEY"] },
+    { values: { ...privateValues, ASSISTANT_CHAT_ENABLED: "True" }, missing: ["ASSISTANT_CHAT_ENABLED", "ASSISTANT_CHAT_WORKER_TOKEN"] },
+  ];
+  for (const { values, missing } of cases) {
+    const h = handlers({ env: { ...values, VERCEL_ENV: "preview" }, store: async () => assert.fail("unconfigured status reached storage") });
+    const response = await h.status(request(null, { method: "GET" }));
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.available, false);
+    assert.equal(body.reason, "not_configured");
+    assert.deepEqual(body.setup, { schema: "ismile-ai-desk-setup", version: 1, missingOrInvalid: missing });
+    for (const value of Object.values(privateValues)) assert.equal(JSON.stringify(body).includes(value), false);
+    assert.match(response.headers.get("cache-control"), /no-store/);
+    assert.match(response.headers.get("x-robots-tag"), /noindex/);
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+    for (const blocked of [await h.create(request({ privacyConsent: true })),
+      await h.worker(request({ action: "claim", workerId: "desk" }, { token: workerToken }))]) {
+      assert.equal(blocked.status, 503);
+      assert.equal(Object.hasOwn(await blocked.json(), "setup"), false);
+    }
+  }
+});
+
+test("default and production not-configured status keep the original JSON bytes", async () => {
+  const original = JSON.stringify({ ok: true, available: false, reason: "not_configured",
+    limits: { maxMessageChars: 4000, maxReplyChars: 8000, maxTurns: 20 }, retentionDays: 7 });
+  for (const deployment of [undefined, "production", "Preview"]) {
+    const h = handlers({ env: { VERCEL_ENV: deployment }, store: async () => assert.fail("unconfigured status reached storage") });
+    assert.equal(await (await h.status(request(null, { method: "GET" }))).text(), original);
+  }
+});
+
+test("configured Preview retains original worker/backend status responses without setup diagnostics", async () => {
+  const cases = [
+    { state: { ok: true, available: false }, reason: "worker_offline", available: false },
+    { state: { ok: true, available: true }, reason: "ready", available: true },
+    { state: { ok: false, message: "do-not-echo-database-detail" }, reason: "backend_unavailable", available: false },
+  ];
+  for (const { state, reason, available } of cases) {
+    let calls = 0;
+    const h = handlers({ env: { ...env, VERCEL_ENV: "preview" }, store: async (action, payload) => {
+      calls++; assert.equal(action, "status"); assert.deepEqual(payload, {}); return state;
+    } });
+    const body = await (await h.status(request(null, { method: "GET" }))).json();
+    assert.equal(body.reason, reason);
+    assert.equal(body.available, available);
+    assert.equal(Object.hasOwn(body, "setup"), false);
+    assert.equal(JSON.stringify(body).includes("do-not-echo-database-detail"), false);
+    assert.equal(calls, 1);
+  }
+});
+
 test("create returns a private key once; storage receives only its hash and confirmed reference", async () => {
   let saved;
   const reference = { kind: "repair_service", slug: "surface", label: "Surface", url: "https://www.ismileagain.co.kr/repair-services/surface" };
