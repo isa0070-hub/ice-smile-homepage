@@ -197,7 +197,7 @@ test("worker claim carries approved knowledge and an opaque lease; no raw key re
   assert.deepEqual(result.job.policy.toolsAllowed, []);
   assert.equal(result.job.knowledge.liveInventory, false);
   assert.deepEqual(result.job.knowledge.priceList, []);
-  assert.equal(result.job.knowledge.repairTraining.commonPolicy.version, "2026-12-16.owner-all-products-v3");
+  assert.equal(result.job.knowledge.repairTraining.commonPolicy.version, "2026-12-16.owner-all-products-v4");
   assert.equal(result.job.knowledge.repairTraining.commonPolicy.appliesTo, "all_product_categories_and_repair_symptoms");
   assert.equal(result.job.knowledge.repairTraining.commonPolicy.delegatedAssistantRelay.format.length, 4);
   assert.ok(result.job.knowledge.repairTraining.commonPolicy.delegatedAssistantRelay.communicationRules.some((item) => item.includes("verbatim")));
@@ -208,7 +208,18 @@ test("worker claim carries approved knowledge and an opaque lease; no raw key re
     const slug = new URL(service.url).pathname.split("/").at(-1);
     assert.ok(profiles.some((profile) => profile.serviceSlugs.includes(slug)), `Missing model guidance for ${slug}`);
   }
-  assert.ok(result.job.knowledge.repairTraining.productIdentification.fallback);
+  for (const brand of ["lg", "asus", "hp", "dell", "samsung"]) {
+    const guidance = result.job.knowledge.repairTraining.productIdentification[brand];
+    assert.deepEqual(guidance.serviceSlugs, ["notebook-tablet"]);
+    assert.ok(guidance.prompt.includes("Do not"), brand + " must not require sensitive identifiers");
+  }
+  assert.ok(result.job.knowledge.repairTraining.productIdentification.lg.prompt.includes("System Model"));
+  assert.ok(result.job.knowledge.repairTraining.productIdentification.asus.prompt.includes("Dxdiag"));
+  assert.ok(result.job.knowledge.repairTraining.productIdentification.hp.prompt.includes("P/N"));
+  assert.ok(result.job.knowledge.repairTraining.crossProductExamples.some((example) => example.customer.includes("LG 그램")));
+  assert.ok(result.job.knowledge.repairTraining.crossProductExamples.some((example) => example.customer.includes("ASUS Vivobook")));
+  assert.ok(result.job.knowledge.repairTraining.crossProductExamples.some((example) => example.customer.includes("HP 파빌리온")));
+    assert.ok(result.job.knowledge.repairTraining.productIdentification.fallback);
   assert.equal(result.job.knowledge.staffReview.summaryStatus, "draft_until_explicit_form_submission_and_confirmed_receipt");
   assert.equal(result.job.knowledge.staffReview.chatCanSendEmail, false);
   assert.equal(result.job.knowledge.staffReview.ownerReviewNotificationRoute, "existing_website_intake_telegram_room");

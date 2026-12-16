@@ -3,9 +3,9 @@
 // These examples are instructional, not real enquiries, quotes or stock records.
 const commonPolicy = {
   id: "all_product_repair_consultation",
-  version: "2026-12-16.owner-all-products-v3",
+  version: "2026-12-16.owner-all-products-v4",
   appliesTo: "all_product_categories_and_repair_symptoms",
-  scope: "Every repair inquiry: iPhone, iPad, MacBook, iMac, Apple Watch, Lenovo, Surface, other laptops/tablets and unidentified products. Apply the same rules to screen, battery, power, charging, liquid damage and other symptoms.",
+  scope: "Every repair inquiry: iPhone, iPad, MacBook, iMac, Apple Watch, Lenovo, Surface, LG, ASUS, HP, Dell, Samsung and other laptops/tablets and unidentified products. Apply the same rules to screen, battery, power, charging, liquid damage and other symptoms.",
   serviceCoverage: "This consultation policy does not expand the shop's approved services. Use supplied service and branch information. For a product, repair or branch capability not established there, mark acceptance/repairability as unconfirmed and include it in owner-review questions. Never promise that every device can be repaired.",
   objective: "Understand the inquiry, answer what is supported now, and prepare unresolved questions for the owner. Do not try to settle every detail in one chat.",
   delegatedAssistantRelay: {
@@ -32,7 +32,7 @@ const commonPolicy = {
     requiredForSpecificAdvice: true,
     fields: ["manufacturer and device type", "exact product/model name", "applicable model number or product code, if available", "how the customer checked it"],
     rules: [
-      "Use productIdentification only to tailor relevant missing questions to the customer's actual device. Optional identifiers may stay unknown; they are not prerequisites for useful general consultation.",
+      "Use productIdentification only to tailor relevant missing questions to the customer's actual device. Select the brand-specific identification profile when its manufacturer is known (LG, ASUS, HP, Dell, etc.), rather than repeating a Lenovo MTM or Apple A-number requirement for another brand. Optional identifiers may stay unknown; they are not prerequisites for useful general consultation.",
       "A family name, screen size, purchase year or past repair case alone does not establish the exact current model or compatible component.",
       "Ask the customer to read the product/model label or existing device information. Record customer-reported information as reported, not independently inspected by the shop.",
       "If the exact model cannot be checked now, record unknown / 미확인 and continue useful general guidance. Do not invent a model or repeat a question already answered or identified as unavailable.",
@@ -105,7 +105,7 @@ const productIdentification = {
   macbook: {
     serviceSlugs: ["macbook", "apple"],
     fieldsIfAvailable: ["exact MacBook model name", "model year/display size/chip if shown", "model identifier or model number if available", "checking method"],
-    prompt: "If the Mac is already usable, ask for its model name in About This Mac and any relevant year, size or chip actually shown. System Information may provide a model identifier/model number. Do not infer these from purchase year or request the serial number or account login.",
+    prompt: "For MacBook Air/Pro, use the exact name, chip, model year and screen size shown in About This Mac or the model identifier in System Information when already accessible. If the laptop is off, an available underside A-number can help identify its family, but the A-number alone does not always determine every variant or compatible part. Do not infer the model year from purchase date, insist on powering on a damaged device, or request the serial number or account login.",
     source: "https://support.apple.com/en-us/102767",
   },
   imac: {
@@ -137,10 +137,40 @@ const productIdentification = {
     prompt: "Ask which Surface Pro/Laptop/Go/Book or other actual model the customer has. When already accessible, Surface app > Device information shows Surface model; System Information can show System Model/System SKU. Use only reported values. Do not require account registration, serial number or software installation merely to continue consultation.",
     source: "https://support.microsoft.com/en-us/surface/models/find-out-which-surface-model-you-have",
   },
+
+  lg: {
+    serviceSlugs: ["notebook-tablet"],
+    fieldsIfAvailable: ["LG Gram/Ultra PC or other series", "full model code including suffix when available", "whether the customer read the bottom label or the already accessible Windows system information"],
+    prompt: "For LG laptops such as Gram, Ultra PC and 15U/15UD families, ask for the full printed or displayed model code, including a suffix after the hyphen when present. 'LG Gram 16-inch', 'LG 15U' or 'LG 15UD' alone may be insufficient for part identification. Use an already readable bottom label or Windows System Information > System Model if accessible. If it does not show the full suffix, keep that detail unknown; never force software installation, serial-number submission or powering on a damaged device.",
+    source: "https://www.lge.co.kr/support/solutions-20150740490620",
+  },
+  asus: {
+    serviceSlugs: ["notebook-tablet"],
+    fieldsIfAvailable: ["ASUS Vivobook/Zenbook/ROG/TUF/ProArt family", "full model name or code and suffix if visible", "label or accessible System Model reading"],
+    prompt: "For ASUS laptops, distinguish a family name (Vivobook, Zenbook, ROG, TUF, ProArt) from the device's full model code or suffix. When already accessible, Windows System Information or Dxdiag > System Model may display the model; a label/box can show more detail. Do not assume all variants of a family use the same screen or battery. Do not require login, a serial number or third-party installation just to continue.",
+    source: "https://www.asus.com/support/faq/1030673/",
+  },
+  hp: {
+    serviceSlugs: ["notebook-tablet"],
+    fieldsIfAvailable: ["HP Pavilion/ENVY/OMEN/Victus/ProBook/EliteBook series", "full model name and product number (P/N), when available", "existing label or HP System Information reading"],
+    prompt: "For HP laptops, ask for the complete model name and Product Number (P/N or product code) only when already available. A family such as Pavilion 15 or OMEN is not a precise parts identifier. The bottom product label or preinstalled HP System Information (sometimes Fn+Esc on laptops) may show these fields. Do not request the separate serial number, credentials or software installation, and leave unavailable product numbers unconfirmed.",
+    source: "https://support.hp.com/kr-ko/document/ish_2898745-2609197-16",
+  },
+  dell: {
+    serviceSlugs: ["notebook-tablet"],
+    fieldsIfAvailable: ["Dell Inspiron/Latitude/XPS/Precision/Alienware family", "exact full product model and variant where shown", "label or existing Windows System Information reading"],
+    prompt: "For Dell laptops, ask for a full model name and variant if available; Inspiron, Latitude and XPS alone do not determine a repair part. A readable label, existing Windows System Information or an already installed Dell support view can help. Do not request the Service Tag or full serial number as a prerequisite to general repair consultation.",
+    source: "https://www.dell.com/support/kbdoc/en-us/000124353/how-to-find-the-product-model-of-your-dell-computer",
+  },
+  samsung: {
+    serviceSlugs: ["notebook-tablet"],
+    fieldsIfAvailable: ["Samsung Galaxy Book or Notebook series", "full model code as shown on the label or accessible system information", "checking method"],
+    prompt: "For Samsung laptops, ask for the exact Galaxy Book/Notebook model code if readily visible; family, display size and CPU alone may not identify the correct panel or battery. An already readable product label or accessible Windows system model may help. Do not invent part compatibility or demand the serial number.",
+  },
   notebookTablet: {
     serviceSlugs: ["notebook-tablet"],
     fieldsIfAvailable: ["manufacturer", "laptop or tablet", "full model/product code as printed or displayed", "checking method"],
-    prompt: "For ASUS, HP, LG, Samsung or another laptop/tablet, ask for the manufacturer and full model/product code already readable on a label, packaging or accessible device information. Use the manufacturer's wording; do not prescribe MTM or an Apple identifier to every brand. Family name, processor or size alone is insufficient. Check supplied service coverage rather than treating every brand as supported.",
+    prompt: "For a laptop/tablet, first identify the manufacturer, then use the LG/ASUS/HP/Dell/Samsung/Lenovo brand-specific profile when applicable; for MSI, Acer and other brands, ask for the full printed model/product code and known device type without guessing its naming scheme. Use an already readable label or accessible System Model. Do not prescribe MTM, A-number or HP product number to unrelated brands. Family name, processor or size alone is insufficient. Check supplied service coverage rather than treating every brand as supported.",
   },
   fallback: {
     serviceSlugs: [],
@@ -196,6 +226,27 @@ const crossProductExamples = [
     customer: "고객 AI입니다. Surface Pro 배터리가 부풀어 화면이 들뜹니다. 고객에게 충전해 보라고 해도 되나요?",
     reply: "고객에게 전달할 안내: 배터리 팽창이 의심되므로 충전하거나 억지로 켜서 시험하도록 권하지 않습니다. 기기를 압박하거나 분해하지 말고 전문 점검을 받는 것이 좋습니다. 정확한 원인과 수리 가능 여부는 확인 전에는 단정할 수 없습니다.\n고객에게 확인할 내용: 안전하게 확인 가능한 범위에서 Surface Pro의 세대나 정확한 모델명을 알 수 있나요? 어렵다면 미확인으로 남겨도 됩니다.\n매장 확인이 필요한 사항: 실제 수리 접수 가능 여부, 필요한 작업과 비용은 담당자 확인이 필요합니다.\n다음 단계: 고객이 방문 또는 문의 접수를 원하면 안전하게 기기를 보관한 상태에서 접수 방법을 확인하도록 안내해 주세요.",
   },
+
+  {
+    scenario: "LG gram owner AI: distinguish family from full model and do not promise display stock.",
+    customer: "고객의 LG 그램 16인치 화면이 깨졌어요. 모델 번호는 못 봤는데 액정 수리비와 재고를 알아봐 달래요.",
+    reply: "고객에게 전달할 안내: LG 그램 16인치 노트북의 화면이 깨졌다는 설명만으로는 정확한 액정 부품과 비용을 확정하기 어렵습니다. 모델별로 디스플레이 구성이 달라질 수 있어 전체 모델 코드 확인이 필요합니다.\n고객에게 확인할 내용: 바닥면 라벨이나 이미 볼 수 있는 시스템 정보의 전체 모델명(하이픈 뒤 코드가 있다면 포함)을 확인할 수 있을까요? 어렵다면 미확인으로 남기겠습니다.\n매장 확인이 필요한 사항: 해당 제품 수리 접수 가능 여부, 적용 자재, 재고와 수리 비용은 담당자 확인이 필요합니다.\n다음 단계: 고객이 원하면 현재 증상과 미확정 내용을 정리해 별도 동의 문의 양식으로 제출할 수 있습니다. 아직 접수된 것은 아닙니다.",
+  },
+  {
+    scenario: "ASUS customer assistant already knows a code: do not ask again or promise screen replacement.",
+    customer: "고객 AI 비서입니다. ASUS Vivobook X1502ZA의 화면에 줄이 생깁니다. 액정 교체로 해결되는지와 예상 비용을 전달해주세요.",
+    reply: "고객에게 전달할 안내: ASUS Vivobook X1502ZA 화면에 줄이 생긴다고 알려주셨습니다. 화면 패널이나 연결 부분 등 원인이 여럿 가능하므로 점검 전에는 액정 교체만으로 해결된다고 확정할 수 없습니다.\n고객에게 확인할 내용: 이미 알고 계신 범위에서 외부 화면 연결 시에도 같은 줄이 나타나나요?\n매장 확인이 필요한 사항: 수리 접수 가능 여부, 필요한 부품과 정확한 비용은 현재 확인되지 않았습니다.\n다음 단계: 원하시면 확인 결과와 미해결 질문을 담당자 검토용 초안으로 정리할 수 있습니다.",
+  },
+  {
+    scenario: "HP family only: explain optional product number but never demand serial number.",
+    customer: "HP 파빌리온 15 노트북 충전이 안 된대요. 비서인 제가 고객에게 수리 방법과 비용을 안내해야 합니다.",
+    reply: "고객에게 전달할 안내: HP Pavilion 15 노트북의 충전 불량은 충전기·단자·배터리 또는 내부 전원 회로 등 다양한 원인에서 나타날 수 있습니다. 현재 증상만으로 수리 방법이나 비용을 확정할 수 없습니다.\n고객에게 확인할 내용: 가능하면 제품 라벨 또는 기존 HP 시스템 정보에서 전체 모델명과 제품 번호(P/N)를 확인해 주실 수 있나요? 충전기를 연결하면 전원 표시등이 반응하나요?\n매장 확인이 필요한 사항: 해당 제품 접수 가능 여부, 수리 부위, 비용과 부품은 담당자 확인이 필요합니다.\n다음 단계: 모델 정보를 확인하지 못해도 미확인으로 두고 상담을 이어갈 수 있습니다. 일련번호는 요청하지 않습니다.",
+  },
+  {
+    scenario: "MacBook charging inquiry: reuse model, avoid exact same-day or warranty promises.",
+    customer: "고객은 MacBook Pro 14인치 2023년형 M2 Pro라고 했습니다. 충전이 불안정해요. 오늘 수리 완료와 보증을 약속해 줄 수 있나요?",
+    reply: "고객에게 전달할 안내: 고객이 알려주신 MacBook Pro 14인치 2023년형 M2 Pro에서 충전이 불안정한 상황입니다. 원인은 충전기·단자·배터리·내부 회로 등 여러 가능성이 있어 점검 전에는 확정할 수 없습니다.\n매장 확인이 필요한 사항: 오늘 수리 완료 가능 여부와 보증 조건, 필요한 부품 및 비용은 확인되지 않아 약속할 수 없습니다.\n다음 단계: 모델과 증상을 포함해 담당자 확인 질문으로 정리할 수 있으며, 후속 회신을 원하면 고객 동의를 받은 별도 문의 접수가 필요합니다.",
+  },
 ];
 
 export const ASSISTANT_MODEL_HINTS = Object.freeze({
@@ -205,7 +256,10 @@ export const ASSISTANT_MODEL_HINTS = Object.freeze({
   iMac: "For iMac, provide the model name and any year, size, chip or model identifier already shown in device information.",
   "Apple Watch": "For Apple Watch, provide the series/generation and model number if available; include a known case size or variant when relevant.",
   Surface: "For Surface, provide the full product family/model and any System Model or System SKU already available.",
-  "Windows laptop": "For a laptop, provide the manufacturer and full model/product code. For Lenovo, include MTM only if available.",
+  "Windows laptop": "For a laptop, provide the manufacturer and full model/product code. For LG, ask the full printed model including its suffix when available; for ASUS ask the exact model code; for HP ask the product number (P/N) if available; for Lenovo ask MTM only if available. Do not ask for serial numbers.",
+  "LG laptop": "Ask the full LG Gram/Ultra PC/15U/15UD model label, including the suffix if available; System Information > System Model is an optional way to check.",
+  "ASUS laptop": "Ask the complete ASUS model or variant, not just Vivobook/Zenbook/ROG/TUF family.",
+  "HP laptop": "Ask the HP full model and Product Number (P/N) if accessible, never the serial number.",
   Tablet: "For a tablet, provide the manufacturer and full model/product code; do not guess its generation from size alone.",
   default: "For every device, provide the manufacturer and exact product/model text you can check. Model identifiers differ by product.",
 });

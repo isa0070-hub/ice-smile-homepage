@@ -90,9 +90,13 @@ test("the shared all-product policy and owner-review limits reach the model boun
   assert.deepEqual(data.knowledge.repairTraining, knowledge.repairTraining);
   assert.equal(data.knowledge.repairTraining.commonPolicy.appliesTo, "all_product_categories_and_repair_symptoms");
   assert.equal(data.knowledge.repairTraining.commonPolicy.delegatedAssistantRelay.format.length, 4);
+  assert.ok(data.knowledge.repairTraining.productIdentification.hp.prompt.includes("Product Number"));
+  assert.ok(data.knowledge.repairTraining.productIdentification.lg.prompt.includes("full printed"));
+  assert.ok(data.knowledge.repairTraining.productIdentification.asus.prompt.includes("full model code"));
+  assert.ok(data.knowledge.repairTraining.crossProductExamples.some((item) => item.customer.includes("MacBook Pro 14인치")));
   assert.ok(data.knowledge.repairTraining.crossProductExamples.some((item) => item.scenario.includes("Delegated assistant")));
   assert.ok(ASSISTANT_CHAT_POLICY.instructions.some((instruction) => instruction.includes("delegatedAssistantRelay")));
-  for (const key of ["iphone", "ipad", "macbook", "imac", "appleWatch", "apple", "lenovo", "surface", "notebookTablet", "fallback"]) {
+  for (const key of ["iphone", "ipad", "macbook", "imac", "appleWatch", "apple", "lenovo", "surface", "lg", "asus", "hp", "dell", "samsung", "notebookTablet", "fallback"]) {
     assert.ok(data.knowledge.repairTraining.productIdentification[key], `Missing identification profile: ${key}`);
   }
   assert.equal(data.knowledge.staffReview.chatCanSubmitInquiry, false);
