@@ -7,6 +7,7 @@ import styles from "../page.module.css";
 
 export default function OwnerReviewsPage() {
   const [reviews,setReviews]=useState([]);
+  const [reviewEnabled,setReviewEnabled]=useState(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [drafts,setDrafts]=useState({});
@@ -19,8 +20,12 @@ export default function OwnerReviewsPage() {
     setBusy(true); setError("");
     try {
       const payload=await adminFetch("/api/admin/assistant-chat/owner-reviews");
+      setReviewEnabled(payload.enabled !== false);
       setReviews(Array.isArray(payload.reviews)?payload.reviews:[]);
-    } catch(e) {setError(e?.message||"담당자 확인 요청을 불러오지 못했습니다.");}
+    } catch(e) {
+      setReviewEnabled(null);
+      setError(e?.message||"담당자 확인 요청을 불러오지 못했습니다.");
+    }
     finally {setBusy(false);}
   }
   useEffect(()=>{
@@ -88,7 +93,12 @@ export default function OwnerReviewsPage() {
       <p className={styles.caption}>이 버튼은 기존 웹훅이나 봇 설정을 변경하지 않아. 다른 주소에서 수신 중이라면 절대 덮어쓰지 말고 기존 처리 흐름과 연동해야 해.</p>
     </aside>}
     {result && <p role="status">{result}</p>}
-    {reviews.length===0&&!busy&&<p>현재 연결된 확인 요청이 없어. 접수는 완료됐어도 연결되지 않은 건은 기존 온라인 접수 관리자에서 확인해야 해.</p>}
+    {reviewEnabled===false && <aside className={styles.countingNote} role="status">
+      <strong>담당자 답변 연결 기능은 현재 준비 중이야.</strong>
+      <p>미리보기 환경에서 아직 활성화하지 않았으므로 확인 요청 목록을 조회하거나 답변을 저장하지 않아. 고장이나 접수 0건을 의미하지 않아.</p>
+      <p><Link href="/admin/online-inquiries">기존 온라인 접수 관리자에서 접수 내역 확인하기</Link></p>
+    </aside>}
+    {reviewEnabled===true&&reviews.length===0&&!busy&&<p>현재 연결된 담당자 확인 요청이 없어. 기존 접수 건수와는 달라. 일반 온라인 접수 관리자에서 별도로 확인해 줘.</p>}
     <div className={styles.workspace}>
       <section className={styles.panel} aria-label="AI Desk 담당자 확인 대기 목록">
         {reviews.map((item)=><article key={item.id} className={styles.countingNote}>

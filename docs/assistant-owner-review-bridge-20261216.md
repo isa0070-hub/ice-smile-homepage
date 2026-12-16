@@ -93,3 +93,19 @@ consented intake + room-link + admin reply + original-room read, with an
 authorized operator. Preserve the current bot webhook and original online
 inquiry flow. Observe AI response quality without changing the training rules
 until a reproducible problem merits a separate reviewed patch.
+
+## Disabled Preview management view: no false 503
+
+The signed-admin `admin_list` GET responds with a no-store,
+`{success:true,enabled:false,reviews:null}` **status**, not HTTP 503,
+when the owner-review feature flag remains intentionally off. It does not
+query private owner-review records, represent them as zero, expose existing
+inquiries or enable any staff/customer writes. The UI explicitly distinguishes
+"feature disabled" from "zero linked reviews" and links to the unchanged online
+inquiry administration page. A true storage failure still returns 503.
+The Telegram `getWebhookInfo` read-only status remains independently available.
+
+The screenshot of the earlier Preview showed no registered Telegram webhook,
+with polling status unknown. That does **not** establish that it is safe to
+set a webhook. No webhook changes or changes to AI consultation training were
+made as part of this status fix.

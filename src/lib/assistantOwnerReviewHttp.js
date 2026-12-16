@@ -51,7 +51,9 @@ export function createOwnerReviewHttp({store,enabled,authorizeAdmin}) {
     async adminList(request) {
       const denied=await authorizeAdmin(request);
       if (denied) return denied;
-      if (!enabled()) return fail(503,"not_configured");
+      // This is a signed-admin STATUS response, not a simulated empty DB read.
+      // Keep all data and write endpoints closed until explicitly enabled.
+      if (!enabled()) return json({ ok: true, success: true, enabled: false, reviews: null });
       return invoke("admin_list",{});
     },
     async adminReply(request) {
