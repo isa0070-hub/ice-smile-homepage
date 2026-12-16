@@ -101,7 +101,7 @@ export default function SeolleungIphoneLandingPage() {
           <div className={styles.surfaceHeroQuickLinks}>
             <a href="#seolleung-map">지도 바로 보기</a>
             <span>｜</span>
-            <a href="/repair-services/surface">실제 수리사례 보기 ›</a>
+            <Link href="/repair-services/surface" prefetch={false}>실제 수리사례 보기 ›</Link>
           </div>
         </div>
       </section>
