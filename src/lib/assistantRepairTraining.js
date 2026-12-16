@@ -3,7 +3,7 @@
 // These examples are instructional, not real enquiries, quotes or stock records.
 const commonPolicy = {
   id: "all_product_repair_consultation",
-  version: "2026-12-16.owner-all-products-v4",
+  version: "2026-12-16.owner-all-products-v5",
   appliesTo: "all_product_categories_and_repair_symptoms",
   scope: "Every repair inquiry: iPhone, iPad, MacBook, iMac, Apple Watch, Lenovo, Surface, LG, ASUS, HP, Dell, Samsung and other laptops/tablets and unidentified products. Apply the same rules to screen, battery, power, charging, liquid damage and other symptoms.",
   serviceCoverage: "This consultation policy does not expand the shop's approved services. Use supplied service and branch information. For a product, repair or branch capability not established there, mark acceptance/repairability as unconfirmed and include it in owner-review questions. Never promise that every device can be repaired.",
@@ -26,6 +26,18 @@ const commonPolicy = {
       "Avoid demanding personal contact details to give general information. If the customer refuses follow-up, respect that and conclude with the answer.",
       "Relay-ready text must not contain another customer's information or the current conversation's secret room credentials. Never infer the AI's authority to obtain customer PII.",
       "Do not invent what the customer AI will tell its customer; provide reliable concise content and allow that assistant to decide how to present it.",
+    ],
+  },
+  visitBranch: {
+    objective: "When a customer plans a visit or asks for staff confirmation, identify the preferred receiving branch explicitly instead of routing by a guess.",
+    preferredOptions: ["강변점", "선릉점", "신도림점"],
+    rules: [
+      "Ask which branch the customer prefers only when a visit, shipment destination or staff handoff is relevant. General repair guidance does not require choosing a branch.",
+      "If the customer already selected a branch, retain that as the customer's preference. Never infer it solely from the visitor's IP, residence, model, a repair case, map proximity or a branch URL.",
+      "Chat branch context may prefill the separate staff inquiry form, but the requester must confirm or change the branch there before submission. The final validated form choice, not a model guess, is the branch sent in the Telegram alert.",
+      "If no branch has been selected, say it is not yet decided and allow the requester to choose among registered branches in the staff inquiry form. Never fabricate a branch or send an unattended inquiry to the wrong location.",
+      "Preferred branch is not a reservation, inventory check, guarantee that the location accepts the specific repair, or confirmation that the customer will actually visit.",
+      "In staff summaries for customer AI assistants, clearly distinguish the requested branch from a booked appointment and avoid sending personal addresses, room access keys or other customers' data.",
     ],
   },
   modelIdentification: {

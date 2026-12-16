@@ -119,7 +119,11 @@ test("a staff draft preserves overlength text, extracts no contacts and cannot s
   assert.equal(h.field("reply_to_email").props.value, "");
   assert.equal(h.field("customer_name").props.value, "");
   for (const name of ["reply_to_confirmed", "privacy_consent", "telegram_consent"]) assert.equal(h.field(name).props.checked, false);
-  assert.equal(h.field("preferred_branch").props.disabled, true);
+  assert.equal(h.field("preferred_branch").props.disabled, undefined);
+  assert.equal(h.field("preferred_branch").props.value, "강변점");
+  assert.ok(h.text().includes("Confirm it with the customer"));
+  await h.change("preferred_branch", "선릉점");
+  assert.equal(h.field("preferred_branch").props.value, "선릉점");
   assert.ok(h.text().includes("DRAFT · NOT SUBMITTED"));
   assert.equal(h.submissions.length, 0);
   await fillAuthorizedContact(h);
@@ -134,9 +138,12 @@ test("a staff draft preserves overlength text, extracts no contacts and cannot s
   await h.submit();
   assert.equal(h.submissions.length, 1);
   assert.equal(h.submissions[0].payload.model, "Unknown");
+  assert.equal(h.submissions[0].payload.preferred_branch, "선릉점");
   assert.equal(h.submissions[0].payload.reply_to_email, "Authorized.Agent@example.com");
   assert.equal(h.submissions[0].payload.symptom, "Model number not yet confirmed. Owner: confirm compatible panel and exact price.");
   assert.ok(h.text().includes("RECEIPT CONFIRMED"));
+  assert.ok(h.text().includes("Preferred visit/intake branch:"));
+  assert.ok(h.text().includes("선릉점"));
   assert.ok(h.text().includes("no email has been sent"));
   assert.equal(h.text().includes("DRAFT · NOT SUBMITTED"), false);
   const analytics = JSON.stringify(h.events);
@@ -189,5 +196,21 @@ test("an uncertain intake receipt preserves its immutable request and never pres
   await h.submit();
   assert.equal(h.submissions.length, 2);
   assert.deepEqual(h.submissions[0], h.submissions[1]);
+  assert.ok(h.text().includes("RECEIPT CONFIRMED"));
+});
+
+test("no chat branch requires an explicit final selection before staff submission", async () => {
+  const h = formHarness({ reviewDraft: true, initialBranch: "", initialSymptom: "Synthetic staff review request" });
+  await h.flush();
+  assert.equal(h.field("preferred_branch").props.value, "");
+  assert.equal(h.field("preferred_branch").props.disabled, undefined);
+  assert.ok(h.text().includes("Choose the branch the customer prefers"));
+  await fillAuthorizedContact(h);
+  await h.submit();
+  assert.equal(h.submissions.length, 0);
+  await h.change("preferred_branch", "신도림점");
+  await h.submit();
+  assert.equal(h.submissions.length, 1);
+  assert.equal(h.submissions[0].payload.preferred_branch, "신도림점");
   assert.ok(h.text().includes("RECEIPT CONFIRMED"));
 });

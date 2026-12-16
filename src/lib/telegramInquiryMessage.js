@@ -47,15 +47,18 @@ export function buildTelegramInquiryMessage(inquiry, inquiryId) {
   // Reply requests may come from a person or an assistant. This label is a
   // workflow hint, not a verified agent identity or an owner-approval signal.
   const replyRequested = Boolean(inquiry.reply_to_email);
+  const preferredBranch = telegramSingleLine(inquiry.preferred_branch);
   const body = [
     replyRequested ? "🔔 수리 상담 · 확인 후 회신 요청" : "🔔 새 온라인 접수",
+    "",
+    `📍 방문/접수 희망 지점: ${preferredBranch}`,
+    "※ 접수자가 선택한 희망 지점입니다. 방문 예약·수리 가능 여부는 확정되지 않았습니다.",
     "",
     `접수번호: ${telegramSingleLine(String(inquiryId ?? "-"))}`,
     `접수일시: ${new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "medium" }).format(new Date())}`,
     `성함: ${telegramSingleLine(inquiry.customer_name)}`,
     `연락처: ${telegramSingleLine(inquiry.phone)}`,
     ...(inquiry.reply_to_email ? [`요청 회신 이메일: ${telegramSingleLine(inquiry.reply_to_email)}`] : []),
-    `희망지점: ${telegramSingleLine(inquiry.preferred_branch)}`,
     `기기: ${telegramSingleLine(inquiry.device)}`,
     `모델: ${telegramSingleLine(inquiry.model)}`,
     `연락가능시간: ${telegramSingleLine(inquiry.contact_time)}`,

@@ -116,7 +116,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
           })),
         ]);
       }
-      showFeedback({ kind: "success", email: request.payload.reply_to_email });
+      showFeedback({ kind: "success", email: request.payload.reply_to_email, branch: request.payload.preferred_branch });
       setRetryPending(false);
     } catch (error) {
       // These responses are produced before storage. Other failures may have
@@ -149,6 +149,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
       <h3>Inquiry received.</h3>
       <p>Requested reply destination</p>
       <strong className={styles.deskAddress}>{feedback.email}</strong>
+      <p><strong>Preferred visit/intake branch:</strong> {feedback.branch}. This is a request, not a confirmed visit appointment.</p>
       <p>The address is recorded with your inquiry. Staff review is pending; no email has been sent by this form.</p>
       <p className={styles.small}>Automatic replies are not connected. This receipt does not confirm a repair price, stock or booking.</p>
     </div>;
@@ -177,8 +178,8 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
         </label>
       </div>}
       <div className={styles.deskFieldGrid}>
-        <label><span>Branch <span aria-hidden="true">*</span></span>
-          <select name="preferred_branch" value={form.preferred_branch} onChange={change} required disabled={reviewDraft && branchSlugs.includes(initialBranch)}>
+        <label><span>Preferred visit/intake branch <span aria-hidden="true">*</span></span>
+          <select name="preferred_branch" value={form.preferred_branch} onChange={change} required>
             <option value="">Select a branch</option>
             {branchSlugs.map((slug) => <option key={slug} value={branchSeo[slug].shortName}>{BRANCH_LABELS[slug]}</option>)}
           </select>
@@ -190,7 +191,9 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
           </select>
         </label>
       </div>
-      {reviewDraft && branchSlugs.includes(initialBranch) && <p className={styles.deskHelp}>The branch is kept from this chat.</p>}
+      <p className={styles.deskHelp}>{reviewDraft && branchSlugs.includes(initialBranch)
+        ? "A branch was prefilled from the chat. Confirm it with the customer or select another branch before submission."
+        : "Choose the branch the customer prefers for a visit or intake."} The choice will be shown in the staff's Telegram alert after a consented submission. This is not a booking.</p>
       <label>Model / model number
         <input name="model" value={form.model} onChange={change} placeholder="Exact model / product code, or Unknown" maxLength={100} autoComplete="off" aria-describedby={`${formId}-model-help`} />
       </label>

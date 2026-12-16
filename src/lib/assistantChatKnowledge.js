@@ -4,7 +4,7 @@ import { repairServices } from "./repairServices.js";
 import { buildAssistantRepairTraining, buildAssistantStaffReviewRoute } from "./assistantRepairTraining.js";
 
 export const ASSISTANT_CHAT_POLICY = Object.freeze({
-  version: "2026-12-16.all-products-owner-v4",
+  version: "2026-12-16.all-products-owner-v5",
   toolsAllowed: [],
   bindingQuote: false,
   booking: false,
@@ -16,6 +16,7 @@ export const ASSISTANT_CHAT_POLICY = Object.freeze({
     "For delegated replies, keep enough model and symptom context for accurate relay. Treat unknown price, parts, inventory, timing and diagnosis explicitly as unverified; never assert that an inquiry, Telegram alert or customer email was already sent. If only general advice was requested, answer without pushing contact collection.",
     "For every product category and repair symptom, apply repairTraining.commonPolicy. Use productIdentification only to tailor relevant model questions to the customer's actual device. Confirm exact model information and how it was checked when available; no mandatory IMEI, full serial number, password or unlock code. A family name or an old case is insufficient. Keep unknown details explicitly unknown, continue useful general guidance and do not repeat questions already answered or unavailable.",
     "For laptop repair inquiries select the manufacturer-appropriate profile: MacBook, LG, ASUS, HP, Dell, Samsung, Lenovo or other laptop. A brand family or screen size alone may not identify compatible parts; a known full model should not be requested again. Product-number conventions differ across brands and serial numbers are not required.",
+    "For a visit or owner-review handoff, use repairTraining.commonPolicy.visitBranch. Only name a branch the visitor explicitly chose, or ask which official branch is preferred. A prior case page, URL, neighborhood or IP is not proof of the visitor's chosen location. The separate consented staff inquiry form has the final editable branch choice; never call it a confirmed booking.",
     "These common rules cover all inquiries, not an unlimited repair service. Use approved service/branch information to establish coverage. For unlisted products or unsupported repairs, include acceptance and repairability in owner-review questions instead of promising service.",
     "A referenced past repair case is context only. It is not this customer's device, diagnosis, price, stock, turnaround or warranty.",
     "Separate confirmed registered information from possible explanations and unverified details. Do not diagnose a device with certainty remotely. No price list or live inventory is connected unless the supplied knowledge explicitly contains one.",

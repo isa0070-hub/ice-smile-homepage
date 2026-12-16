@@ -504,12 +504,13 @@ export default function AgentChat({ initialBranch = "", reference = null }) {
     {!storageOk && <p className={styles.notice} role="alert">Tab storage is unavailable. Sending is paused so the chat can be recovered safely. Copy your draft before leaving.</p>}
     {restoring && <p className={styles.small} role="status">Restoring this tab’s saved conversation…</p>}
     <div className={styles.context}>
-      <label htmlFor="agent-chat-branch">Branch <span>(optional)</span></label>
+      <label htmlFor="agent-chat-branch">Preferred visit/intake branch <span>(optional)</span></label>
       <select id="agent-chat-branch" value={activeBranch} onChange={(event) => setBranch(event.target.value)} disabled={Boolean(session) || busy || restoring}>
         <option value="">Not selected</option>
         {branchSlugs.map((slug) => <option key={slug} value={slug}>{BRANCH_LABELS[slug]}</option>)}
       </select>
-      {session && <p className={styles.small}>This chat keeps the branch and reference selected when it started.</p>}
+      {session && <p className={styles.small}>This chat keeps its original branch and reference. You can confirm or change the preferred branch in the separate staff inquiry form; it is not a visit booking.</p>}
+      {!session && <p className={styles.small}>If the customer has a preferred branch, select it here; otherwise leave it unselected until the separate staff inquiry form. No booking is made.</p>}
     </div>
     {activeReference && <div className={styles.reference}>
       <span className={styles.eyebrow}>REPAIR REFERENCE</span>
