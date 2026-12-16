@@ -227,5 +227,5 @@ test("branch sitemap modification date matches the branch content release", () =
     sitemapSource,
     /BRANCH_CONTENT_LAST_MODIFIED = new Date\("2026-11-04T00:00:00\+09:00"\)/,
   )
-  assert.match(sitemapSource, /lastModified: BRANCH_CONTENT_LAST_MODIFIED/)
+  assert.match(sitemapSource, /lastModified: slug === "seolleung" \? SEOLLEUNG_HOURS_LAST_MODIFIED : BRANCH_CONTENT_LAST_MODIFIED/)
 })

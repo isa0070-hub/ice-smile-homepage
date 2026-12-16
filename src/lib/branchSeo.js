@@ -11,6 +11,10 @@ function deepFreeze(value) {
   return Object.freeze(value)
 }
 
+const seolleungOpens = "10:30"
+const seolleungCloses = "19:30"
+export const seolleungWeekdayHours = `${seolleungOpens}~${seolleungCloses}`
+
 // Slugs and NAP data are deliberately kept in code until the branches table has
 // an immutable, unique slug column. Database rows may enrich presentation, but
 // must not silently change the public entity represented by a branch URL.
@@ -99,13 +103,15 @@ export const branchSeo = deepFreeze({
       longitude: 127.0496732,
     },
     naverMap: "https://map.naver.com/p/entry/place/20557661",
+    googleMap: "https://www.google.com/maps?cid=4236514501865583590",
+    googleDirections: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent("서울특별시 강남구 테헤란로 406 샹제리제센터")}`,
     talkUrl: "https://talk.naver.com/WCH5S2X",
     image: "/images/seolleung-branch.jpg",
     mapImage: "/images/map-seolleung.svg",
     visitInfo:
       "선릉역 1번 출구에서 나오자마자 바로 옆 1분 거리에 위치하고 있습니다.",
     businessHours: {
-      weekdays: "월요일~금요일 10:30~19:00",
+      weekdays: `월요일~금요일 ${seolleungWeekdayHours}`,
       closed: "토요일·일요일, 공휴일·대체공휴일 휴무",
       breakTime: "브레이크타임 없음",
     },
@@ -115,15 +121,15 @@ export const branchSeo = deepFreeze({
       {
         "@type": "OpeningHoursSpecification",
         dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
-        opens: "10:30",
-        closes: "19:00",
+        opens: seolleungOpens,
+        closes: seolleungCloses,
       },
     ],
     h1: "강남아이폰수리·강남아이패드수리",
     title:
       "강남아이폰수리·강남아이패드수리 | 아이스마일어게인 선릉점",
     description:
-      "강남 아이폰·아이패드 수리 상담은 선릉역 1번 출구 인근 샹제리제센터 A동 406호 아이스마일어게인 선릉점. 액정·배터리·충전 불량 점검, 평일 10:30~19:00 운영. 매장 등록 시 1시간 무료주차(차량 높이 2.3m 제한).",
+      `강남 아이폰·아이패드 수리 상담은 선릉역 1번 출구 인근 샹제리제센터 A동 406호 아이스마일어게인 선릉점. 액정·배터리·충전 불량 점검, 평일 ${seolleungWeekdayHours} 운영. 매장 등록 시 1시간 무료주차(차량 높이 2.3m 제한).`,
     intro:
       "아이스마일어게인 선릉점은 선릉역 1번 출구에서 1분 거리, 샹제리제센터 A동 406호에 있습니다. 강남·선릉 지역에서 아이폰·아이패드·맥북·애플워치·서피스·레노버 노트북·태블릿의 액정, 배터리, 충전, 침수 및 전원 불량을 점검하고 수리합니다.",
     caseIntro: "선릉역 1번 출구 인근 아이스마일어게인 선릉점",
@@ -361,7 +367,7 @@ export function getBranchLocalBusinessJsonLd(seo) {
     knowsAbout: seo.services,
     image: new URL(seo.image, BASE_URL).href,
     hasMap: seo.naverMap,
-    sameAs: [seo.naverMap],
+    sameAs: [seo.naverMap, seo.googleMap].filter(Boolean),
     ...(seo.openingHoursSpecification
       ? { openingHoursSpecification: seo.openingHoursSpecification }
       : {}),

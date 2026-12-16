@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   branchSeo,
   branchSlugs,
+  seolleungWeekdayHours,
   getBranchCanonicalUrl,
   getBranchLocalBusinessJsonLd,
 } from "../src/lib/branchSeo.js";
@@ -45,14 +46,41 @@ test("Gangbyeon keeps visible hours without publishing inaccurate recurring hour
 });
 
 test("Seolleung description and parking use confirmed operating conditions", () => {
-  assert.match(branchSeo.seolleung.description, /10:30~19:00/);
+  assert.match(branchSeo.seolleung.description, /10:30~19:30/);
   assert.match(branchSeo.seolleung.description, /매장 등록 시 1시간/);
   assert.match(branchSeo.seolleung.description, /2\.3m/);
   assert.match(branchSeo.seolleung.businessHours.closed, /대체공휴일/);
   assert.equal(
     branchSeo.seolleung.openingHoursSpecification[0].closes,
-    "19:00",
+    "19:30",
   );
+});
+
+test("Seolleung hours and map identity stay consistent without changing other branches", () => {
+  const branch = branchSeo.seolleung;
+  const local = getBranchLocalBusinessJsonLd(branch);
+  const [schedule] = local.openingHoursSpecification;
+  assert.equal(seolleungWeekdayHours, "10:30~19:30");
+  assert.equal(branch.businessHours.weekdays, `월요일~금요일 ${schedule.opens}~${schedule.closes}`);
+  assert.deepEqual(schedule.dayOfWeek, ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]);
+  assert.deepEqual(local.sameAs, [
+    "https://map.naver.com/p/entry/place/20557661",
+    "https://www.google.com/maps?cid=4236514501865583590",
+  ]);
+  assert.equal(local.hasMap, branch.naverMap);
+  const route = new URL(branch.googleDirections);
+  assert.equal(route.searchParams.get("destination"), `${branch.address1} 샹제리제센터`);
+  for (const other of [branchSeo.gangbyeon, branchSeo.sindorim]) {
+    assert.deepEqual(getBranchLocalBusinessJsonLd(other).sameAs, [other.naverMap]);
+    assert.equal(other.googleDirections, undefined);
+  }
+  assert.equal(branchSeo.sindorim.openingHoursSpecification.at(-1).closes, "19:00");
+  for (const device of ["iphone", "ipad", "surface"]) {
+    const path = new URL(`../src/app/landing/seolleung/${device}/page.js`, import.meta.url);
+    const source = readFileSync(path, "utf8");
+    assert.ok(source.includes("월~금 {seolleungWeekdayHours}"));
+    assert.doesNotMatch(source, /10:30~19:00/);
+  }
 });
 
 test("Branch pages connect both owned blogs with descriptive labels", () => {
