@@ -197,8 +197,12 @@ test("worker claim carries approved knowledge and an opaque lease; no raw key re
   assert.deepEqual(result.job.policy.toolsAllowed, []);
   assert.equal(result.job.knowledge.liveInventory, false);
   assert.deepEqual(result.job.knowledge.priceList, []);
-  assert.equal(result.job.knowledge.repairTraining.commonPolicy.version, "2026-12-16.owner-all-products-v2");
+  assert.equal(result.job.knowledge.repairTraining.commonPolicy.version, "2026-12-16.owner-all-products-v3");
   assert.equal(result.job.knowledge.repairTraining.commonPolicy.appliesTo, "all_product_categories_and_repair_symptoms");
+  assert.equal(result.job.knowledge.repairTraining.commonPolicy.delegatedAssistantRelay.format.length, 4);
+  assert.ok(result.job.knowledge.repairTraining.commonPolicy.delegatedAssistantRelay.communicationRules.some((item) => item.includes("verbatim")));
+  assert.ok(result.job.knowledge.repairTraining.crossProductExamples.some((item) => item.customer.includes("AI 비서")));
+  assert.ok(result.job.knowledge.repairTraining.crossProductExamples.some((item) => item.customer.includes("Surface Pro")));
   const profiles = Object.values(result.job.knowledge.repairTraining.productIdentification);
   for (const service of result.job.knowledge.services) {
     const slug = new URL(service.url).pathname.split("/").at(-1);

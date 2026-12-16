@@ -89,6 +89,9 @@ test("the shared all-product policy and owner-review limits reach the model boun
   assert.equal(data.question, customerClaim);
   assert.deepEqual(data.knowledge.repairTraining, knowledge.repairTraining);
   assert.equal(data.knowledge.repairTraining.commonPolicy.appliesTo, "all_product_categories_and_repair_symptoms");
+  assert.equal(data.knowledge.repairTraining.commonPolicy.delegatedAssistantRelay.format.length, 4);
+  assert.ok(data.knowledge.repairTraining.crossProductExamples.some((item) => item.scenario.includes("Delegated assistant")));
+  assert.ok(ASSISTANT_CHAT_POLICY.instructions.some((instruction) => instruction.includes("delegatedAssistantRelay")));
   for (const key of ["iphone", "ipad", "macbook", "imac", "appleWatch", "apple", "lenovo", "surface", "notebookTablet", "fallback"]) {
     assert.ok(data.knowledge.repairTraining.productIdentification[key], `Missing identification profile: ${key}`);
   }
