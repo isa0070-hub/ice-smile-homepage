@@ -1,4 +1,4 @@
-name: Seolleung public SEO and mobile check
+name: Seolleung published page check
 on:
   push:
     branches: ['codex/qa-seolleung-local-20261216']
@@ -9,11 +9,6 @@ jobs:
     if: github.repository == 'isa0070-hub/ice-smile-homepage' && github.event.head_commit.message == 'Check Seolleung public pages'
     runs-on: ubuntu-24.04
     timeout-minutes: 14
-    env:
-      NEXT_TELEMETRY_DISABLED: '1'
-      NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321'
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'local-fixture-only'
-      SUPABASE_SECRET_KEY: 'local-fixture-only'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,39 +16,8 @@ jobs:
           sparse-checkout: |
             scripts/seolleung-qa.py
           sparse-checkout-cone-mode: false
-      - uses: actions/checkout@v4
-        with:
-          ref: '1f2ceaee3e148a398adf820180ce37ab233e1bdd'
-          path: before
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          ref: '0b5ee8cd11ebb6784d20c41a52a8706bc253ab69'
-          path: after
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Prepare isolated builds and browser utilities
+      - name: Check public pages after release
         run: |
           python3 -m venv .venv
-          .venv/bin/pip install -q playwright beautifulsoup4
-          google-chrome --version
-          cmp before/package-lock.json after/package-lock.json
-          (cd before && npm ci --no-fund --no-audit)
-          cp -r before/node_modules after/
-          (cd after && node --test tests/*.test.mjs > ../tests.log && tail -10 ../tests.log)
-      - name: Build both versions without production credentials
-        run: |
-          for folder in before after; do
-            (cd "$folder" && npm run build > ../"$folder".log 2>&1) || { tail -35 "$folder".log; exit 1; }
-            grep -E 'Compiled successfully|Generating static pages.*[0-9]+/[0-9]+.*in ' "$folder".log | tail -3
-          done
-      - name: Validate live SEO, matched builds and mobile layout
-        run: |
-          (cd before && node_modules/.bin/next start -H 127.0.0.1 -p 3091) > before-start.log 2>&1 &
-          (cd after && node_modules/.bin/next start -H 127.0.0.1 -p 3092) > after-start.log 2>&1 &
-          for port in 3091 3092; do
-            curl -fSs --retry 5 --retry-connrefused "http://127.0.0.1:$port/branches/seolleung" -o /dev/null
-          done
+          .venv/bin/pip install -q beautifulsoup4
           .venv/bin/python -u scripts/seolleung-qa.py
