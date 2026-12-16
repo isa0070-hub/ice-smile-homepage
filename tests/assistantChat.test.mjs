@@ -137,9 +137,18 @@ test("worker claim carries approved knowledge and an opaque lease; no raw key re
   assert.deepEqual(result.job.policy.toolsAllowed, []);
   assert.equal(result.job.knowledge.liveInventory, false);
   assert.deepEqual(result.job.knowledge.priceList, []);
-  assert.equal(result.job.knowledge.repairTraining.lenovoScreenRepair.version, "2026-12-15.owner-v1");
+  assert.equal(result.job.knowledge.repairTraining.commonPolicy.version, "2026-12-16.owner-all-products-v2");
+  assert.equal(result.job.knowledge.repairTraining.commonPolicy.appliesTo, "all_product_categories_and_repair_symptoms");
+  const profiles = Object.values(result.job.knowledge.repairTraining.productIdentification);
+  for (const service of result.job.knowledge.services) {
+    const slug = new URL(service.url).pathname.split("/").at(-1);
+    assert.ok(profiles.some((profile) => profile.serviceSlugs.includes(slug)), `Missing model guidance for ${slug}`);
+  }
+  assert.ok(result.job.knowledge.repairTraining.productIdentification.fallback);
   assert.equal(result.job.knowledge.staffReview.summaryStatus, "draft_until_explicit_form_submission_and_confirmed_receipt");
   assert.equal(result.job.knowledge.staffReview.chatCanSendEmail, false);
+  assert.equal(result.job.knowledge.staffReview.ownerReviewNotificationRoute, "existing_website_intake_telegram_room");
+  assert.equal(result.job.knowledge.staffReview.notificationDeliveryConfirmedByReceipt, false);
   assert.ok(JSON.stringify(result.job.policy).length <= 12000);
   assert.ok(JSON.stringify(result.job.knowledge).length <= 160000);
   assert.equal(JSON.stringify(result).includes(workerToken), false);

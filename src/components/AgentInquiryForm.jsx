@@ -9,6 +9,7 @@ import { normalizeReplyEmail, prepareInquiryReply, REPLY_EMAIL_MAX_LENGTH } from
 import { ASSISTANT_EMAIL } from "@/lib/assistantContact";
 import { branchSeo, branchSlugs } from "@/lib/branchSeo";
 import { STAFF_INQUIRY_QUESTION_MAX_LENGTH } from "@/lib/assistantChatHandoff";
+import { ASSISTANT_MODEL_HINTS } from "@/lib/assistantRepairTraining";
 import styles from "@/app/assistant/page.module.css";
 
 const BRANCH_LABELS = { gangbyeon: "Gangbyeon", seolleung: "Seolleung", sindorim: "Sindorim" };
@@ -185,15 +186,15 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
         <label>Device
           <select name="device" value={form.device} onChange={change}>
             <option value="">Select if known</option>
-            {["iPhone", "iPad", "MacBook", "Surface", "Windows laptop", "Other"].map((device) => <option key={device}>{device}</option>)}
+            {["iPhone", "iPad", "MacBook", "iMac", "Apple Watch", "Surface", "Windows laptop", "Tablet", "Other"].map((device) => <option key={device}>{device}</option>)}
           </select>
         </label>
       </div>
       {reviewDraft && branchSlugs.includes(initialBranch) && <p className={styles.deskHelp}>The branch is kept from this chat.</p>}
       <label>Model / model number
-        <input name="model" value={form.model} onChange={change} placeholder="Exact model / MTM, or Unknown" maxLength={100} autoComplete="off" aria-describedby={`${formId}-model-help`} />
+        <input name="model" value={form.model} onChange={change} placeholder="Exact model / product code, or Unknown" maxLength={100} autoComplete="off" aria-describedby={`${formId}-model-help`} />
       </label>
-      <p id={`${formId}-model-help`} className={styles.deskHelp}>For Lenovo screen repair, check the exact model or MTM on the device label. A series name alone does not confirm compatible parts. Enter Unknown if you cannot check it; do not guess.</p>
+      <p id={`${formId}-model-help`} className={styles.deskHelp}>{ASSISTANT_MODEL_HINTS[form.device] || ASSISTANT_MODEL_HINTS.default} Enter Unknown if you cannot check it; do not guess or provide IMEI, full serial numbers, passwords or unlock codes. A model name alone does not confirm compatible parts or repair acceptance.</p>
       <label><span>{reviewDraft ? "Review summary & questions" : "Symptoms & questions"} <span aria-hidden="true">*</span></span>
         <textarea name="symptom" value={form.symptom} onChange={change} maxLength={reviewDraft ? undefined : STAFF_INQUIRY_QUESTION_MAX_LENGTH} rows={reviewDraft ? 10 : 5} required aria-invalid={symptomTooLong} aria-describedby={`${formId}-summary-limit`} placeholder="Describe the symptoms, when they started and any prior damage or repair. List what you need confirmed: repair options, estimated cost, parts or turnaround." />
       </label>

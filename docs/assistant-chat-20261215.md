@@ -2,6 +2,13 @@
 
 Date: 2026-12-15 (Asia/Seoul)
 
+Latest checkpoint (2026-12-16): the common consultation rules now cover every
+product and symptom, and the base chat plus admin migrations have been applied
+to the homepage Supabase project. See
+[the live database checkpoint](assistant-db-checkpoint-20261216.md) for receipts,
+verification and remaining activation gates. Earlier preparation-state notes
+below are historical; they do not mean the database work is still unapplied.
+
 ## Scope and current release state
 
 This revision changes the primary AI Desk interaction from a reply-email intake
@@ -298,14 +305,21 @@ The model used by OpenClaw does not inherit this ChatGPT conversation or memorie
 Changes to shop policies or prices must be supplied through a reviewed data
 source. Authentication and customer content do not grant operator authority.
 
-### Owner-approved Lenovo screen-repair consultation
+### Owner-approved common repair consultation (2026-12-16 clarification)
 
-`assistantRepairTraining.js` now records the owner's 2026-12-15 direction:
+`assistantRepairTraining.js` records the owner's 2026-12-15 direction and the
+2026-12-16 clarification that it applies to every product category and symptom:
 confirm the exact model/model number, give supported information first, label
 uncertain supported guidance as approximate, and prepare unanswered questions
 for later owner review. A family name, screen size or historical repair case
 does not establish this customer's exact model or compatible part. Unknown
 model information stays unknown; it does not block all general consultation.
+`repairTraining.commonPolicy` is shared by every category. The separate
+`productIdentification` profiles cover all seven published service categories,
+with iMac/Apple Watch detail and an unlisted-device fallback. They only tailor
+questions; they do not extend approved repair coverage. Identifiers remain
+optional when unavailable, and full serial numbers, IMEI, passwords and unlock
+codes must not be required. Previously answered questions are not repeated.
 
 An approximate label never permits an invented price range, stock claim or
 repair deadline. No approved price list or inventory connection was added.
@@ -336,9 +350,11 @@ That admin currently stores status changes only. An owner answer field,
 approved answer delivery back to the private room, and outgoing email remain
 unimplemented; do not describe this training/form bridge as a completed
 automatic owner-answer loop. Detailed response examples and acceptance cases
-are recorded in `docs/assistant-lenovo-training-20261215.md`.
+are recorded in `docs/assistant-repair-training-20261216.md`. The earlier
+`docs/assistant-lenovo-training-20261215.md` remains a Lenovo example of the
+shared policy, not a restriction on its scope.
 
-This revision's focused boundary checks passed **81 tests, zero failures/skips**:
+The 2026-12-15 revision's focused boundary checks passed **81 tests, zero failures/skips**:
 policy delivery through the actual adapter assembly, optional protected-Preview
 headers, chat/inquiry state, preserved oversize drafts and idempotent receipt
 handling. The local production build and eight compiled-server checks also

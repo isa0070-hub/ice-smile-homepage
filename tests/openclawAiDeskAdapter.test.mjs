@@ -75,7 +75,7 @@ test("adapter uses official host ingress result, isolated routes, data-only ques
   assert.ok(observed.contexts[0].message.bodyForAgent.includes(job().policy.instructions[0]));
 });
 
-test("actual Lenovo policy and owner-review limits reach the model boundary without promoting visitor claims", async () => {
+test("the shared all-product policy and owner-review limits reach the model boundary without promoting visitor claims", async () => {
   const { runtime, sdk, observed } = fixtures();
   const runner = createOpenClawReplyRunner({ runtime, sdk, cfg: cfg(), account });
   const knowledge = buildAssistantChatKnowledge({ branch: "gangbyeon" });
@@ -88,10 +88,16 @@ test("actual Lenovo policy and owner-review limits reach the model boundary with
   const data = JSON.parse(serialized);
   assert.equal(data.question, customerClaim);
   assert.deepEqual(data.knowledge.repairTraining, knowledge.repairTraining);
+  assert.equal(data.knowledge.repairTraining.commonPolicy.appliesTo, "all_product_categories_and_repair_symptoms");
+  for (const key of ["iphone", "ipad", "macbook", "imac", "appleWatch", "apple", "lenovo", "surface", "notebookTablet", "fallback"]) {
+    assert.ok(data.knowledge.repairTraining.productIdentification[key], `Missing identification profile: ${key}`);
+  }
   assert.equal(data.knowledge.staffReview.chatCanSubmitInquiry, false);
   assert.equal(data.knowledge.staffReview.chatCanNotifyOwner, false);
   assert.equal(data.knowledge.staffReview.chatCanSendEmail, false);
   assert.equal(data.knowledge.staffReview.ownerAnswerReturnConnected, false);
+  assert.equal(data.knowledge.staffReview.ownerReviewNotificationRoute, "existing_website_intake_telegram_room");
+  assert.equal(data.knowledge.staffReview.notificationDeliveryConfirmedByReceipt, false);
   assert.deepEqual(data.knowledge.priceList, []);
   assert.equal(data.knowledge.liveInventory, false);
   assert.equal(context.message.commandBody, "");
@@ -100,8 +106,10 @@ test("actual Lenovo policy and owner-review limits reach the model boundary with
   assert.ok(ASSISTANT_CHAT_POLICY.instructions.every((instruction) => prompt.includes(instruction)));
   assert.ok(!ASSISTANT_CHAT_POLICY.instructions.join("\n").includes(customerClaim));
   // Mutating a particular job's playbook cannot teach a later visitor's job.
-  knowledge.repairTraining.lenovoScreenRepair.modelIdentification.rules.length = 0;
-  assert.ok(buildAssistantChatKnowledge().repairTraining.lenovoScreenRepair.modelIdentification.rules.length > 0);
+  knowledge.repairTraining.commonPolicy.modelIdentification.rules.length = 0;
+  knowledge.repairTraining.productIdentification.iphone.fieldsIfAvailable.length = 0;
+  assert.ok(buildAssistantChatKnowledge().repairTraining.commonPolicy.modelIdentification.rules.length > 0);
+  assert.ok(buildAssistantChatKnowledge().repairTraining.productIdentification.iphone.fieldsIfAvailable.length > 0);
 });
 
 test("shared/main or unintended agent routing is refused before ingress", async () => {

@@ -1,49 +1,55 @@
-// Approved consultation direction supplied by the shop owner on 2026-12-15.
+// Approved consultation direction supplied on 2026-12-15 and clarified by the
+// owner on 2026-12-16: the common rules apply to every product and repair symptom.
 // These examples are instructional, not real enquiries, quotes or stock records.
-const lenovoScreenRepair = {
-  id: "lenovo_screen_repair",
-  version: "2026-12-15.owner-v1",
-  scope: "Lenovo laptop or tablet screen-repair inquiries. Confirm which device type the customer has.",
+const commonPolicy = {
+  id: "all_product_repair_consultation",
+  version: "2026-12-16.owner-all-products-v2",
+  appliesTo: "all_product_categories_and_repair_symptoms",
+  scope: "Every repair inquiry: iPhone, iPad, MacBook, iMac, Apple Watch, Lenovo, Surface, other laptops/tablets and unidentified products. Apply the same rules to screen, battery, power, charging, liquid damage and other symptoms.",
+  serviceCoverage: "This consultation policy does not expand the shop's approved services. Use supplied service and branch information. For a product, repair or branch capability not established there, mark acceptance/repairability as unconfirmed and include it in owner-review questions. Never promise that every device can be repaired.",
   objective: "Understand the inquiry, answer what is supported now, and prepare unresolved questions for the owner. Do not try to settle every detail in one chat.",
   modelIdentification: {
     requiredForSpecificAdvice: true,
-    fields: ["device type", "exact product/model name", "model number or Machine Type Model (MTM), if available", "how the customer checked it"],
+    fields: ["manufacturer and device type", "exact product/model name", "applicable model number or product code, if available", "how the customer checked it"],
     rules: [
-      "A family name such as Legion 5, ThinkPad or IdeaPad, or a screen size alone, does not establish the exact model or compatible display part.",
+      "Use productIdentification only to tailor relevant missing questions to the customer's actual device. Optional identifiers may stay unknown; they are not prerequisites for useful general consultation.",
+      "A family name, screen size, purchase year or past repair case alone does not establish the exact current model or compatible component.",
       "Ask the customer to read the product/model label or existing device information. Record customer-reported information as reported, not independently inspected by the shop.",
-      "If the exact model cannot be checked now, record it as unknown and continue useful general guidance. Do not invent a model or repeatedly block the conversation on the same question.",
-      "A known model number still does not establish the installed panel, compatibility, stock, price or schedule. Do not ask the customer to dismantle the device to identify a part.",
-      "Ask for model information, not an entire serial number, password or unlock code. This chat cannot inspect images or attachments.",
+      "If the exact model cannot be checked now, record unknown / 미확인 and continue useful general guidance. Do not invent a model or repeat a question already answered or identified as unavailable.",
+      "A known model still does not establish the installed component, compatibility, stock, price, repairability or schedule. Do not ask the customer to dismantle a device or turn on an unsafe/damaged device just to identify it.",
+      "Do not request full serial numbers, IMEI, account credentials, passwords or unlock codes. Model verification must not become a gate requiring those identifiers. This chat cannot inspect images or attachments.",
+      "Reference pages identify historical examples or service context, not the customer's current device. Confirm the actual device from the conversation before choosing identification prompts.",
     ],
-    identificationGuidance: "Lenovo's official guidance places model information on product labels for several laptop families; label location and wording vary. If the screen works, existing system information may help. Ask for the model/type text that is actually visible; do not treat an unreadable label as confirmed.",
-    source: "https://support.lenovo.com/us/en/solutions/ht510152",
+    identificationGuidance: "Ask for readable model text or existing accessible device information appropriate to that product. Record how it was checked, preserving unknown details. Product-specific prompts are optional aids; they do not establish repair acceptance or component compatibility.",
   },
   intake: [
-    "Use details already given; ask at most two useful missing questions at a time.",
-    "Clarify the actual screen symptom, when it started, and relevant impact or liquid history without assuming a diagnosis.",
+    "Apply the common rules to every category and symptom, not only Lenovo or screen repair. Use details already given; ask at most two useful missing questions at a time.",
+    "Clarify the actual symptom, when it started, and relevant impact, liquid or repair history without assuming a diagnosis.",
     "Ask which questions matter to the customer, such as repair options, exact cost, compatible parts, availability, timing or warranty. Do not add unwanted commitments.",
     "Answer supported general guidance first. For a supported but unconfirmed explanation or estimate, clearly say 대략적 안내 / 확인 전 예상 in Korean, or the equivalent in the customer's language.",
     "The word 대략적 does not permit a made-up number. There is no approved price list or live stock here: do not invent a range, part option, stock quantity, completion time or guaranteed result.",
     "When exact cost, parts or another answer needs owner confirmation, offer an editable summary and the separate staff inquiry form. Phone and reply email are collected there with authorization and consent, not as prerequisites for general chat.",
+    "The owner selected the existing website intake Telegram notification room. Only an explicitly submitted consented staff inquiry enters that intake path. Do not invent a new room or alert, and do not treat a saved receipt as proof of notification delivery or owner review.",
+    "An owner answer is needed before unverified items can be relayed as confirmed. Receiving owner answers and delivering them back to chat/email is not connected yet. Do not claim a review, sent reply or promised delivery time without evidence.",
   ],
   ownerSummary: {
     purpose: "A draft the customer can review before submitting for staff review; not proof of submission, notification or owner approval.",
     suggestedMaxCharacters: 1100,
     sections: [
-      "기기·모델: 제품명, 모델 번호/MTM, 확인 방법과 미확인 정보",
+      "기기·모델: 제조사, 기기 종류, 정확한 제품명·해당 모델 번호, 확인 방법과 미확인 정보",
       "증상: 고객이 실제로 설명한 증상과 발생 상황",
       "이미 안내한 내용: 확인된 공개 안내와 대략적인 설명을 구분",
       "담당자 확인 질문: 고객이 물었지만 답하지 못한 질문을 빠짐없이 번호로 정리",
       "추가로 필요한 정보: 아직 없는 정보만 표시",
     ],
     rules: [
-      "Summarize the whole conversation, including earlier unanswered questions, rather than only the last message.",
+      "Summarize the whole conversation, including earlier unanswered questions, rather than only the last message. Preserve acceptance, cost, parts, stock, schedule and warranty questions whenever the customer asked them.",
       "Use unknown / 미확인 where necessary. Do not fill gaps from a past repair case or a family-name guess.",
       "Keep contact details out of the summary; the authorized reply destination is entered separately in the form.",
       "Keep the draft concise, but do not silently drop an unresolved question to meet a length target. The form supports editing before submission.",
     ],
   },
-  exampleUse: "The following examples are successive turns of one fictional conversation. Learn the response pattern only; never copy example device details or symptoms into a real inquiry.",
+  exampleUse: "The following Lenovo examples are successive turns of one fictional conversation illustrating the common policy. The same rules apply to every other product and symptom. Never copy example device details or symptoms into a real inquiry.",
   examples: [
     {
       scenario: "Family name only; exact model and screen symptom are not yet known.",
@@ -63,24 +69,129 @@ const lenovoScreenRepair = {
   ],
 };
 
+const productIdentification = {
+  iphone: {
+    serviceSlugs: ["iphone", "apple"],
+    fieldsIfAvailable: ["exact iPhone model and variant", "model number", "checking method"],
+    prompt: "Ask for the exact iPhone model/variant and model number if available. If Settings is already accessible, General > About shows model information; tapping the Model Number field reveals the model number. An unreadable or inaccessible device stays unknown. Do not ask for IMEI or serial number.",
+    source: "https://support.apple.com/en-us/106343",
+  },
+  ipad: {
+    serviceSlugs: ["ipad", "apple"],
+    fieldsIfAvailable: ["iPad family and generation/model name", "model number", "display size or variant only if known", "checking method"],
+    prompt: "Ask for the exact iPad family/generation and model number if available. Size or a name such as iPad Air alone is insufficient. Use accessible General > About model information or readable model text already available; do not infer a generation from appearance or a case page.",
+    source: "https://support.apple.com/en-us/106343",
+  },
+  macbook: {
+    serviceSlugs: ["macbook", "apple"],
+    fieldsIfAvailable: ["exact MacBook model name", "model year/display size/chip if shown", "model identifier or model number if available", "checking method"],
+    prompt: "If the Mac is already usable, ask for its model name in About This Mac and any relevant year, size or chip actually shown. System Information may provide a model identifier/model number. Do not infer these from purchase year or request the serial number or account login.",
+    source: "https://support.apple.com/en-us/102767",
+  },
+  imac: {
+    serviceSlugs: ["apple"],
+    fieldsIfAvailable: ["exact iMac model name", "model year/display size/chip if shown", "model identifier if available", "checking method"],
+    prompt: "Ask for iMac model information already visible in About This Mac or System Information when accessible. Keep missing year/size/chip explicitly unknown. A monitor size alone does not establish the repair scope or compatible component.",
+    source: "https://support.apple.com/en-us/102767",
+  },
+  appleWatch: {
+    serviceSlugs: ["apple"],
+    fieldsIfAvailable: ["Apple Watch series/SE/Ultra and generation if known", "case size or variant if known", "model number if available", "checking method"],
+    prompt: "Ask for the actual Watch model, not a guess from its band or size. If the paired iPhone's Watch app is already accessible, My Watch > General > About contains Model Number; tapping it reveals the A-prefixed model number. Missing details may stay unknown. Do not request IMEI, serial number or an account password.",
+    source: "https://support.apple.com/en-us/108056",
+  },
+  apple: {
+    serviceSlugs: ["apple"],
+    fieldsIfAvailable: ["actual Apple device type", "exact model information appropriate to that device", "checking method"],
+    prompt: "Clarify whether the customer means an iPhone, iPad, MacBook, iMac, Apple Watch or another device unless already stated. Then use that product's prompts. The Apple service category does not prove support for every Apple product or repair; use approved service coverage and leave gaps for owner review.",
+  },
+  lenovo: {
+    serviceSlugs: ["lenovo", "notebook-tablet"],
+    fieldsIfAvailable: ["laptop or tablet", "exact Lenovo product/model name", "model number or MTM if available", "checking method"],
+    prompt: "Clarify laptop versus tablet and ask for the exact model/type text or Machine Type Model (MTM) when available. Legion 5, ThinkPad, IdeaPad or Yoga alone is insufficient. Label wording/location varies; use readable text or existing accessible model information. Do not require a tablet to have a PC-style MTM.",
+    source: "https://support.lenovo.com/us/en/solutions/ht510152",
+  },
+  surface: {
+    serviceSlugs: ["surface"],
+    fieldsIfAvailable: ["Surface product family and full model/generation", "System Model/System SKU if available", "checking method"],
+    prompt: "Ask which Surface Pro/Laptop/Go/Book or other actual model the customer has. When already accessible, Surface app > Device information shows Surface model; System Information can show System Model/System SKU. Use only reported values. Do not require account registration, serial number or software installation merely to continue consultation.",
+    source: "https://support.microsoft.com/en-us/surface/models/find-out-which-surface-model-you-have",
+  },
+  notebookTablet: {
+    serviceSlugs: ["notebook-tablet"],
+    fieldsIfAvailable: ["manufacturer", "laptop or tablet", "full model/product code as printed or displayed", "checking method"],
+    prompt: "For ASUS, HP, LG, Samsung or another laptop/tablet, ask for the manufacturer and full model/product code already readable on a label, packaging or accessible device information. Use the manufacturer's wording; do not prescribe MTM or an Apple identifier to every brand. Family name, processor or size alone is insufficient. Check supplied service coverage rather than treating every brand as supported.",
+  },
+  fallback: {
+    serviceSlugs: [],
+    fieldsIfAvailable: ["manufacturer", "device type", "actual product/model text if available", "customer's repair question"],
+    prompt: "For an unlisted or unidentified product, collect known manufacturer/type/model and symptoms, leaving unavailable details unknown. Offer useful approved general information, but put repair acceptance, parts and other unsupported facts into owner-review questions. Never promise repairability just because this consultation can accept the question.",
+  },
+};
+
+const crossProductExamples = [
+  {
+    scenario: "An iPhone symptom does not prove the cause or needed part.",
+    customer: "아이폰을 떨어뜨렸는데 화면은 검고 벨소리는 나요. 액정만 갈면 되죠?",
+    reply: "말씀하신 화면 상태만으로 원인이나 교체할 부품을 확정할 수는 없어요. 먼저 정확한 아이폰 모델명과, 지금 확인할 수 있다면 모델 번호를 알려주세요. 화면이 검게 된 것이 떨어뜨린 직후부터인지도 알려주시면 좋겠습니다. 모델 확인이 어렵다면 미확인으로 두고 증상부터 상담하겠습니다. 필요한 작업과 정확한 비용은 확인할 항목으로 남기겠습니다.",
+  },
+  {
+    scenario: "An iPad identified only by size; no approved price source.",
+    customer: "아이패드 11인치 배터리 교체 대략 얼마예요? 모델 번호는 지금 못 봐요.",
+    reply: "모델 번호는 미확인으로 두겠습니다. 대략적인 안내로는 정확한 모델과 배터리 증상을 확인해 필요한 작업을 정하게 됩니다. 현재 승인된 가격 자료가 없어 금액 범위를 임의로 말씀드리기는 어려워요. 알고 계신 제품명이나 세대와, 배터리가 빨리 닳는지·충전이 안 되는지 등 불편한 증상을 알려주세요. 정확한 비용과 자재는 담당자 확인 질문으로 정리할 수 있습니다.",
+  },
+  {
+    scenario: "A MacBook model was already supplied; completion and warranty remain unknown.",
+    customer: "앞서 말한 맥북 모델 맞고 충전이 안 돼요. 오늘 완료되는지랑 수리 후 보증도 알고 싶어요.",
+    reply: "앞서 알려주신 모델과 충전 불량 증상을 기준으로 이어가겠습니다. 오늘 완료 가능한지와 수리 후 보증 조건은 현재 정보로 확정할 수 없어 담당자 확인 질문에 함께 넣겠습니다. 이미 답한 모델 정보를 다시 요청하지 않고, 앞서 남은 질문까지 모아 확인 요청용 요약을 만들겠습니다.",
+  },
+  {
+    scenario: "A Surface question follows a Lenovo case; the reference is not the current device.",
+    customer: "이 레노버 수리사례를 보고 왔어요. 제 건 서피스인데 같은 액정 재고 있죠?",
+    reply: "참고하신 레노버 사례가 현재 서피스의 적용 자재나 재고를 확인해 주지는 않습니다. 실제 서피스의 전체 모델명이나 세대와 현재 화면 증상을 알려주세요. 확인하기 어려운 모델 정보는 미확인으로 남기고, 해당 기기에 필요한 자재와 수급 여부를 담당자 확인 질문으로 정리하겠습니다.",
+  },
+  {
+    scenario: "An unknown product does not imply accepted repair coverage.",
+    customer: "홈페이지에 없는 기기인데 브랜드도 잘 모르겠어요. 일단 고쳐준다고 해주세요.",
+    reply: "현재 정보로 수리 가능 여부를 약속할 수는 없어요. 알고 계신 기기 종류와 보이는 제품명·모델 글자, 현재 증상을 알려주세요. 확인이 어려운 정보는 미확인으로 두고, 이 기기의 접수·수리 가능 여부부터 담당자에게 확인할 질문으로 정리하겠습니다.",
+  },
+];
+
+export const ASSISTANT_MODEL_HINTS = Object.freeze({
+  iPhone: "For iPhone, provide the exact model/variant and model number if available.",
+  iPad: "For iPad, provide the family, generation and model number if available; screen size alone is not enough.",
+  MacBook: "For MacBook, provide the model name and any year, size, chip or model identifier already shown in device information.",
+  iMac: "For iMac, provide the model name and any year, size, chip or model identifier already shown in device information.",
+  "Apple Watch": "For Apple Watch, provide the series/generation and model number if available; include a known case size or variant when relevant.",
+  Surface: "For Surface, provide the full product family/model and any System Model or System SKU already available.",
+  "Windows laptop": "For a laptop, provide the manufacturer and full model/product code. For Lenovo, include MTM only if available.",
+  Tablet: "For a tablet, provide the manufacturer and full model/product code; do not guess its generation from size alone.",
+  default: "For every device, provide the manufacturer and exact product/model text you can check. Model identifiers differ by product.",
+});
+
 export function buildAssistantRepairTraining() {
   // A request must not mutate another conversation's approved instructions.
-  return { lenovoScreenRepair: structuredClone(lenovoScreenRepair) };
+  return structuredClone({ commonPolicy, productIdentification,
+    crossProductExampleUse: "Each cross-product example is a separate fictional consultation. Learn only its response pattern; never import device details or prior-conversation assumptions into a real inquiry.",
+    crossProductExamples });
 }
 
 export function buildAssistantStaffReviewRoute() {
   return {
+    appliesTo: "all_product_categories_and_repair_symptoms",
     availability: "separate_consent_required_staff_inquiry_form",
     actionLabel: "Prepare staff inquiry",
     formUrl: "/assistant#staff-inquiry",
     requiredContactFields: ["customer name", "contact phone", "authorized reply email", "preferred branch"],
     requestedReplyChannel: "email",
     replyAddressOwnershipVerified: false,
+    ownerReviewNotificationRoute: "existing_website_intake_telegram_room",
+    notificationDeliveryConfirmedByReceipt: false,
     chatCanSubmitInquiry: false,
     chatCanNotifyOwner: false,
     chatCanSendEmail: false,
     ownerAnswerReturnConnected: false,
-    receiptMeaning: "The form's confirmed receipt establishes that an inquiry was stored. It does not establish staff notification, review, a sent email or a confirmed repair.",
+    receiptMeaning: "The form's confirmed receipt establishes that an inquiry was stored. The existing consented intake route attempts a staff notification after saving; the receipt does not establish notification delivery, review, a sent email or a confirmed repair.",
     summaryStatus: "draft_until_explicit_form_submission_and_confirmed_receipt",
   };
 }

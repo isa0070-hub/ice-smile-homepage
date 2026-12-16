@@ -5,6 +5,7 @@ import test, { before } from "node:test";
 import vm from "node:vm";
 import * as reply from "../src/lib/inquiryReply.js";
 import * as handoff from "../src/lib/assistantChatHandoff.js";
+import * as training from "../src/lib/assistantRepairTraining.js";
 
 const require = createRequire(import.meta.url);
 const swc = require("next/dist/build/swc");
@@ -63,6 +64,7 @@ function formHarness(props) {
       if (name === "next/link") return { __esModule: true, default: "a" };
       if (name === "@/lib/inquiryReply") return reply;
       if (name === "@/lib/assistantChatHandoff") return handoff;
+      if (name === "@/lib/assistantRepairTraining") return training;
       if (name === "@/lib/assistantContact") return { ASSISTANT_EMAIL: "shop@example.com" };
       if (name === "@/lib/branchSeo") return { branchSlugs: ["gangbyeon", "seolleung", "sindorim"], branchSeo: { gangbyeon: { shortName: "강변점" }, seolleung: { shortName: "선릉점" }, sindorim: { shortName: "신도림점" } } };
       if (name === "@/components/GoogleAnalyticsTracker") return { trackGoogleInquiryEvent: (...args) => h.events.push(args), trackGoogleLead: (...args) => h.events.push(args) };
@@ -151,6 +153,26 @@ test("expired staff drafts are blocked even when a former submit handler is call
   await h.submit();
   assert.equal(h.submissions.length, 0);
   assert.ok(h.text().includes("This chat has ended or expired"));
+});
+
+test("product-specific identification hints keep unknown models and contacts optional during draft preparation", async () => {
+  const h = formHarness({ reviewDraft: true, initialBranch: "gangbyeon", initialSymptom: "Confirm the questions that remain unanswered." });
+  await h.flush();
+  assert.ok(h.text().includes("For every device"));
+  const devices = ["iPhone", "iPad", "MacBook", "iMac", "Apple Watch", "Surface", "Windows laptop", "Tablet", "Other"];
+  for (const device of devices) {
+    await h.change("device", device);
+    assert.ok(h.text().includes(training.ASSISTANT_MODEL_HINTS[device] || training.ASSISTANT_MODEL_HINTS.default));
+    assert.ok(h.text().includes("Enter Unknown if you cannot check it"));
+    assert.ok(h.text().includes("do not guess or provide IMEI"));
+    assert.notEqual(h.field("model").props.required, true);
+    assert.equal(h.field("model").props.value, "");
+    assert.equal(h.field("phone").props.value, "");
+    assert.equal(h.field("reply_to_email").props.value, "");
+    assert.equal(h.field("privacy_consent").props.checked, false);
+    assert.equal(h.field("telegram_consent").props.checked, false);
+  }
+  assert.equal(h.submissions.length, 0);
 });
 
 test("an uncertain intake receipt preserves its immutable request and never presents it as an unsubmitted draft", async () => {

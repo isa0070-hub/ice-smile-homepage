@@ -112,7 +112,46 @@ test("AI chat admin migration and counts execute in isolated PostgreSQL", {
       });
     }
 
-    await t.test("one-time backfill has explicit coverage and cannot restore deleted history", async () => {
+    const countingTrigger = async () => (await db.query(`
+      select oid::text as id, tgfoid::regprocedure::text as function,
+        tgenabled as enabled, pg_get_triggerdef(oid) as definition
+      from pg_trigger
+      where tgrelid = 'private.assistant_chat_messages'::regclass
+        and tgname = 'assistant_chat_count_message' and not tgisinternal
+    `)).rows;
+
+    await t.test("an existing namesake trigger is preserved and the fresh admin install rolls back", async () => {
+      await db.exec(`
+        create function private.admin_fixture_existing_count() returns trigger
+          language plpgsql as $f$ begin return new; end; $f$;
+        create trigger assistant_chat_count_message
+          after insert on private.assistant_chat_messages
+          for each row execute function private.admin_fixture_existing_count();
+      `);
+      try {
+        const originalTrigger = await countingTrigger();
+        assert.equal(originalTrigger.length, 1);
+        try {
+          await assert.rejects(db.exec(migration), (error) => error.code === "42710");
+        } finally {
+          await db.exec("rollback");
+        }
+        assert.deepEqual(await countingTrigger(), originalTrigger);
+        for (const table of ["assistant_chat_daily_totals", "assistant_chat_tracking"]) {
+          assert.equal(await scalar("select to_regclass($1)::text as value", ["private." + table]), null);
+        }
+        assert.equal(await scalar("select to_regprocedure('private.assistant_chat_count_message()')::text as value"), null);
+        assert.equal(await scalar("select to_regprocedure('public.assistant_chat_admin(text,jsonb)')::text as value"), null);
+        assert.equal(await scalar("select count(*)::integer as value from private.existing_application_state"), 1);
+      } finally {
+        await db.exec(`
+          drop trigger assistant_chat_count_message on private.assistant_chat_messages;
+          drop function private.admin_fixture_existing_count();
+        `);
+      }
+    });
+
+    await t.test("one-time backfill has explicit coverage and a rejected replay preserves it", async () => {
       const earlier = new Date(Date.now() - 2 * 86400000).toISOString();
       const retained = await seedRoom({ at: earlier, reply: true });
       const alreadyDeleted = await seedRoom({ at: new Date(Date.now() - 9 * 86400000).toISOString() });
@@ -125,12 +164,18 @@ test("AI chat admin migration and counts execute in isolated PostgreSQL", {
       assert.equal(first.trackingStartedAt, first.historyCompleteFrom);
       assert.ok(Date.parse(first.historyCompleteFrom) > Date.parse(first.backfilledFrom));
       assert.equal(first.sessions[0].id, retained.id);
-      await db.exec(migration);
+      const originalTrigger = await countingTrigger();
+      assert.equal(originalTrigger.length, 1);
+      try {
+        await assert.rejects(db.exec(migration), (error) => error.code === "42710");
+      } finally {
+        await db.exec("rollback");
+      }
       const repeated = await admin();
       assert.deepEqual(repeated.summary, first.summary);
       assert.equal(repeated.trackingStartedAt, first.trackingStartedAt);
       assert.equal(repeated.backfilledFrom, first.backfilledFrom);
-      assert.equal(await scalar("select count(*)::integer as value from pg_trigger where tgname = 'assistant_chat_count_message'"), 1);
+      assert.deepEqual(await countingTrigger(), originalTrigger);
     });
 
     await run("browser roles cannot read counters, transcripts or admin functions", async () => {

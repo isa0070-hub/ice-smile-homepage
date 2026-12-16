@@ -105,7 +105,8 @@ begin
 end;
 $function$;
 
-drop trigger if exists assistant_chat_count_message on private.assistant_chat_messages;
+-- This migration creates the counting trigger once. An unexpected existing
+-- trigger must fail the transaction rather than be silently replaced.
 create trigger assistant_chat_count_message
   after insert on private.assistant_chat_messages
   for each row execute function private.assistant_chat_count_message();
