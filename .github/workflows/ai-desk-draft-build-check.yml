@@ -42,6 +42,7 @@ jobs:
             tests/assistantOwnerBotBridge.test.mjs \
             tests/assistantChatOwnerDigest.test.mjs \
             tests/assistantProductionLaunchGate.test.mjs \
+            tests/assistantNoPaidModelMode.test.mjs \
             tests/assistantProductionWorkerKey.test.mjs \
             tests/assistantProductionProfilePreflight.test.mjs \
             tests/assistantProductionProfilePrepare.test.mjs \
