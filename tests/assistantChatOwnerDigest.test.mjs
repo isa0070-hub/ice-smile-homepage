@@ -20,7 +20,7 @@ const request=(kind="chat_digest",id=jobId,key=serverKey)=>new Request(env.SUPAB
   method:"POST",headers:{"Content-Type":"application/json","x-ismile-owner-bot-internal-key":key},
   body:JSON.stringify(kind==="chat_digest"?{kind,jobId:id}:{kind,reviewId:id}),
 });
-test("server only sends job ID, never customer or AI content, and never in production",async()=>{
+test("server sends only job ID; production digest needs two independent opt-ins",async()=>{
   const e={VERCEL_ENV:"preview",ASSISTANT_CHAT_ENABLED:"true",
     ASSISTANT_OWNER_REVIEW_ENABLED:"true",ASSISTANT_OWNER_BOT_DISPATCH_ENABLED:"true",
     NEXT_PUBLIC_SUPABASE_URL:env.SUPABASE_URL,SUPABASE_SECRET_KEY:serverKey};
@@ -29,6 +29,8 @@ test("server only sends job ID, never customer or AI content, and never in produ
       fetchImpl:()=>{calls++;throw Error("not allowed");}}),"disabled");
   assert.equal(await notifyOwnerBotChatDigest(jobId,{env:{...e,ASSISTANT_CHAT_DIGEST_ENABLED:"false"},
       fetchImpl:()=>{calls++;throw Error("not allowed");}}),"disabled");
+  assert.equal(await notifyOwnerBotChatDigest(jobId,{env:{...e,VERCEL_ENV:"production",ASSISTANT_AI_DESK_PRODUCTION_ENABLED:"true"},
+      fetchImpl:()=>{calls++;throw Error("not allowed without digest flag");}}),"disabled");
   assert.equal(calls,0);
   const result=await notifyOwnerBotChatDigest(jobId,{env:e,
     fetchImpl:async(url,options)=>{
