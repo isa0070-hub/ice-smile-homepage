@@ -599,7 +599,7 @@ export default function AgentChat({ initialBranch = "", reference = null }) {
         isDraftCurrent={() => isChatStaffDraftCurrent(staffDraft, sessionRef.current, Date.now()) && !endingRef.current}
       />
     </section>}
-    <OwnerReviewReplies session={session} linked={ownerReviewLinked}/>
+    <OwnerReviewReplies key={session?.id || "no-room"} session={session} linked={ownerReviewLinked}/>
     <p id="agent-chat-privacy" className={styles.privacy}>Session access expires after {retentionDays} days. Messages are stored to continue this consultation. This tab saves your draft, pending question and the information needed to reopen the chat after a refresh; closing the tab may remove access. Prices, parts and repair schedules require confirmation.</p>
   </div>;
 }
