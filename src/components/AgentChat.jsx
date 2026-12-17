@@ -26,7 +26,8 @@ function savedChat(value) {
       phase: "uncertain", acknowledged: Boolean(value.pending.acknowledged), everUncertain: true,
       retryBlocked: Boolean(value.pending.retryBlocked) }
     : null;
-  return { session, draft, pending, ending: Boolean(session && value.ending) };
+  return { session, draft, pending, ending: Boolean(session && value.ending),
+    ownerReviewLinked: Boolean(session && value.ownerReviewLinked === true) };
 }
 
 function messageMatches(message, pending) {
@@ -67,6 +68,7 @@ export default function AgentChat({ initialBranch = "", reference = null }) {
   const [copied, setCopied] = useState(false);
   const [staffDraft, setStaffDraft] = useState(null);
   const [ownerReviewLinked,setOwnerReviewLinked] = useState(false);
+  const ownerReviewLinkedRef = useRef(false);
   const sessionRef = useRef(null);
   const messagesRef = useRef([]);
   const draftRef = useRef("");
@@ -90,6 +92,7 @@ export default function AgentChat({ initialBranch = "", reference = null }) {
         version: 1,
         session: active ? { id: active.id, token: active.token, expiresAt: active.expiresAt } : null,
         draft: draftRef.current, pending: pendingRef.current, ending: endingRef.current,
+        ownerReviewLinked: Boolean(active && ownerReviewLinkedRef.current),
       }));
       setStorageOk(true);
       return true;
@@ -103,6 +106,10 @@ export default function AgentChat({ initialBranch = "", reference = null }) {
     const checkedAt = Date.now();
     const next = value?.status === "open" && Date.parse(value.expiresAt) <= checkedAt
       ? { ...value, status: "expired" } : value;
+    if (sessionRef.current?.id && sessionRef.current.id !== next?.id) {
+      ownerReviewLinkedRef.current = false;
+      setOwnerReviewLinked(false);
+    }
     sessionRef.current = next;
     setSession(next);
     setSessionCheckedAt(checkedAt);
@@ -220,6 +227,8 @@ export default function AgentChat({ initialBranch = "", reference = null }) {
         draftRef.current = saved.draft;
         pendingRef.current = saved.pending;
         endingRef.current = saved.ending;
+        ownerReviewLinkedRef.current = saved.ownerReviewLinked;
+        setOwnerReviewLinked(saved.ownerReviewLinked);
         setSession(saved.session);
         setSessionCheckedAt(Date.now());
         setDraft(saved.draft);
@@ -432,6 +441,7 @@ export default function AgentChat({ initialBranch = "", reference = null }) {
     pendingRef.current = null;
     draftRef.current = "";
     endingRef.current = false;
+    ownerReviewLinkedRef.current = false;
     setSession(null); setPending(null); setDraft(""); setMessages([]); setEnding(false);
     setStaffDraft(null);
     setOwnerReviewLinked(false);
@@ -581,7 +591,11 @@ export default function AgentChat({ initialBranch = "", reference = null }) {
         reference={staffDraft.reference}
         reviewDraft
         reviewLink={session ? { sessionId: session.id, token: session.token, replyId: staffDraft.sourceReplyId } : null}
-        onReviewLinked={() => setOwnerReviewLinked(true)}
+        onReviewLinked={() => {
+          ownerReviewLinkedRef.current = true;
+          setOwnerReviewLinked(true);
+          persist();
+        }}
         isDraftCurrent={() => isChatStaffDraftCurrent(staffDraft, sessionRef.current, Date.now()) && !endingRef.current}
       />
     </section>}
