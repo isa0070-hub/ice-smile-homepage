@@ -42,7 +42,8 @@ jobs:
             tests/assistantOwnerBotBridge.test.mjs \
             tests/assistantChatOwnerDigest.test.mjs \
             tests/assistantProductionLaunchGate.test.mjs \
-            tests/assistantProductionWorkerKey.test.mjs
+            tests/assistantProductionWorkerKey.test.mjs \
+            tests/assistantProductionProfilePreflight.test.mjs
       - name: Regression tests for existing homepage, SEO and intake
         run: |
           node --test \
