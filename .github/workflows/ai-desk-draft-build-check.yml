@@ -45,7 +45,8 @@ jobs:
             tests/assistantProductionWorkerKey.test.mjs \
             tests/assistantProductionProfilePreflight.test.mjs \
             tests/assistantProductionProfilePrepare.test.mjs \
-            tests/assistantProductionSchemaRepair.test.mjs
+            tests/assistantProductionSchemaRepair.test.mjs \
+            tests/assistantProductionPluginInstall.test.mjs
       - name: Regression tests for existing homepage, SEO and intake
         run: |
           node --test \
