@@ -40,7 +40,7 @@ export default async function AssistantPage({ searchParams }) {
   const referenceUnavailable = !reference && (Object.hasOwn(query || {}, "case") || Object.hasOwn(query || {}, "service"));
 
   return (
-    <main className={styles.page} lang="en">
+    <main className={styles.page} lang={guideOnly ? "ko" : "en"}>
       <div className={styles.container}>
         <header className={styles.deskHero}>
           <div>
