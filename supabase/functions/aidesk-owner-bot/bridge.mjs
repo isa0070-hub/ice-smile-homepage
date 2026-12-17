@@ -131,7 +131,7 @@ export function makeOwnerBotBridge({env,fetchImpl=fetch}){
           clean("branch",claim.branch)+" · "+clean("device",claim.device)
             +" · "+modelFamily+" · "+clean("issue",claim.issue)+" 관련 "
             +(interests.length?interests.join(", "):"수리 가능 여부")
-            +"를 현재 아는 범위에서 확인해 주세요.",
+            +" 항목을 현재 아는 범위에서 확인해 주세요.",
           "정확한 모델이나 재고를 모른다면 미확인이라고 알려주세요.",
           "이 메시지에 텔레그램 '답장(Reply)'으로 답변할 수 있어요.",
           "답변은 매장 내부 확인 메모로만 기록되며 고객에게 자동 전달되지 않습니다.",
