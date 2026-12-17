@@ -155,6 +155,7 @@ function eventHarness(server, stored = new Map()) {
       if (name === "@/lib/branchSeo") return { branchSlugs: BRANCHES };
       if (name === "@/lib/assistantChatHandoff") return handoff;
       if (name === "./AgentInquiryForm") return { __esModule: true, default: "AgentInquiryForm" };
+      if (name === "./OwnerReviewReplies") return { __esModule: true, default: "OwnerReviewReplies" };
       if (name === "./AgentChat.module.css") return new Proxy({}, { get: (_, key) => key });
       throw new Error(`Unexpected component dependency: ${name}`);
     },
@@ -256,6 +257,31 @@ test("lost message acknowledgement reconciles without duplicates and refresh res
   assert.ok(resumed.text().includes("Black screen after a drop"));
   assert.equal(server.calls.filter((call) => call.path.endsWith("/messages")).length, 1);
   assert.equal(resumed.find((element) => element.type === "textarea").props.readOnly, true);
+});
+
+test("the verified staff reply link resumes only in its original session and clears on chat end", async (t) => {
+  const server = fakeServer();
+  const id = randomUUID();
+  const expiresAt = new Date(Date.now() + 604800000).toISOString();
+  server.session = { id, expiresAt, status: "open", context: { branch: "gangbyeon", reference: null } };
+  const stored = new Map([[STORAGE_KEY, JSON.stringify({
+    version: 1, session: { id, token: TEST_TOKEN, expiresAt },
+    draft: "", pending: null, ending: false, ownerReviewLinked: true,
+  })]]);
+  const h = await startHarness(t, server, stored);
+  const staff = h.find((node) => node.type === "OwnerReviewReplies");
+  assert.ok(staff, "staff-answer viewer is attached to the original room");
+  assert.equal(staff.props.session.id, id);
+  assert.equal(staff.props.linked, true);
+  assert.equal(JSON.parse(stored.get(STORAGE_KEY)).ownerReviewLinked, true);
+  await h.click("End and clear chat");
+  await h.click("End and clear");
+  assert.equal(stored.has(STORAGE_KEY), false);
+
+  const other = await startHarness(t, fakeServer(), new Map([[STORAGE_KEY, JSON.stringify({
+    version: 1, session: null, ownerReviewLinked: true,
+  })]]));
+  assert.equal(other.find((node) => node.type === "OwnerReviewReplies").props.linked, false);
 });
 
 test("an uncertain send reads before retrying with the original UUID and text", async (t) => {
@@ -365,6 +391,7 @@ test("real React SSR defaults to disconnected, sends nothing, and asks for no co
       if (name === "@/lib/branchSeo") return { branchSlugs: BRANCHES };
       if (name === "@/lib/assistantChatHandoff") return handoff;
       if (name === "./AgentInquiryForm") return { __esModule: true, default: "AgentInquiryForm" };
+      if (name === "./OwnerReviewReplies") return { __esModule: true, default: "OwnerReviewReplies" };
       if (name === "./AgentChat.module.css") return new Proxy({}, { get: (_, key) => key });
       if (name === "react" || name === "react/jsx-runtime") return require(name);
       throw new Error(`Unexpected component dependency: ${name}`);
