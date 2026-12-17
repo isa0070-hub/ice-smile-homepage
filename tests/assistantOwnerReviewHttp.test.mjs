@@ -56,3 +56,42 @@ test("admin list/reply responses use the existing adminFetch success contract", 
  assert.equal(reply.success,true);
  assert.equal(reply.status,"answered");
 });
+
+test("Telegram owner dispatch occurs only AFTER the authenticated consented room link",async()=>{
+ let notified=[];
+ const h=createOwnerReviewHttp({
+   enabled:()=>true,authorizeAdmin:async()=>null,
+   store:async(action,payload)=>{
+     assert.equal(action,"link");
+     assert.equal(typeof payload.tokenHash,"string");
+     return {ok:true,reviewId:id,status:"pending"};
+   },
+   notify:async(review)=>{notified.push(review);return "sent";},
+ });
+ const result=await (await h.link(request({sessionId:id,replyId:id,submissionToken:id}))).json();
+ assert.equal(result.ok,true);
+ assert.equal(result.botNotification,"sent");
+ assert.deepEqual(notified,[id]);
+ const rejected=await h.link(request({sessionId:id,replyId:id,submissionToken:id},{bearer:""}));
+ assert.equal(rejected.status,404);
+ assert.equal(notified.length,1);
+});
+test("failed consented room link can never notify the Telegram owner",async()=>{
+ let count=0;
+ const h=createOwnerReviewHttp({
+   enabled:()=>true,authorizeAdmin:async()=>null,
+   store:async()=>({ok:false,code:"not_found"}),
+   notify:async()=>{count++;return "sent";},
+ });
+ assert.equal((await h.link(request({sessionId:id,replyId:id,submissionToken:id}))).status,404);
+ assert.equal(count,0);
+});
+test("bot delivery uncertainty cannot undo a saved, consented inquiry link",async()=>{
+ const h=createOwnerReviewHttp({enabled:()=>true,authorizeAdmin:async()=>null,
+   store:async()=>({ok:true,reviewId:id,status:"pending"}),
+   notify:async()=>{throw Error("down");},
+ });
+ const result=await (await h.link(request({sessionId:id,replyId:id,submissionToken:id}))).json();
+ assert.equal(result.ok,true);
+ assert.equal(result.botNotification,"unconfirmed");
+});
