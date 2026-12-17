@@ -199,6 +199,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
       <p className={styles.deskHelp}>{loading ? "Waiting for the intake receipt." : retryPending ? "The previous attempt may have been saved. Retry the unchanged request below to check its receipt." : "Review the copied question and AI reply, keeping confirmed information and questions that need the owner’s answer. Nothing is sent until you complete the contact details, consents and submission."}</p>
     </div>}
     {feedback?.kind === "error" && <div ref={feedbackRef} tabIndex={-1} role="alert" className={styles.deskError}>{feedback.message}</div>}
+    {feedback?.kind === "notice" && <div ref={feedbackRef} tabIndex={-1} role="status" className={styles.deskHelp}>{feedback.message}</div>}
     <fieldset disabled={loading || retryPending} className={styles.deskFields}>
       <legend className={styles.deskStep}>01 / REPAIR CONTEXT</legend>
       {displayedReference && <div className={styles.deskSource}>
@@ -252,6 +253,14 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
       </label>
 
       <div className={styles.deskFieldHeading}><span className={styles.deskStep}>03 / CONTACT &amp; CONSENT</span></div>
+      {reviewDraft && <p className={styles.deskHelp}>
+        Customer AI assistant: first explain the purpose of staff follow-up, the required name,
+        phone, reply email and Telegram work notification. Ask the customer or their verified
+        representative for each explicit consent. Do not assume that an assistant has permission.
+        If consent is declined, do not submit this form. Continue general guidance and invite
+        the customer to return to the same private chat after about 24 hours or at the next
+        business opening. The chat expires after 7 days; no automatic reminder is sent.
+      </p>}
       <div className={styles.deskFieldGrid}>
         <label><span>Customer name <span aria-hidden="true">*</span></span>
           <input name="customer_name" value={form.customer_name} onChange={change} autoComplete="name" maxLength={40} required />
@@ -273,6 +282,12 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
         <span>I agree to sending the inquiry and reply email to the shop’s staff through Telegram work notifications for handling this inquiry. <Link href="/privacy#telegram-transfer" target="_blank" rel="noreferrer">Details (Korean)</Link></span>
       </label>
     </fieldset>
+    {reviewDraft && !loading && !retryPending && !requestRef.current && <button
+      className={styles.deskSubmit} type="button"
+      onClick={() => showFeedback({ kind: "notice",
+        message: "No staff inquiry has been submitted. You can continue using AI Desk without sharing contact details. Ask again after about 24 hours or the next business opening. The existing private session expires after 7 days. No automatic reminder will be sent." })}>
+      Decline contact sharing · Ask again later
+    </button>}
     <button className={styles.deskSubmit} type="submit" disabled={loading || symptomTooLong} aria-busy={loading}>{loading ? "Submitting…" : retryPending ? "Retry submission" : "Submit inquiry"}<span aria-hidden="true">↗</span></button>
     <p className={styles.deskHelp}>Submission records the inquiry and requested reply address. It does not send an email or confirm a quote, parts availability or booking.</p>
   </form>;
