@@ -105,8 +105,11 @@ export function makeOwnerBotBridge({env,fetchImpl=fetch}){
       const clean=(name,value)=>allowed[name].includes(value)?value:"미확인";
       const interests=Array.isArray(claim.questions)?claim.questions.filter(x=>allowed.questions.includes(x)).slice(0,4):[];
       const count=Number.isSafeInteger(claim.turn)?Math.min(20,Math.max(1,claim.turn)):1;
+      const needsConfirmation=clean("outcome",claim.outcome)==="매장 확인 필요";
       const text=[
-        "📋 [AI Desk 상담 결과 자동 요약]",
+        needsConfirmation
+          ? "❓ [AI Desk 사장님 확인 요청]"
+          : "📋 [AI Desk 상담 결과 자동 요약]",
         "실제 고객 연락처·원문 대화는 포함하지 않은 운영 현황입니다.",
         "선택 지점: "+clean("branch",claim.branch),
         "기기 분류: "+clean("device",claim.device),
@@ -114,10 +117,23 @@ export function makeOwnerBotBridge({env,fetchImpl=fetch}){
         "AI 처리: "+clean("outcome",claim.outcome),
         "문의 항목: "+(interests.length?interests.join(", "):"기타/미확인"),
         "해당 상담 질문 누적: "+count+"건",
+        ...(needsConfirmation ? [
+          "",
+          "사장님께 확인할 내용:",
+          clean("branch",claim.branch)+" · "+clean("device",claim.device)
+            +" · "+clean("issue",claim.issue)+" 관련 "
+            +(interests.length?interests.join(", "):"수리 가능 여부")
+            +"를 현재 아는 범위에서 확인해 주세요.",
+          "정확한 모델이나 재고를 모른다면 미확인이라고 알려주세요.",
+          "이 메시지에 텔레그램 '답장(Reply)'으로 답변할 수 있어요.",
+          "답변은 매장 내부 확인 메모로만 기록되며 고객에게 자동 전달되지 않습니다.",
+        ] : []),
         "상세 상담 내역: 홈페이지 AI Desk 관리자에서 확인",
         "",
         "※ 상담 원문·전화·이메일·고객 식별번호는 전송하지 않습니다.",
-        "※ 이 메시지는 담당자 확인 요청이 아니며 답장을 고객에게 전달하지 않습니다.",
+        ...(needsConfirmation ? [] : [
+          "※ 이 메시지는 담당자 확인 요청이 아니며 답장을 고객에게 전달하지 않습니다.",
+        ]),
       ].join("\n");
       // A reserved delivery is never sent twice on retry. Telegram result
       // uncertainty does not create a duplicate message or erase AI reply.
@@ -128,6 +144,27 @@ export function makeOwnerBotBridge({env,fetchImpl=fetch}){
         botMessageId:String(sent.message_id)},apiKey,"assistant_chat_owner_digest");
       return confirmed?.ok&&confirmed.status==="sent"
         ? {ok:true,status:"sent"}:{ok:false,code:"mapping_unconfirmed"};
+    },
+    async answerDigest({cfg,originalMessageId,replyMessageId,answer}){
+      if(!cfg?.ownerId || !CHAT.test(cfg.ownerId) ||
+          !Number.isSafeInteger(originalMessageId) ||
+          !Number.isSafeInteger(replyMessageId) ||
+          typeof answer!=="string" || !answer.trim() || answer.length>1800)
+        return {ok:false,code:"invalid_request"};
+      const stored=await rpc("answer",{
+        ownerChatId:cfg.ownerId,
+        botMessageId:String(originalMessageId),
+        replyMessageId:String(replyMessageId),
+        answer,
+      },null,"assistant_chat_owner_digest_answer");
+      if(stored?.ok && stored.status==="recorded" && !stored.deduplicated){
+        try{
+          await send(cfg.botToken,cfg.ownerId,
+            "✅ 확인 내용을 매장 내부 메모로 저장했어. 원래 고객 상담방에는 자동으로 전달되지 않아. 확인된 내용은 추후 검증 후 별도 안내할 수 있어.",
+            replyMessageId);
+        }catch{/* Saved answer must remain immutable even if Telegram ack fails. */}
+      }
+      return stored;
     },
     async notify({reviewId,cfg,apiKey}) {
       if(!ID.test(reviewId||"")||!cfg.ownerId||!CHAT.test(cfg.ownerId))return {ok:false,code:"invalid_request"};
