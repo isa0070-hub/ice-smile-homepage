@@ -30,3 +30,27 @@ export async function notifyOwnerBotReview(reviewId,{env=process.env,fetchImpl=f
   }catch{/* The saved, consented inquiry remains available to the owner. */}
   return "unconfirmed";
 }
+
+/**
+ * Operational-only consultation digest. The private DB returns categorical,
+ * fixed-vocabulary labels; no contact details, raw chat, session token,
+ * customer question or AI response can be placed in the Telegram request.
+ * This does not turn a no-consent conversation into a staff inquiry.
+ */
+export async function notifyOwnerBotChatDigest(jobId,{env=process.env,fetchImpl=fetch}={}) {
+  if(!ownerBotNotificationReady(env))return "disabled";
+  if(!REVIEW.test(jobId||""))return "invalid";
+  try{
+    const response=await fetchImpl(EDGE_URL,{
+      method:"POST",cache:"no-store",
+      headers:{"Content-Type":"application/json",
+        "x-ismile-owner-bot-internal-key":env.SUPABASE_SECRET_KEY},
+      body:JSON.stringify({kind:"chat_digest",jobId}),
+      signal:AbortSignal.timeout(6500),
+    });
+    const body=await response.json().catch(()=>null);
+    if(response.ok&&body?.ok===true)
+      return ["sent","already_reserved"].includes(body.status)?body.status:"unconfirmed";
+  }catch{/* A failed summary must never break the customer's saved answer. */}
+  return "unconfirmed";
+}
