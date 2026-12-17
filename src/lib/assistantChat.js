@@ -130,7 +130,8 @@ function configurationState(env) {
   // Keep the existing activation predicates in one place. URL/key presence is
   // not a claim that the database connection or credentials have been tested.
   const requirements = {
-    ASSISTANT_CHAT_ENABLED: env.ASSISTANT_CHAT_ENABLED === "true",
+    ASSISTANT_CHAT_ENABLED: env.ASSISTANT_CHAT_ENABLED === "true"
+      && (env.VERCEL_ENV !== "production" || env.ASSISTANT_AI_DESK_PRODUCTION_ENABLED === "true"),
     ASSISTANT_CHAT_WORKER_TOKEN: TOKEN.test(env.ASSISTANT_CHAT_WORKER_TOKEN || ""),
     NEXT_PUBLIC_SUPABASE_URL: Boolean(env.NEXT_PUBLIC_SUPABASE_URL),
     SUPABASE_SECRET_KEY: Boolean(env.SUPABASE_SECRET_KEY),
