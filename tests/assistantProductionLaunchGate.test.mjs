@@ -6,6 +6,7 @@ import {assistantLaunchAllowed,ownerBotNotificationReady,chatDigestReady} from "
 const key="sb_secret_"+"x".repeat(40);
 const base={
   VERCEL_ENV:"production",ASSISTANT_CHAT_ENABLED:"true",
+  ASSISTANT_PAID_MODEL_USAGE_APPROVED:"true",
   ASSISTANT_CHAT_WORKER_TOKEN:"ab".repeat(32),
   NEXT_PUBLIC_SUPABASE_URL:"https://lrgthpvydwpfjkczxwur.supabase.co",
   SUPABASE_SECRET_KEY:key,
