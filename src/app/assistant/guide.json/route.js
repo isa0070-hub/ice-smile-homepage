@@ -40,6 +40,8 @@ export async function GET(request) {
         fields: ["selected_branch_category","device_category","symptom_category","AI_outcome_label","inquiry_topic_labels","turn_count"],
         excluded_fields: ["customer_name","phone","email","raw_customer_or_AI_messages","exact_model_code","session_identifier","session_token"],
         customer_reply_requested: false,
+        internal_shop_question_when_unverified: true,
+        owner_answer_storage: "private internal operations note only",
         owner_reply_to_digest_reaches_customer: false,
         enabled_only_after_privacy_notice_cutover: true,
       },
