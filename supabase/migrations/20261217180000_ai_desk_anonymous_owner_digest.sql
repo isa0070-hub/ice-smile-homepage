@@ -1,6 +1,18 @@
 -- Owner-facing anonymized conversation outcome (one event per completed AI answer).
 -- No customer text or contact fields are sent to Telegram. Service role only.
 begin;
+-- Protect conversations created under the previous privacy notice:
+-- only NEW conversations after this migration can generate an owner digest.
+create table if not exists private.assistant_chat_owner_digest_activation (
+  singleton boolean primary key default true check (singleton),
+  activated_at timestamptz not null default clock_timestamp()
+);
+alter table private.assistant_chat_owner_digest_activation enable row level security;
+revoke all on private.assistant_chat_owner_digest_activation from public,anon,authenticated;
+grant select,insert on private.assistant_chat_owner_digest_activation to service_role;
+insert into private.assistant_chat_owner_digest_activation(singleton)
+  values(true) on conflict do nothing;
+
 create table if not exists private.assistant_chat_owner_digests (
   job_id uuid primary key references private.assistant_chat_jobs(id) on delete cascade,
   session_id uuid not null references private.assistant_chat_sessions(id) on delete cascade,
@@ -70,6 +82,8 @@ begin
   join private.assistant_chat_messages m on m.session_id=j.session_id and m.id=j.message_id
   join private.assistant_chat_messages a on a.session_id=j.session_id and a.id=j.response_message_id
   where j.id=v_job and j.state='completed'
+    and s.created_at >= (select activated_at
+      from private.assistant_chat_owner_digest_activation where singleton is true)
     and m.role='user' and m.state='completed'
     and a.role='assistant' and a.state='completed'
   limit 1;
