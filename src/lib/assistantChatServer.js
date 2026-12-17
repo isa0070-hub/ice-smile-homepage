@@ -9,6 +9,16 @@ async function store(action, payload) {
   const { supabaseAdmin } = await import("./supabaseAdmin.js");
   const { data, error } = await supabaseAdmin.rpc("assistant_chat_operation", { p_action: action, p_payload: payload });
   if (error) throw new Error("Chat storage unavailable.");
+  if (action === "complete" && data?.ok === true && typeof payload?.jobId === "string") {
+    // The AI reply is already durably saved. A Telegram outage cannot undo it.
+    // Send category-only operational metadata, never raw conversation content.
+    try {
+      const { notifyOwnerBotChatDigest } = await import("./assistantOwnerBotNotify.js");
+      await notifyOwnerBotChatDigest(payload.jobId);
+    } catch {
+      // Invariants: no customer-facing failure and no unsafe retries.
+    }
+  }
   return data;
 }
 
