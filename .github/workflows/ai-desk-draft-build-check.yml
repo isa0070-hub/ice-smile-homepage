@@ -33,6 +33,7 @@ jobs:
         run: |
           node --test \
             tests/agentChatClient.test.mjs \
+            tests/assistantChat.test.mjs \
             tests/agentInquiryFormClient.test.mjs \
             tests/assistantOwnerReviewHttp.test.mjs \
             tests/assistantTelegramOwnerReply.test.mjs \
