@@ -264,8 +264,9 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
         phone, reply email and Telegram work notification. Ask the customer or their verified
         representative for each explicit consent. Do not assume that an assistant has permission.
         If consent is declined, do not submit this form. Continue general guidance and invite
-        the customer to return to the same private chat after about 24 hours or at the next
-        business opening. The chat expires after 7 days; no automatic reminder is sent.
+        the customer to ask again after about 24 hours or at the next business opening.
+        Reuse the old private chat only while its access token remains in this browser tab;
+        otherwise start a new chat. Chats expire after 7 days; no automatic reminder is sent.
       </p>}
       <div className={styles.deskFieldGrid}>
         <label><span>Customer name <span aria-hidden="true">*</span></span>
@@ -291,7 +292,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
     {reviewDraft && !loading && !retryPending && !requestRef.current && <button
       className={styles.deskSubmit} type="button"
       onClick={() => showFeedback({ kind: "notice",
-        message: "No staff inquiry has been submitted. You can continue using AI Desk without sharing contact details. Ask again after about 24 hours or the next business opening. The existing private session expires after 7 days. No automatic reminder will be sent." })}>
+        message: "No staff inquiry has been submitted. You can continue using AI Desk without sharing contact details. Ask again after about 24 hours or the next business opening. The previous private session expires after 7 days; it may be lost if the browser tab closes. No automatic reminder will be sent." })}>
       Decline contact sharing · Ask again later
     </button>}
     <button className={styles.deskSubmit} type="submit" disabled={loading || symptomTooLong} aria-busy={loading}>{loading ? "Submitting…" : retryPending ? "Retry submission" : "Submit inquiry"}<span aria-hidden="true">↗</span></button>
