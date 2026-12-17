@@ -114,7 +114,6 @@ async function prepareProductionProfile({
       entries:{[AGENT_ID]:{
         workspace,
         workspaceFileMode:"0600",
-        sharedUserDir:null,
         runtime:{type:"embedded"},
         model:{primary:MODEL,fallbacks:[]},
         models:{[MODEL]:{agentRuntime:{id:"openclaw"}}},
