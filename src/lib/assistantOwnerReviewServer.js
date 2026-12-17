@@ -1,9 +1,11 @@
+import { paidModelUseApproved } from "./assistantBillingMode.js";
 import "server-only";
 
 export const OWNER_REVIEW_FLAG = "ASSISTANT_OWNER_REVIEW_ENABLED";
 export function ownerReviewEnabled(env = process.env) {
   return env[OWNER_REVIEW_FLAG] === "true"
     && env.ASSISTANT_CHAT_ENABLED === "true"
+    && paidModelUseApproved(env)
     && (env.VERCEL_ENV !== "production" || env.ASSISTANT_AI_DESK_PRODUCTION_ENABLED === "true");
 }
 
