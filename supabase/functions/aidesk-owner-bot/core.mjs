@@ -76,11 +76,11 @@ export function parseOwnerDigestReply(update,cfg){
   if(!Number.isSafeInteger(m.message_id)||!Number.isSafeInteger(original.message_id)||
       original.message_id<=0||m.message_id<=original.message_id)return null;
   if(typeof original.text!=="string"||
-      !original.text.startsWith("❓ [AI Desk 사장님 확인 요청]\\n") ||
+      !original.text.startsWith("❓ [AI Desk 사장님 확인 요청]\n") ||
       typeof m.text!=="string")return null;
   const answer=m.text.trim();
   if(!answer || answer.length>1800 || answer.startsWith("/") ||
-      /[\\u0000-\\u0009\\u000b-\\u001f\\u007f]/.test(answer))
+      /[\u0000-\u0009\u000b-\u001f\u007f]/.test(answer))
     return null;
   return {originalMessageId:original.message_id,replyMessageId:m.message_id,answer};
 }
