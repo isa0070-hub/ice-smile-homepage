@@ -59,8 +59,8 @@ export function parseOwnerReply(update, cfg) {
 }
 
 
-export const OWNER_SMOKE_PROMPT = "🧪 [AI Desk 왕복 테스트]\\n실제 고객 문의가 아닌 연결 검증 메시지입니다.\\n이 메시지를 길게 눌러 '답장'을 선택하고 아래 문구를 정확히 보내 주세요.\\n테스트 답변 확인\\n이 테스트는 고객 상담·접수·담당자 답변 DB에 기록되지 않습니다.";
-export const OWNER_SMOKE_ACK = "✅ [AI Desk 왕복 테스트 성공]\\n사장님 계정의 답장을 새 봇이 정상적으로 수신했어.\\n보낸 문구: 테스트 답변 확인\\n실제 고객 상담방과 접수 DB에는 반영하지 않았어.";
+export const OWNER_SMOKE_PROMPT = "🧪 [AI Desk 왕복 테스트]\n실제 고객 문의가 아닌 연결 검증 메시지입니다.\n이 메시지를 길게 눌러 '답장'을 선택하고 아래 문구를 정확히 보내 주세요.\n테스트 답변 확인\n이 테스트는 고객 상담·접수·담당자 답변 DB에 기록되지 않습니다.";
+export const OWNER_SMOKE_ACK = "✅ [AI Desk 왕복 테스트 성공]\n사장님 계정의 답장을 새 봇이 정상적으로 수신했어.\n보낸 문구: 테스트 답변 확인\n실제 고객 상담방과 접수 DB에는 반영하지 않았어.";
 
 // A deliberate owner-only test command. This function does not open a customer
 // inquiry, consume a queue item or grant access to any other Telegram identity.
@@ -73,7 +73,7 @@ export function parseOwnerSmokeCommand(update, cfg) {
      String(m.chat?.id??'')!==cfg.ownerId ||
      !Number.isSafeInteger(m.message_id)||m.message_id<=0 ||
      typeof m.text!=='string' ||
-     !/^\\/test(?:@ismileagain_aidesk_bot)?$/i.test(m.text)) return null;
+     !/^\/test(?:@ismileagain_aidesk_bot)?$/i.test(m.text)) return null;
   return {chatId:cfg.ownerId,replyTo:m.message_id};
 }
 
