@@ -42,6 +42,18 @@ jobs:
             tests/assistantOwnerBotBridge.test.mjs \
             tests/assistantChatOwnerDigest.test.mjs \
             tests/assistantProductionLaunchGate.test.mjs
+      - name: Regression tests for existing homepage, SEO and intake
+        run: |
+          node --test \
+            tests/branchContentEnhancement.test.mjs \
+            tests/branchLinking.test.mjs \
+            tests/inquiryClient.test.mjs \
+            tests/inquiryReply.test.mjs \
+            tests/telegramInquiryMessage.test.mjs \
+            tests/repairCasePresentation.test.mjs \
+            tests/repairServiceCases.test.mjs \
+            tests/rssFeed.test.mjs \
+            tests/utmAttribution.test.mjs
       - name: Lint updated reply interface
         run: npx eslint src/components/AgentChat.jsx src/components/OwnerReviewReplies.jsx
       - name: Check new bot macOS setup helper syntax (do not execute)
