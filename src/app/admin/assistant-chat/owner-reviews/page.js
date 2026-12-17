@@ -119,6 +119,7 @@ export default function OwnerReviewsPage() {
         {" · "}담당자 확인 연결: {dedicatedCheck.privateReviewEnabled ? "활성" : "비활성"}
         {" · "}새 봇 자동 알림: {dedicatedCheck.dedicatedBotDispatchEnabled ? "설정 준비됨" : "비활성"}
       </p>
+      <p>상담 결과 자동 요약 (고객 연락처·원문 제외): {dedicatedCheck.operationalDigestReady ? "설정 준비됨" : "비활성"}. AI 답변 완료 후 전용 봇으로 보내는 운영 요약으로, 고객 확인 요청/답변 전달과는 별개야.</p>
       <p>전용 봇 수신 서버: {dedicatedCheck.dedicatedBotConfigured===null?"확인 불가":dedicatedCheck.dedicatedBotConfigured?"인증 구성됨":"미설정"}
         {" · "}담당자 계정: {dedicatedCheck.ownerIdentityBound===null?"확인 불가":dedicatedCheck.ownerIdentityBound?"연결":"미등록"}
       </p>
