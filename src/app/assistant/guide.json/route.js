@@ -2,6 +2,8 @@ import { assistantTopics } from "@/lib/assistantGuide";
 import { branchSeo, branchSlugs } from "@/lib/branchSeo";
 import { ASSISTANT_EMAIL } from "@/lib/assistantContact";
 import { assistantChat } from "@/lib/assistantChatServer";
+import { ownerReviewEnabled } from "@/lib/assistantOwnerReviewServer";
+import { ownerBotNotificationReady } from "@/lib/assistantOwnerBotNotify";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -9,6 +11,8 @@ export const runtime = "nodejs";
 export async function GET(request) {
   const connection = await (await assistantChat.status(request)).json();
   const available = connection.available === true;
+  const staffAnswerReturnEnabled=process.env.VERCEL_ENV==="preview" && ownerReviewEnabled();
+  const dedicatedBotDispatchEnabled=ownerBotNotificationReady();
   return Response.json({
     version: "2026-12-15.2",
     organization: "아이스마일어게인",
@@ -17,7 +21,7 @@ export async function GET(request) {
     interface_language: "en",
     format: "business_public_guide",
     mode: "public_guidance_and_chat_entry",
-    capabilities: { public_guidance: true, email_contact: true, live_inventory: false, binding_quote: false, booking_confirmation: false, email_auto_reply: false, agent_to_agent_chat: available },
+    capabilities: { public_guidance: true, email_contact: true, live_inventory: false, binding_quote: false, booking_confirmation: false, email_auto_reply: false, agent_to_agent_chat: available, consented_staff_answer_in_original_chat: staffAnswerReturnEnabled, dedicated_owner_bot_notification: dedicatedBotDispatchEnabled },
     chat: {
       available,
       availability_reason: connection.reason || "backend_unavailable",
@@ -28,6 +32,8 @@ export async function GET(request) {
       input: "text_only",
       reply_destination: "same_private_session",
       customer_contact_details_required: false,
+      contact_consent_required_only_for_separate_staff_inquiry: true,
+      declined_contact_follow_up: "No additional staff submission or Telegram notification. Continue the general chat and invite the customer/authorized AI assistant to check again in approximately 24 hours or at the next business opening; no automatic reminder.",
       requires_customer_authorization_and_privacy_consent: true,
       session_access_days: 7,
       max_message_characters: 4000,
@@ -60,7 +66,8 @@ export async function GET(request) {
       reply_address_delivery_verified: false,
       processing: "staff_review",
       automatic_reply: false,
-      web_reply_thread: false,
+      web_reply_thread: staffAnswerReturnEnabled,
+      dedicated_owner_bot_notification: dedicatedBotDispatchEnabled,
       customer_authorization_required: true,
       customer_consent_rule: "Ask the actual customer or authorized representative before collecting name, phone, email or forwarding an inquiry through Telegram. Do not infer consent from the AI assistant's request. Every consent checkbox must reflect explicit authorization; do not fabricate customer data.",
       if_contact_consent_declined: { submit: false, staff_telegram_notification: false, automatic_reminder: false,
