@@ -111,19 +111,48 @@ async function readSmallJson(request) {
     return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(data));
   }catch{return null;}finally{reader.releaseLock();}
 }
-export function createOwnerBotHandler({env,fetchImpl=fetch}) {
+export function createOwnerBotHandler({env,fetchImpl=fetch,bridge=null}) {
   return async function handle(request) {
     const cfg=getOwnerBotConfig(env);
     if(request.method==='GET')return json(200,{ok:true,phase:'owner_bot_setup',configured:Boolean(cfg),ownerBound:Boolean(cfg?.ownerId)});
     if(request.method!=='POST')return json(405,{ok:false});
     if(!cfg)return json(503,{ok:false,code:'not_configured'});
+    // Internal dispatch requires an independently authenticated private
+    // service role. Telegram webhook input never qualifies as an internal call.
+    if(request.headers.has('x-ismile-owner-bot-internal-key')){
+      const serviceKey=bridge?.authenticate(request.headers.get('x-ismile-owner-bot-internal-key'));
+      if(!serviceKey)return json(403,{ok:false,code:'forbidden'});
+      if(!cfg.ownerId)return json(503,{ok:false,code:'owner_unbound'});
+      const payload=await readSmallJson(request);
+      if(!payload||typeof payload!=='object'||Array.isArray(payload)||
+          Object.keys(payload).sort().join(',')!=='kind,reviewId'||
+          payload.kind!=='notify'||typeof payload.reviewId!=='string')return json(400,{ok:false});
+      try{
+        const dispatched=await bridge.notify({reviewId:payload.reviewId,cfg,apiKey:serviceKey});
+        if(dispatched?.ok===true)return json(200,{ok:true,status:dispatched.status});
+        return json(503,{ok:false,code:'notification_unconfirmed'});
+      }catch{return json(503,{ok:false,code:'notification_unconfirmed'});}
+    }
     if(!equalSecret(request.headers.get('x-telegram-bot-api-secret-token'),cfg.secret))return json(403,{ok:false});
     const update=await readSmallJson(request);
     if(!update)return json(400,{ok:false});
     const start=parseStartMessage(update,cfg.ownerId);
     const command=parseOwnerSmokeCommand(update,cfg);
     const reply=parseOwnerSmokeReply(update,cfg);
-    if(!start&&!command&&!reply)return json(200,{ok:true});
+    if(!start&&!command&&!reply){
+      const ownerReply=parseOwnerReply(update,cfg);
+      if(!ownerReply||!bridge)return json(200,{ok:true});
+      try{
+        const stored=await bridge.answer({
+          cfg,originalMessageId:ownerReply.originalMessageId,
+          replyMessageId:ownerReply.replyMessageId,answer:ownerReply.answer,
+        });
+        // A stale or unrelated reply must not be saved to another session.
+        if(stored?.ok===true || stored?.code==='not_found'||stored?.code==='conflict')
+          return json(200,{ok:true});
+        return json(503,{ok:false});
+      }catch{return json(503,{ok:false});}
+    }
     const message=command ? OWNER_SMOKE_PROMPT : reply ? OWNER_SMOKE_ACK : cfg.ownerId
       ? '✅ 아이스마일어게인 AI Desk 전용 봇 연결 확인. 담당자 문의 자동 연결은 아직 검증 단계이며 실제 고객 답변은 이 봇에서 아직 처리되지 않습니다.'
       : '🔐 AI Desk 봇 연결 준비 중. 본인의 텔레그램 숫자 사용자 ID: '+start.sender+'. 이 번호는 서버 담당자 설정에만 등록하세요. 현재 고객 문의는 연결되지 않았습니다.';
