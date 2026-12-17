@@ -1,6 +1,6 @@
 import { adminSuccessResponse,requireAdminRequest } from "@/lib/adminApi";
 import { ownerReviewEnabled } from "@/lib/assistantOwnerReviewServer";
-import { ownerBotNotificationReady } from "@/lib/assistantOwnerBotNotify";
+import { ownerBotNotificationReady,chatDigestReady } from "@/lib/assistantOwnerBotNotify";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -28,7 +28,7 @@ export async function GET(request) {
     dedicatedBotDispatchEnabled:ownerBotNotificationReady(),
     // Operational summaries share the same Preview-only owner bot guard,
     // but are not consented customer contact or staff-review requests.
-    operationalDigestReady:ownerBotNotificationReady(),
+    operationalDigestReady:chatDigestReady(),
     dedicatedBotConfigured:botConfigured,
     ownerIdentityBound:ownerBound,
     legacyInquiryBotUntouched:true,
