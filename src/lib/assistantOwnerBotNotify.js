@@ -1,10 +1,16 @@
-// Preview-only, server-side bridge to the dedicated owner bot.
+// Server-side bridge to the independent owner bot. Production remains closed
+// until an explicit production launch flag is enabled after live acceptance.
 // This code never runs in a client or touches the original Telegram bot.
 const REVIEW = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EDGE_URL = "https://lrgthpvydwpfjkczxwur.supabase.co/functions/v1/aidesk-owner-bot";
 
+export function assistantLaunchAllowed(env=process.env) {
+  if (env.VERCEL_ENV === "preview") return true;
+  return env.VERCEL_ENV === "production"
+    && env.ASSISTANT_AI_DESK_PRODUCTION_ENABLED === "true";
+}
 export function ownerBotNotificationReady(env=process.env) {
-  return env.VERCEL_ENV === "preview"
+  return assistantLaunchAllowed(env)
     && env.ASSISTANT_CHAT_ENABLED === "true"
     && env.ASSISTANT_OWNER_REVIEW_ENABLED === "true"
     && env.ASSISTANT_OWNER_BOT_DISPATCH_ENABLED === "true"
@@ -38,11 +44,13 @@ export async function notifyOwnerBotReview(reviewId,{env=process.env,fetchImpl=f
  * This does not turn a no-consent conversation into a staff inquiry.
  */
 export function chatDigestReady(env=process.env) {
-  // Independent of customer contact consent or staff-review feature flags.
-  // Only public, new, privacy-notice-consented Preview chats may be summarized.
-  return env.VERCEL_ENV === "preview"
+  // Independent of contact consent or staff-review flags. Preview retains its
+  // current default. Production needs explicit digest + go-live opt-ins.
+  return assistantLaunchAllowed(env)
     && env.ASSISTANT_CHAT_ENABLED === "true"
-    && env.ASSISTANT_CHAT_DIGEST_ENABLED !== "false"
+    && (env.VERCEL_ENV === "production"
+      ? env.ASSISTANT_CHAT_DIGEST_ENABLED === "true"
+      : env.ASSISTANT_CHAT_DIGEST_ENABLED !== "false")
     && typeof env.SUPABASE_SECRET_KEY === "string"
     && env.SUPABASE_SECRET_KEY.length >= 32
     && env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/,"") ===
