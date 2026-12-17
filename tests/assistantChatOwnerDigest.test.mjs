@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {makeOwnerBotBridge} from "../supabase/functions/aidesk-owner-bot/bridge.mjs";
-import {createOwnerBotHandler,parseOwnerReply} from "../supabase/functions/aidesk-owner-bot/core.mjs";
+import {createOwnerBotHandler,parseOwnerReply,parseOwnerDigestReply} from "../supabase/functions/aidesk-owner-bot/core.mjs";
 import {notifyOwnerBotChatDigest} from "../src/lib/assistantOwnerBotNotify.js";
 
 const jobId="2a621e33-6d22-4d5c-89ef-cf847be26110";
@@ -110,4 +110,74 @@ test("digest Telegram replies cannot be misinterpreted as approved customer answ
       text:"📋 [AI Desk 상담 결과 자동 요약]\n기기 분류: 레노버",
     }}};
   assert.equal(parseOwnerReply(msg,{ownerId:"81234567",botId:"12345678"}),null);
+});
+
+test("unresolved AI Desk digest asks shop owner a sanitized business question, never raw customer text",async()=>{
+  let text="";
+  const bridge=makeOwnerBotBridge({env,fetchImpl:async(url,options)=>{
+    const data=JSON.parse(options.body);
+    if(url.includes("/rpc/"))return {ok:true,json:async()=>data.p_action==="reserve"?
+      {ok:true,status:"reserved",branch:"강변점",device:"레노버",
+       issue:"화면/액정",outcome:"매장 확인 필요",
+       questions:["비용","부품/재고","소요 시간"],turn:1,
+       customerName:"홍길동",phone:"010-1111-2222",question:"개인 비밀번호 abc@def.com"}
+      :{ok:true,status:"sent"}};
+    text=data.text;
+    return {ok:true,json:async()=>({ok:true,result:{message_id:56}})};
+  }});
+  const answer=await createOwnerBotHandler({env,bridge})(request());
+  assert.equal(answer.status,200);
+  assert.match(text,/^❓ \[AI Desk 사장님 확인 요청\]/);
+  assert.match(text,/강변점 · 레노버 · 화면\/액정 관련 비용, 부품\/재고, 소요 시간/);
+  assert.match(text,/답장\(Reply\)/);
+  assert.match(text,/고객에게 자동 전달되지 않습니다/);
+  for(const secret of ["홍길동","010-1111-2222","abc@def.com"])assert.equal(text.includes(secret),false);
+});
+test("verified owner Telegram Reply to anonymized question saves internal note once, never customer reply",async()=>{
+  const traffic=[];
+  let answered=false;
+  const bridge=makeOwnerBotBridge({env,fetchImpl:async(url,options)=>{
+    const data=JSON.parse(options.body);
+    if(url.includes("/rpc/assistant_chat_owner_digest_answer")){
+      assert.equal(data.p_action,"answer");
+      assert.equal(data.p_payload.ownerChatId,"81234567");
+      assert.equal(data.p_payload.botMessageId,"40");
+      assert.equal(data.p_payload.replyMessageId,"41");
+      assert.equal(data.p_payload.answer,"레노버 정확한 MTM 번호가 필요해요.");
+      traffic.push("record");
+      const already=answered;answered=true;
+      return {ok:true,json:async()=>({ok:true,status:"recorded",deduplicated:already})};
+    }
+    traffic.push("telegram");
+    assert.equal(data.chat_id,"81234567");
+    assert.match(data.text,/내부 메모/);
+    assert.match(data.text,/고객 상담방에는 자동으로 전달되지 않아/);
+    return {ok:true,json:async()=>({ok:true,result:{message_id:42}})};
+  }});
+  const original="❓ [AI Desk 사장님 확인 요청]\n기기 분류: 레노버\n매장 확인 필요";
+  const update={message:{message_id:41,from:{id:81234567,is_bot:false},
+    chat:{id:81234567,type:"private"},text:"레노버 정확한 MTM 번호가 필요해요.",
+    reply_to_message:{message_id:40,from:{id:12345678,is_bot:true},
+      chat:{id:81234567,type:"private"},text:original}
+  }};
+  const event=new Request(env.SUPABASE_URL+"/functions/v1/aidesk-owner-bot",{
+    method:"POST",headers:{"Content-Type":"application/json",
+      "x-telegram-bot-api-secret-token":env.AI_DESK_OWNER_WEBHOOK_SECRET},
+    body:JSON.stringify(update)
+  });
+  assert.ok(parseOwnerDigestReply(update,{ownerId:"81234567",botId:"12345678"}));
+  assert.equal(parseOwnerReply(update,{ownerId:"81234567",botId:"12345678"}),null);
+  let response=await createOwnerBotHandler({env,bridge})(event);
+  assert.equal(response.status,200);
+  assert.deepEqual(traffic,["record","telegram"]);
+  response=await createOwnerBotHandler({env,bridge})(event);
+  assert.equal(response.status,200);
+  assert.deepEqual(traffic,["record","telegram","record"],"replayed answer does not send duplicate owner ack");
+  const other={...update,message:{...update.message,from:{id:81234568,is_bot:false}}};
+  assert.equal(parseOwnerDigestReply(other,{ownerId:"81234567",botId:"12345678"}),null);
+  const forged={...update,message:{...update.message,
+    reply_to_message:{...update.message.reply_to_message,from:{id:12121212,is_bot:true}}}};
+  assert.equal(parseOwnerDigestReply(forged,{ownerId:"81234567",botId:"12345678"}),null);
+  const invalid={...update,message:{...update.message,text:"abc\\u0000def"}};
+  assert.equal(parseOwnerDigestReply(invalid,{ownerId:"81234567",botId:"12345678"}),null);
 });
