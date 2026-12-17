@@ -167,10 +167,11 @@ test("verified owner Telegram Reply to anonymized question saves internal note o
   });
   assert.ok(parseOwnerDigestReply(update,{ownerId:"81234567",botId:"12345678"}));
   assert.equal(parseOwnerReply(update,{ownerId:"81234567",botId:"12345678"}),null);
+  const replayEvent=event.clone();
   let response=await createOwnerBotHandler({env,bridge})(event);
   assert.equal(response.status,200);
   assert.deepEqual(traffic,["record","telegram"]);
-  response=await createOwnerBotHandler({env,bridge})(event);
+  response=await createOwnerBotHandler({env,bridge})(replayEvent);
   assert.equal(response.status,200);
   assert.deepEqual(traffic,["record","telegram","record"],"replayed answer does not send duplicate owner ack");
   const other={...update,message:{...update.message,from:{id:81234568,is_bot:false}}};
