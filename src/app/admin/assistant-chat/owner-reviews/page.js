@@ -118,7 +118,7 @@ export default function OwnerReviewsPage() {
         </button>
         <p className={styles.caption}>관리자 확인 후 기존 텔레그램 업무방에 테스트 메시지 1건만 보내. 실제 고객 접수·고객 정보·DB 기록·웹훅·답장 연결은 변경하지 않아.</p>
       </div>}
-      {telegramTestResult && <p role="status">{telegramTestResult}</p>
+      {telegramTestResult && <p role="status">{telegramTestResult}</p>}
     </aside>}
     {result && <p role="status">{result}</p>}
     {reviewEnabled===false && <aside className={styles.countingNote} role="status">
