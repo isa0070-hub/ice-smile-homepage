@@ -22,7 +22,7 @@ async function fixture(t,{sharedUserDir=null}={}){
    entries:{"customer-desk":{
      workspace:join(prod,"workspace"),
      tools:{deny:["*"]},skills:[],memory:{search:{enabled:false,rememberAcrossConversations:false}},
-     ...(sharedUserDir===undefined?{}:{sharedUserDir}),
+     ...(sharedUserDir==="ABSENT"?{}:{sharedUserDir}),
      model:{primary:"openai/gpt-6-astra",fallbacks:[]}
    }}
   },
@@ -82,7 +82,7 @@ test("rejects non-null field values and unexpected enabled Production channel",a
  await assert.rejects(()=>f.call({apply:true}),{code:"unexpected_production_profile_state"});
 });
 test("idempotent when already valid; checks real CLI before reporting success",async t=>{
- const f=await fixture(t,{sharedUserDir:undefined});
+ const f=await fixture(t,{sharedUserDir:"ABSENT"});
  await assert.rejects(()=>f.call({apply:true,run:()=>({status:1,stdout:'{"valid":false}'})}),
    {code:"already_correct_but_config_invalid"});
  const x=await f.call({apply:true});assert.equal(x.status,"already_valid");assert.equal(x.changed,false);
