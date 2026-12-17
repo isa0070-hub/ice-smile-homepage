@@ -62,6 +62,9 @@ export async function GET(request) {
       automatic_reply: false,
       web_reply_thread: false,
       customer_authorization_required: true,
+      customer_consent_rule: "Ask the actual customer or authorized representative before collecting name, phone, email or forwarding an inquiry through Telegram. Do not infer consent from the AI assistant's request. Every consent checkbox must reflect explicit authorization; do not fabricate customer data.",
+      if_contact_consent_declined: { submit: false, staff_telegram_notification: false, automatic_reminder: false,
+        response: "Continue public guidance without requesting personal contact data. Invite the customer or authorized AI assistant to return in about 24 hours or at the next business opening. Existing private chat access expires seven days after creation. Re-ask for consent only if a later staff follow-up is requested." },
       submission_effect: "Successful form submission records the inquiry and requested reply address. It does not send an email or confirm a booking or quote.",
       email_only_alternative: ASSISTANT_EMAIL,
       public_reference: {
