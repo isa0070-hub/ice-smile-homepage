@@ -59,12 +59,12 @@ export function buildOwnerReviewNotice(data) {
 export function makeOwnerBotBridge({env,fetchImpl=fetch}){
   const base=env.SUPABASE_URL;
   if(typeof base!=="string"||!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(base))return null;
-  async function rpc(action,payload,matchedKey=null) {
+  async function rpc(action,payload,matchedKey=null,route="assistant_owner_bot_outbox") {
     const key=getRpcKey(env,matchedKey);
     if(!key)throw Error("service_key_unavailable");
     const headers={"Content-Type":"application/json",apikey:key};
     if(!key.startsWith("sb_secret_"))headers.Authorization="Bearer "+key;
-    const response=await fetchImpl(base.replace(/\/$/,"")+"/rest/v1/rpc/assistant_owner_bot_outbox",{
+    const response=await fetchImpl(base.replace(/\/$/,"")+"/rest/v1/rpc/"+route,{
       method:"POST",headers,body:JSON.stringify({p_action:action,p_payload:payload}),
       signal:AbortSignal.timeout(8000),
     });
@@ -85,6 +85,50 @@ export function makeOwnerBotBridge({env,fetchImpl=fetch}){
   }
   return {
     authenticate(key) { return matchServiceKey(key,env); },
+    async notifyDigest({jobId,cfg,apiKey}){
+      if(!ID.test(jobId||"")||!cfg.ownerId||!CHAT.test(cfg.ownerId))
+        return {ok:false,code:"invalid_request"};
+      // A private SQL function confirms the completed AI turn and returns only
+      // categorical, fixed-vocabulary labels, not any user/AI message content.
+      const claim=await rpc("reserve",{jobId,ownerChatId:cfg.ownerId},apiKey,
+        "assistant_chat_owner_digest");
+      if(!claim?.ok)return {ok:false,code:"not_found"};
+      if(claim.status==="already_reserved")return {ok:true,status:"already_reserved"};
+      if(claim.status!=="reserved")return {ok:false,code:"backend_unavailable"};
+      const allowed={
+        branch:["강변점","선릉점","신도림점","지점 미선택"],
+        device:["레노버","서피스","아이패드","아이폰","맥북","갤럭시","노트북","태블릿","기기 미확인"],
+        issue:["화면/액정","배터리","충전","전원/부팅","카메라","키보드","기타 증상"],
+        outcome:["AI 일반 안내 완료","매장 확인 필요"],
+        questions:["비용","부품/재고","소요 시간","수리 가능 여부"],
+      };
+      const clean=(name,value)=>allowed[name].includes(value)?value:"미확인";
+      const interests=Array.isArray(claim.questions)?claim.questions.filter(x=>allowed.questions.includes(x)).slice(0,4):[];
+      const count=Number.isSafeInteger(claim.turn)?Math.min(20,Math.max(1,claim.turn)):1;
+      const text=[
+        "📋 [AI Desk 상담 결과 자동 요약]",
+        "실제 고객 연락처·원문 대화는 포함하지 않은 운영 현황입니다.",
+        "선택 지점: "+clean("branch",claim.branch),
+        "기기 분류: "+clean("device",claim.device),
+        "문의 유형: "+clean("issue",claim.issue),
+        "AI 처리: "+clean("outcome",claim.outcome),
+        "문의 항목: "+(interests.length?interests.join(", "):"기타/미확인"),
+        "해당 상담 질문 누적: "+count+"건",
+        "상세 상담 내역: 홈페이지 AI Desk 관리자에서 확인",
+        "",
+        "※ 상담 원문·전화·이메일·고객 식별번호는 전송하지 않습니다.",
+        "※ 이 메시지는 담당자 확인 요청이 아니며 답장을 고객에게 전달하지 않습니다.",
+      ].join("\n");
+      // A reserved delivery is never sent twice on retry. Telegram result
+      // uncertainty does not create a duplicate message or erase AI reply.
+      const sent=await send(cfg.botToken,cfg.ownerId,text);
+      if(!Number.isSafeInteger(sent?.message_id)||sent.message_id<=0)
+        return {ok:false,code:"delivery_unconfirmed"};
+      const confirmed=await rpc("confirm",{jobId,ownerChatId:cfg.ownerId,
+        botMessageId:String(sent.message_id)},apiKey,"assistant_chat_owner_digest");
+      return confirmed?.ok&&confirmed.status==="sent"
+        ? {ok:true,status:"sent"}:{ok:false,code:"mapping_unconfirmed"};
+    },
     async notify({reviewId,cfg,apiKey}) {
       if(!ID.test(reviewId||"")||!cfg.ownerId||!CHAT.test(cfg.ownerId))return {ok:false,code:"invalid_request"};
       const reserved=await rpc("reserve",{reviewId,ownerChatId:cfg.ownerId},apiKey);
