@@ -37,7 +37,7 @@ export async function GET(request) {
         available: operationalDigestEnabled,
         trigger: "after each completed AI reply in a newly consented private session",
         destination: "shop owner dedicated Telegram bot (operational report, not a customer ticket)",
-        fields: ["selected_branch_category","device_category","symptom_category","AI_outcome_label","inquiry_topic_labels","turn_count"],
+        fields: ["selected_branch_category","device_category","public_model_family_and_generation_if_explicitly_known","symptom_category","AI_outcome_label","inquiry_topic_labels","turn_count"],
         excluded_fields: ["customer_name","phone","email","raw_customer_or_AI_messages","exact_model_code","session_identifier","session_token"],
         customer_reply_requested: false,
         internal_shop_question_when_unverified: true,
