@@ -59,6 +59,32 @@ export function parseOwnerReply(update, cfg) {
 }
 
 
+// Separate from consented staff tickets. Only the verified owner's Reply to
+// this bot's fixed-prefix, category-only shop question is eligible for an
+// INTERNAL staff note, never an automatic customer reply.
+export function parseOwnerDigestReply(update,cfg){
+  if(!cfg?.ownerId || !update || typeof update!=="object" || Array.isArray(update))
+    return null;
+  const m=update.message,original=m?.reply_to_message;
+  if(!m||!original||m.from?.is_bot!==false||m.sender_chat||m.forward_origin||
+    m.is_automatic_forward||m.chat?.type!=="private"||original.from?.is_bot!==true)
+    return null;
+  const sender=String(m.from?.id??"");
+  if(sender!==cfg.ownerId || String(m.chat?.id??"")!==sender ||
+      String(original.chat?.id??"")!==sender ||
+      String(original.from?.id??"")!==cfg.botId)return null;
+  if(!Number.isSafeInteger(m.message_id)||!Number.isSafeInteger(original.message_id)||
+      original.message_id<=0||m.message_id<=original.message_id)return null;
+  if(typeof original.text!=="string"||
+      !original.text.startsWith("❓ [AI Desk 사장님 확인 요청]\\n") ||
+      typeof m.text!=="string")return null;
+  const answer=m.text.trim();
+  if(!answer || answer.length>1800 || answer.startsWith("/") ||
+      /[\\u0000-\\u0009\\u000b-\\u001f\\u007f]/.test(answer))
+    return null;
+  return {originalMessageId:original.message_id,replyMessageId:m.message_id,answer};
+}
+
 export const OWNER_SMOKE_PROMPT = "🧪 [AI Desk 왕복 테스트]\n실제 고객 문의가 아닌 연결 검증 메시지입니다.\n이 메시지를 길게 눌러 '답장'을 선택하고 아래 문구를 정확히 보내 주세요.\n테스트 답변 확인\n이 테스트는 고객 상담·접수·담당자 답변 DB에 기록되지 않습니다.";
 export const OWNER_SMOKE_ACK = "✅ [AI Desk 왕복 테스트 성공]\n사장님 계정의 답장을 새 봇이 정상적으로 수신했어.\n보낸 문구: 테스트 답변 확인\n실제 고객 상담방과 접수 DB에는 반영하지 않았어.";
 
@@ -149,11 +175,16 @@ export function createOwnerBotHandler({env,fetchImpl=fetch,bridge=null}) {
     const reply=parseOwnerSmokeReply(update,cfg);
     if(!start&&!command&&!reply){
       const ownerReply=parseOwnerReply(update,cfg);
-      if(!ownerReply||!bridge)return json(200,{ok:true});
+      const digestReply=ownerReply ? null : parseOwnerDigestReply(update,cfg);
+      if((!ownerReply&&!digestReply)||!bridge)return json(200,{ok:true});
       try{
-        const stored=await bridge.answer({
-          cfg,originalMessageId:ownerReply.originalMessageId,
-          replyMessageId:ownerReply.replyMessageId,answer:ownerReply.answer,
+        const accepted=ownerReply||digestReply;
+        const stored=ownerReply ? await bridge.answer({
+          cfg,originalMessageId:accepted.originalMessageId,
+          replyMessageId:accepted.replyMessageId,answer:accepted.answer,
+        }) : await bridge.answerDigest({
+          cfg,originalMessageId:accepted.originalMessageId,
+          replyMessageId:accepted.replyMessageId,answer:accepted.answer,
         });
         // A stale or unrelated reply must not be saved to another session.
         if(stored?.ok===true || stored?.code==='not_found'||stored?.code==='conflict')
