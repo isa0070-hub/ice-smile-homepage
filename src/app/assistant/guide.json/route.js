@@ -1,4 +1,5 @@
 import { assistantTopics } from "@/lib/assistantGuide";
+import { productionPublicGuideOnly } from "@/lib/assistantBillingMode";
 import { branchSeo, branchSlugs } from "@/lib/branchSeo";
 import { ASSISTANT_EMAIL } from "@/lib/assistantContact";
 import { assistantChat } from "@/lib/assistantChatServer";
@@ -9,6 +10,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET(request) {
+  const guideOnly = productionPublicGuideOnly();
   const connection = await (await assistantChat.status(request)).json();
   const available = connection.available === true;
   const staffAnswerReturnEnabled=ownerReviewEnabled();
@@ -21,14 +23,18 @@ export async function GET(request) {
     url: "https://www.ismileagain.co.kr/assistant",
     interface_language: "en",
     format: "business_public_guide",
-    mode: "public_guidance_and_chat_entry",
+    mode: guideOnly ? "public_guidance_no_model_calls_and_staff_inquiry" : "public_guidance_and_chat_entry",
+    public_guide_answer_method: "deterministic_keyword_matching_and_approved_public_text",
+    public_guide_requires_external_ai_api: false,
+    model_free_mode: guideOnly,
+    can_answer_individual_quotes_or_live_stock: false,
     capabilities: { public_guidance: true, email_contact: true, live_inventory: false, binding_quote: false, booking_confirmation: false, email_auto_reply: false, agent_to_agent_chat: available, consented_staff_answer_in_original_chat: staffAnswerReturnEnabled, dedicated_owner_bot_notification: dedicatedBotDispatchEnabled },
     chat: {
-      available,
-      availability_reason: connection.reason || "backend_unavailable",
-      browser_url: "/assistant#agent-inquiry",
+      available: guideOnly ? false : available,
+      availability_reason: guideOnly ? "model_free_mode" : (connection.reason || "backend_unavailable"),
+      browser_url: guideOnly ? "/assistant#guide-chat" : "/assistant#agent-inquiry",
       status_url: "/api/assistant-chat/status",
-      interface: "private_session_http_and_browser",
+      interface: guideOnly ? "disabled_in_model_free_mode" : "private_session_http_and_browser",
       protocol: "site_specific_http_json; not an A2A or MCP endpoint",
       input: "text_only",
       reply_destination: "same_private_session",
@@ -68,7 +74,7 @@ export async function GET(request) {
       },
       close_session: { method: "POST", url_template: "/api/assistant-chat/sessions/{id}/close", authentication: "Authorization: Bearer <session token>" },
       recovery: "Keep the issued token privately. Never put it or customer questions in URLs. After an uncertain send, read the session for the same clientMessageId before retrying that exact id and text.",
-      behavior: "Check availability first. Unavailable chat does not accept new questions. No automatic email, staff notification, booking, binding quote or stock verification is performed by chat.",
+      behavior: guideOnly ? "No LLM-backed chat is accepted. Use the deterministic public guide and an explicitly consented separate staff inquiry; no bookings, quotes or live stock checks." : "Check availability first. Unavailable chat does not accept new questions. No automatic email, staff notification, booking, binding quote or stock verification is performed by chat.",
       privacy_url: "/privacy#assistant-chat",
     },
     email_inquiry: {
