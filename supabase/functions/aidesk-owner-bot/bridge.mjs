@@ -104,6 +104,13 @@ export function makeOwnerBotBridge({env,fetchImpl=fetch}){
       };
       const clean=(name,value)=>allowed[name].includes(value)?value:"미확인";
       const interests=Array.isArray(claim.questions)?claim.questions.filter(x=>allowed.questions.includes(x)).slice(0,4):[];
+      // An ordinary public marketing name/generation is permitted, but a
+      // serial, MTM, IMEI or arbitrary model string must never pass through.
+      const modelFamily=typeof claim.modelFamily==="string" &&
+        (/^ThinkPad X1 Carbon (?:[1-9]|1[0-9]|20)세대$/.test(claim.modelFamily)
+          || ["ThinkPad X1 Carbon (세대 미확인)","ThinkPad (상세 미확인)",
+              "IdeaPad (상세 미확인)","Legion (상세 미확인)"].includes(claim.modelFamily))
+        ? claim.modelFamily : "미확인";
       const count=Number.isSafeInteger(claim.turn)?Math.min(20,Math.max(1,claim.turn)):1;
       const needsConfirmation=clean("outcome",claim.outcome)==="매장 확인 필요";
       const text=[
@@ -113,6 +120,7 @@ export function makeOwnerBotBridge({env,fetchImpl=fetch}){
         "실제 고객 연락처·원문 대화는 포함하지 않은 운영 현황입니다.",
         "선택 지점: "+clean("branch",claim.branch),
         "기기 분류: "+clean("device",claim.device),
+        "공개 모델·세대: "+modelFamily,
         "문의 유형: "+clean("issue",claim.issue),
         "AI 처리: "+clean("outcome",claim.outcome),
         "문의 항목: "+(interests.length?interests.join(", "):"기타/미확인"),
@@ -121,7 +129,7 @@ export function makeOwnerBotBridge({env,fetchImpl=fetch}){
           "",
           "사장님께 확인할 내용:",
           clean("branch",claim.branch)+" · "+clean("device",claim.device)
-            +" · "+clean("issue",claim.issue)+" 관련 "
+            +" · "+modelFamily+" · "+clean("issue",claim.issue)+" 관련 "
             +(interests.length?interests.join(", "):"수리 가능 여부")
             +"를 현재 아는 범위에서 확인해 주세요.",
           "정확한 모델이나 재고를 모른다면 미확인이라고 알려주세요.",
