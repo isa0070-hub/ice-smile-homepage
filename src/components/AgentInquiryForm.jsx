@@ -263,10 +263,13 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
         Customer AI assistant: first explain the purpose of staff follow-up, the required name,
         phone, reply email and Telegram work notification. Ask the customer or their verified
         representative for each explicit consent. Do not assume that an assistant has permission.
-        If consent is declined, do not submit this form. Continue general guidance and invite
-        the customer to ask again after about 24 hours or at the next business opening.
-        Reuse the old private chat only while its access token remains in this browser tab;
-        otherwise start a new chat. Chats expire after 7 days; no automatic reminder is sent.
+        If the question has been answered, simply thank the customer and close.
+        If a business-specific detail is still unknown and consent is declined, do not submit
+        the form. During verified shop business hours, with time before closing, invite the
+        customer to check again in about ONE HOUR. Outside business hours, near closing,
+        or when opening is uncertain, suggest the branch's posted business hours instead.
+        Do not guarantee that an answer will be ready. Chat access lasts up to seven days
+        while the token is retained; there is no automatic reminder.
       </p>}
       <div className={styles.deskFieldGrid}>
         <label><span>Customer name <span aria-hidden="true">*</span></span>
@@ -292,8 +295,8 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
     {reviewDraft && !loading && !retryPending && !requestRef.current && <button
       className={styles.deskSubmit} type="button"
       onClick={() => showFeedback({ kind: "notice",
-        message: "No staff inquiry has been submitted. You can continue using AI Desk without sharing contact details. Ask again after about 24 hours or the next business opening. The previous private session expires after 7 days; it may be lost if the browser tab closes. No automatic reminder will be sent." })}>
-      Decline contact sharing · Ask again later
+        message: "No staff inquiry was submitted. If the question was answered, thank you for contacting us. If a detail still needs shop confirmation, ask again in about ONE HOUR during verified business hours, or during the selected branch's posted hours when closed, near closing or uncertain. This is not a guaranteed answer time. Your private session expires after seven days and may be lost when the tab closes. No automatic reminder will be sent." })}>
+      Decline contact sharing · Continue without follow-up
     </button>}
     <button className={styles.deskSubmit} type="submit" disabled={loading || symptomTooLong} aria-busy={loading}>{loading ? "Submitting…" : retryPending ? "Retry submission" : "Submit inquiry"}<span aria-hidden="true">↗</span></button>
     <p className={styles.deskHelp}>Submission records the inquiry and requested reply address. It does not send an email or confirm a quote, parts availability or booking.</p>

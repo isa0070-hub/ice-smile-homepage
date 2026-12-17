@@ -33,7 +33,7 @@ export async function GET(request) {
       reply_destination: "same_private_session",
       customer_contact_details_required: false,
       contact_consent_required_only_for_separate_staff_inquiry: true,
-      declined_contact_follow_up: "No additional staff submission or Telegram notification. Continue the general chat and invite the customer/authorized AI assistant to check again in approximately 24 hours or at the next business opening; no automatic reminder.",
+      declined_contact_follow_up: "If the answer resolves the question, close with a simple thank-you and no further request. If a specific question remains unverified and contact/Telegram consent is declined, do not create a staff inquiry or alert. During verified branch business hours with enough time before closing, invite the customer or authorized AI assistant to ask again in about ONE HOUR. Outside business hours, near closing, during breaks or when opening cannot be verified, invite them to ask again during the selected branch's posted hours. This is not an answer guarantee, and no automatic reminder is sent.",
       requires_customer_authorization_and_privacy_consent: true,
       session_access_days: 7,
       max_message_characters: 4000,
@@ -83,7 +83,7 @@ export async function GET(request) {
       customer_authorization_required: true,
       customer_consent_rule: "Ask the actual customer or authorized representative before collecting name, phone, email or forwarding an inquiry through Telegram. Do not infer consent from the AI assistant's request. Every consent checkbox must reflect explicit authorization; do not fabricate customer data.",
       if_contact_consent_declined: { submit: false, staff_telegram_notification: false, automatic_reminder: false,
-        response: "Continue public guidance without requesting personal contact data. Invite the customer or authorized AI assistant to return in about 24 hours or at the next business opening. Existing private chat access expires seven days after creation. Re-ask for consent only if a later staff follow-up is requested." },
+        response: "If enough information was supplied, simply thank the customer. If an unresolved repair fact requires shop confirmation but contact consent is declined, continue available guidance. Suggest returning in about one hour only within verified business hours (not close to closing), otherwise during the selected branch's posted hours. No assured turnaround, no contact collection, no staff dispatch, no automatic reminder. Existing private chat expires after seven days, and its access token may be lost if the tab closes." },
       submission_effect: "Successful form submission records the inquiry and requested reply address. It does not send an email or confirm a booking or quote.",
       email_only_alternative: ASSISTANT_EMAIL,
       public_reference: {

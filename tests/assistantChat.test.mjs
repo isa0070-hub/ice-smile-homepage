@@ -273,3 +273,12 @@ test("local abuse limits are separate from ordinary repair inquiry limits", asyn
   assert.equal(rejected.status, 429);
   assert.equal(rejected.headers.get("retry-after"), "60");
 });
+
+test("resolved consults close with thanks, unresolved non-consenting requests use one-hour business-hours recheck only",()=>{
+  const rules=ASSISTANT_CHAT_POLICY.instructions.join("\n");
+  assert.match(rules,/RESOLVED question.*UNRESOLVED question/);
+  assert.ok(rules.includes("문의해 주셔서 감사합니다."));
+  assert.ok(rules.includes("ONE HOUR"));
+  assert.ok(rules.includes("Outside business hours"));
+  assert.ok(rules.includes("Never default to 24 hours"));
+});
