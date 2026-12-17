@@ -6,7 +6,7 @@ import {join} from "node:path";
 import {tmpdir} from "node:os";
 import {createRequire} from "node:module";
 const require=createRequire(import.meta.url);
-const {prepareProductionProfile}=
+const {prepareProductionProfile,PUBLIC_HASHES,REVIEWED_PUBLIC_FILES}=
  require("../scripts/assistant-prepare-production-profile.cjs");
 
 const ENDPOINT="https://ice-smile-homepage-git-codex-ai-assista-a5a45a-hwany-s-projects.vercel.app/api/assistant-chat/worker";
@@ -52,9 +52,9 @@ async function fixture(t,{previewKey="a".repeat(64),productionKey="b".repeat(64)
   "ASSISTANT_CHAT_WORKER_TOKEN="+previewKey+"\nPRIVATE_PREVIEW_VALUE=must_not_copy\n",{mode:0o600});
  await fs.writeFile(prodKey,productionKey,{mode:0o600});
  return {
-  home,preview,production,publicHashes,prevCfg,prevEnv,prodKey,
+  home,preview,production,publicHashes:PUBLIC_HASHES,prevCfg,prevEnv,prodKey,
   run:args=>prepareProductionProfile({platform:"darwin",home,uid:process.getuid(),
-    publicHashes,random:()=>Buffer.alloc(32,0x6b),...args}),
+    random:()=>Buffer.alloc(32,0x6b),...args}),
  };
 }
 test("Production profile is disabled and completely separate from the running Preview profile",async t=>{
@@ -91,10 +91,14 @@ test("Production profile is disabled and completely separate from the running Pr
  assert.equal((await fs.stat(join(prod,".env"))).mode&0o777,0o600);
  for(const name of Object.keys(x.publicHashes)){
    assert.equal((await fs.readFile(join(prod,"workspace",name),"utf8")),
+     REVIEWED_PUBLIC_FILES[name]);
+   assert.notEqual((await fs.readFile(join(prod,"workspace",name),"utf8")),
      (await fs.readFile(join(x.home,".ismile-ai-desk","customer-desk-public",name),"utf8")));
  }
  assert.deepEqual((await fs.readdir(join(prod,"workspace"))).sort(),
    [...Object.keys(x.publicHashes),".ismile-public-workspace.json"].sort());
+ const marker=JSON.parse(await fs.readFile(join(prod,"workspace",".ismile-public-workspace.json"),"utf8"));
+ assert.deepEqual(marker,{format:1,files:PUBLIC_HASHES});
  await assert.rejects(()=>fs.lstat(join(prod,"workspace","EXTRA_PRIVATE_NOTES.txt")),{code:"ENOENT"});
  await assert.rejects(()=>fs.lstat(join(prod,"workspace","extra-symlink")),{code:"ENOENT"});
  assert.deepEqual(await fs.readFile(x.prevCfg),originalPreview);
@@ -102,11 +106,22 @@ test("Production profile is disabled and completely separate from the running Pr
  assert.deepEqual(await fs.readFile(x.prodKey),originalProdKey);
  await assert.rejects(()=>x.run({apply:true}),{code:"production_profile_exists_requires_review"});
 });
-test("refuses tampered public workspace and never writes a partial Production profile",async t=>{
+test("tampered running Preview workspace is never copied into disabled Production profile",async t=>{
  const x=await fixture(t);
- await fs.writeFile(join(x.home,".ismile-ai-desk","customer-desk-public","AGENTS.md"),"TAMPERED",{mode:0o600});
- await assert.rejects(()=>x.run({apply:true}),{code:"public_workspace_changed"});
- await assert.rejects(()=>fs.lstat(join(x.home,".openclaw-ismile-ai-desk-prod")),{code:"ENOENT"});
+ await fs.writeFile(join(x.home,".ismile-ai-desk","customer-desk-public","AGENTS.md"),
+   "TAMPERED_SECRET\n",{mode:0o600});
+ const result=await x.run({apply:true});
+ assert.equal(result.status,"prepared_disabled");
+ const prod=join(x.home,".openclaw-ismile-ai-desk-prod");
+ const safe=await fs.readFile(join(prod,"workspace","AGENTS.md"),"utf8");
+ assert.equal(safe,REVIEWED_PUBLIC_FILES["AGENTS.md"]);
+ assert.equal(safe.includes("TAMPERED_SECRET"),false);
+});
+test("a mismatch in bundled approved checksums fails closed before creating any Production file",async t=>{
+ const x=await fixture(t);
+ await assert.rejects(()=>x.run({apply:true,publicHashes:{...PUBLIC_HASHES,
+   "AGENTS.md":"f".repeat(64)}}),{code:"public_baseline_checksum_mismatch"});
+ await assert.rejects(()=>fs.stat(join(x.home,".openclaw-ismile-ai-desk-prod")),{code:"ENOENT"});
 });
 test("refuses same Preview/Production token, unsafe permissions and malformed Preview model",async t=>{
  const x=await fixture(t,{productionKey:"a".repeat(64)});
@@ -128,9 +143,12 @@ test("refuses non-Mac and never enables Production service",async t=>{
  assert.equal(output.status,"prepared_disabled");
 });
 
-test("missing required public guidance fails closed before any Production profile is created",async t=>{
+test("missing Preview public workspace file is irrelevant; Production uses trusted baseline",async t=>{
  const x=await fixture(t);
  await fs.unlink(join(x.home,".ismile-ai-desk","customer-desk-public","AGENTS.md"));
- await assert.rejects(()=>x.run({apply:true}),{code:"public_workspace_required_file_missing"});
- await assert.rejects(()=>fs.lstat(join(x.home,".openclaw-ismile-ai-desk-prod")),{code:"ENOENT"});
+ const result=await x.run({apply:true});
+ assert.equal(result.status,"prepared_disabled");
+ const prod=join(x.home,".openclaw-ismile-ai-desk-prod");
+ assert.equal(await fs.readFile(join(prod,"workspace","AGENTS.md"),"utf8"),
+   REVIEWED_PUBLIC_FILES["AGENTS.md"]);
 });
