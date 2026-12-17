@@ -37,7 +37,8 @@ jobs:
             tests/assistantOwnerReviewHttp.test.mjs \
             tests/assistantTelegramOwnerReply.test.mjs \
             tests/assistantTelegramTest.test.mjs \
-            tests/aideskOwnerBot.test.mjs
+            tests/aideskOwnerBot.test.mjs \
+            tests/assistantOwnerBotBridge.test.mjs
       - name: Lint updated reply interface
         run: npx eslint src/components/AgentChat.jsx src/components/OwnerReviewReplies.jsx
       - name: Check new bot macOS setup helper syntax (do not execute)
