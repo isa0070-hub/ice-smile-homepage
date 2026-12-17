@@ -59,6 +59,11 @@ async function fixture(t,{previewKey="a".repeat(64),productionKey="b".repeat(64)
 }
 test("Production profile is disabled and completely separate from the running Preview profile",async t=>{
  const x=await fixture(t);
+ // Active Preview may create extra files or symlinks. Their names and data
+ // must not leak to Production, but approved four files remain hash-checked.
+ const sourceWorkspace=join(x.home,".ismile-ai-desk","customer-desk-public");
+ await fs.writeFile(join(sourceWorkspace,"EXTRA_PRIVATE_NOTES.txt"),"SENSITIVE_PREVIEW_ONLY",{mode:0o600});
+ await fs.symlink(x.prevEnv,join(sourceWorkspace,"extra-symlink"));
  const originalPreview=await fs.readFile(x.prevCfg);
  const originalPreviewEnv=await fs.readFile(x.prevEnv);
  const originalProdKey=await fs.readFile(x.prodKey);
@@ -88,6 +93,10 @@ test("Production profile is disabled and completely separate from the running Pr
    assert.equal((await fs.readFile(join(prod,"workspace",name),"utf8")),
      (await fs.readFile(join(x.home,".ismile-ai-desk","customer-desk-public",name),"utf8")));
  }
+ assert.deepEqual((await fs.readdir(join(prod,"workspace"))).sort(),
+   [...Object.keys(x.publicHashes),".ismile-public-workspace.json"].sort());
+ await assert.rejects(()=>fs.lstat(join(prod,"workspace","EXTRA_PRIVATE_NOTES.txt")),{code:"ENOENT"});
+ await assert.rejects(()=>fs.lstat(join(prod,"workspace","extra-symlink")),{code:"ENOENT"});
  assert.deepEqual(await fs.readFile(x.prevCfg),originalPreview);
  assert.deepEqual(await fs.readFile(x.prevEnv),originalPreviewEnv);
  assert.deepEqual(await fs.readFile(x.prodKey),originalProdKey);
@@ -117,4 +126,11 @@ test("refuses non-Mac and never enables Production service",async t=>{
  const output=await x.run({apply:true});
  assert.equal(output.startedWorkers,false);
  assert.equal(output.status,"prepared_disabled");
+});
+
+test("missing required public guidance fails closed before any Production profile is created",async t=>{
+ const x=await fixture(t);
+ await fs.unlink(join(x.home,".ismile-ai-desk","customer-desk-public","AGENTS.md"));
+ await assert.rejects(()=>x.run({apply:true}),{code:"public_workspace_required_file_missing"});
+ await assert.rejects(()=>fs.lstat(join(x.home,".openclaw-ismile-ai-desk-prod")),{code:"ENOENT"});
 });
