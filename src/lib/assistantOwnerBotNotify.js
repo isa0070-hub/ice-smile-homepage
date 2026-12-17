@@ -37,8 +37,19 @@ export async function notifyOwnerBotReview(reviewId,{env=process.env,fetchImpl=f
  * customer question or AI response can be placed in the Telegram request.
  * This does not turn a no-consent conversation into a staff inquiry.
  */
+export function chatDigestReady(env=process.env) {
+  // Independent of customer contact consent or staff-review feature flags.
+  // Only public, new, privacy-notice-consented Preview chats may be summarized.
+  return env.VERCEL_ENV === "preview"
+    && env.ASSISTANT_CHAT_ENABLED === "true"
+    && env.ASSISTANT_CHAT_DIGEST_ENABLED !== "false"
+    && typeof env.SUPABASE_SECRET_KEY === "string"
+    && env.SUPABASE_SECRET_KEY.length >= 32
+    && env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/,"") ===
+      "https://lrgthpvydwpfjkczxwur.supabase.co";
+}
 export async function notifyOwnerBotChatDigest(jobId,{env=process.env,fetchImpl=fetch}={}) {
-  if(!ownerBotNotificationReady(env))return "disabled";
+  if(!chatDigestReady(env))return "disabled";
   if(!REVIEW.test(jobId||""))return "invalid";
   try{
     const response=await fetchImpl(EDGE_URL,{
