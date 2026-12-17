@@ -10,7 +10,7 @@ const {homedir}=require("node:os");
 const {checkProductionProfile,PRODUCTION_PORT}=require("./assistant-production-profile-preflight.cjs");
 
 const PUBLIC_HASHES=Object.freeze({
-  "AGENTS.md":"4151c48a0effa07eec310707c84b40d8f9152fb3208ae6106cbe9ea6ea6ef",
+  "AGENTS.md":"4151c48a0effa07eec310707c84b40d8f9152fb3208ae6106cbe9a0ab46f31cb",
   "SOUL.md":"55ec705c2b96631318166188edc5ff06f67775f8b57652aacd7f0f81dd827a0b",
   "IDENTITY.md":"ced8affa7c47278aa53c31aa70a64b36faf2f6668c87a52f2f7365e9ea6ea6ef",
   "USER.md":"7cbfe2a1b2c32d34758495268cf74d89d1460d4429bdfd065bb73b1c0306b970",
