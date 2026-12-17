@@ -439,7 +439,12 @@ test("staff draft requires a deliberate action, preserves all text and pins publ
   assert.equal(form.props.initialBranch, "gangbyeon");
   assert.equal(form.props.reference.slug, "lenovo-case");
   assert.equal(form.props.reference.token, undefined);
-  assert.equal(form.props.initialSymptom, `Latest customer question\n${server.messages[0].content}\n\nLatest AI reply — review before submission\n${reply}`);
+  assert.match(form.props.initialSymptom, /희망 지점.*강변점/);
+  assert.ok(form.props.initialSymptom.includes("대화 전체 고객 질문"));
+  assert.ok(form.props.initialSymptom.includes(server.messages[0].content));
+  assert.ok(form.props.initialSymptom.includes("마지막 AI 답변"));
+  assert.ok(form.props.initialSymptom.includes(reply));
+  assert.equal(form.props.initialSymptom.includes("must-not-copy"), false);
   assert.ok(form.props.initialSymptom.length > 2000);
   assert.equal(form.props.reviewDraft, true);
   assert.equal(form.props.isDraftCurrent(), true);
