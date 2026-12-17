@@ -52,7 +52,7 @@ test('oversized updates never cause a Telegram send',async()=>{
 
 test('only verified owner reply to this bot exact inquiry notice is a candidate',()=>{
   const cfg = getOwnerBotConfig(env);
-  const note = (ownerId=7253123,originalText='🔔 AI Desk 담당자 확인 요청\\n접수번호: 100')=>({
+  const note = (ownerId=7253123,originalText='🔔 AI Desk 담당자 확인 요청\n접수번호: 100')=>({
     message:{
       chat:{id:ownerId,type:'private'},
       from:{id:ownerId,is_bot:false},
@@ -79,6 +79,6 @@ test('only verified owner reply to this bot exact inquiry notice is a candidate'
   assert.equal(parseOwnerReply(noReply,cfg),null);
   const tooLong=note();tooLong.message.text='답변'.repeat(1000);
   assert.equal(parseOwnerReply(tooLong,cfg),null);
-  const forgedControl=note();forgedControl.message.text='액정\\u0000교체';
+  const forgedControl=note();forgedControl.message.text='액정\u0000교체';
   assert.equal(parseOwnerReply(forgedControl,cfg),null);
 });
