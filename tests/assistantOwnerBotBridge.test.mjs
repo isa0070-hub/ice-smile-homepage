@@ -75,7 +75,7 @@ function syntheticStorage() {
   return {recorded,fetchImpl};
 }
 
-test("owner dispatch is off outside Preview; tokens and customer details never enter URL",async()=>{
+test("owner dispatch requires explicit production approval; never sends contact details",async()=>{
   const bad={VERCEL_ENV:"production",ASSISTANT_CHAT_ENABLED:"true",ASSISTANT_OWNER_REVIEW_ENABLED:"true",
     ASSISTANT_OWNER_BOT_DISPATCH_ENABLED:"true",NEXT_PUBLIC_SUPABASE_URL:env.SUPABASE_URL,SUPABASE_SECRET_KEY:key};
   assert.equal(ownerBotNotificationReady(bad),false);
@@ -85,6 +85,8 @@ test("owner dispatch is off outside Preview; tokens and customer details never e
   assert.equal(ownerBotNotificationReady({...bad,VERCEL_ENV:"preview",ASSISTANT_OWNER_BOT_DISPATCH_ENABLED:"false"}),false);
   const good={...bad,VERCEL_ENV:"preview"};
   assert.equal(ownerBotNotificationReady(good),true);
+  assert.equal(ownerBotNotificationReady({...bad,ASSISTANT_AI_DESK_PRODUCTION_ENABLED:"true"}),true);
+  assert.equal(ownerBotNotificationReady({...bad,ASSISTANT_AI_DESK_PRODUCTION_ENABLED:"false"}),false);
   const fetchImpl=async(url,options)=>{
     called++;
     assert.equal(url,"https://lrgthpvydwpfjkczxwur.supabase.co/functions/v1/aidesk-owner-bot");
