@@ -36,7 +36,8 @@ jobs:
             tests/agentInquiryFormClient.test.mjs \
             tests/assistantOwnerReviewHttp.test.mjs \
             tests/assistantTelegramOwnerReply.test.mjs \
-            tests/assistantTelegramTest.test.mjs
+            tests/assistantTelegramTest.test.mjs \
+            tests/aideskOwnerBot.test.mjs
       - name: Lint updated reply interface
         run: npx eslint src/components/AgentChat.jsx src/components/OwnerReviewReplies.jsx
       - name: Build website with offline fixture credentials
