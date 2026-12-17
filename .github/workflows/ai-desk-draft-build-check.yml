@@ -1,0 +1,35 @@
+name: AI Desk draft build check
+on:
+  push:
+    branches: ['codex/ai-assistant-intake-20261214']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'isa0070-hub/ice-smile-homepage'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321'
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'build-test-only-key'
+      SUPABASE_SECRET_KEY: 'build-test-only-key'
+      ASSISTANT_CHAT_ENABLED: 'false'
+      ASSISTANT_OWNER_REVIEW_ENABLED: 'false'
+      ASSISTANT_TELEGRAM_OWNER_REPLY_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - name: Install pinned dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Test Telegram synthetic alert contract
+        run: node --test tests/assistantTelegramTest.test.mjs
+      - name: Build website with offline fixture credentials
+        run: npm run build
