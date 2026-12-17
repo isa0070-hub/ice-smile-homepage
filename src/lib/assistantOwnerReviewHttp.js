@@ -20,7 +20,7 @@ function sameOrigin(request) {
   if (!origin) return true;
   try { return origin===new URL(request.url).origin; } catch { return false; }
 }
-export function createOwnerReviewHttp({store,enabled,authorizeAdmin}) {
+export function createOwnerReviewHttp({store,enabled,authorizeAdmin,notify=null}) {
   const invoke = async (action,payload) => {
     try {
       const v=await store(action,payload);
@@ -39,7 +39,24 @@ export function createOwnerReviewHttp({store,enabled,authorizeAdmin}) {
       try {body=await request.json();}catch{return fail(400,"invalid_request");}
       if (!body||Array.isArray(body)||typeof body!=="object"||Object.keys(body).sort().join(",")!=="replyId,sessionId,submissionToken"
         || !ID.test(body.replyId)||!ID.test(body.sessionId)||!ID.test(body.submissionToken)) return fail(400,"invalid_request");
-      return invoke("link",{replyId:body.replyId,sessionId:body.sessionId,submissionToken:body.submissionToken,tokenHash});
+      // The original room token and inquiry submission token must first be
+      // verified by the service-role SQL link. Only the resulting review ID is
+      // sent to the private owner notification bridge, never a room bearer.
+      try {
+        const linked=await store("link",{
+          replyId:body.replyId,sessionId:body.sessionId,
+          submissionToken:body.submissionToken,tokenHash,
+        });
+        if(linked?.ok!==true) {
+          return fail(linked?.code==="conflict"?409:linked?.code==="not_found"?404:503,
+            linked?.code==="conflict"?"conflict":linked?.code==="not_found"?"not_found":"backend_unavailable");
+        }
+        let botNotification="disabled";
+        if(typeof notify==="function"&&ID.test(linked.reviewId||"")) {
+          try {botNotification=await notify(linked.reviewId);}catch{botNotification="unconfirmed";}
+        }
+        return json({...linked,botNotification});
+      }catch{return fail(503,"backend_unavailable");}
     },
     async customerRead(request,id) {
       if (!enabled()) return fail(503,"not_configured");
