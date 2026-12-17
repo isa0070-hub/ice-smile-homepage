@@ -16,6 +16,8 @@ export default function OwnerReviewsPage() {
   const [telegramChecking,setTelegramChecking]=useState(false);
   const [telegramTestBusy,setTelegramTestBusy]=useState(false);
   const [telegramTestResult,setTelegramTestResult]=useState("");
+  const [dedicatedCheck,setDedicatedCheck]=useState(null);
+  const [dedicatedChecking,setDedicatedChecking]=useState(false);
   const inspectedAutomatically = useRef(false);
 
   async function refresh() {
@@ -37,8 +39,18 @@ export default function OwnerReviewsPage() {
     if (!inspectedAutomatically.current) {
       inspectedAutomatically.current = true;
       void inspectTelegram();
+      void inspectDedicatedBot();
     }
   },[]);
+  async function inspectDedicatedBot() {
+    setDedicatedChecking(true);
+    try {
+      const status=await adminFetch("/api/admin/assistant-chat/owner-bot-status");
+      setDedicatedCheck(status);
+    } catch {
+      setDedicatedCheck(null);
+    } finally {setDedicatedChecking(false);}
+  }
   async function inspectTelegram() {
     setTelegramChecking(true); setError("");
     try {
@@ -92,11 +104,26 @@ export default function OwnerReviewsPage() {
       <div className={styles.headerActions}>
         <button type="button" className={styles.primaryButton} disabled={busy} onClick={()=>void refresh()}>새로고침</button>
         <Link className={styles.secondaryButton} href="/admin/assistant-chat">AI 상담 내역</Link>
+        <button className={styles.secondaryButton} type="button" disabled={dedicatedChecking}
+          onClick={() => void inspectDedicatedBot()}>
+          {dedicatedChecking ? "전용 봇 조회 중…" : "새 AI Desk 전용 봇 상태 확인"}
+        </button>
         <button className={styles.secondaryButton} type="button" disabled={telegramChecking}
-          onClick={() => void inspectTelegram()}>{telegramChecking ? "텔레그램 상태 조회 중…" : "기존 텔레그램 수신 상태 확인"}</button>
+          onClick={() => void inspectTelegram()}>{telegramChecking ? "기존 텔레그램 상태 조회 중…" : "기존 텔레그램 수신 상태 확인"}</button>
       </div>
     </header>
     {error && <p className={styles.errorPanel} role="alert">{error}</p>}
+    {dedicatedCheck && <aside className={styles.countingNote} role="status">
+      <strong>새 AI Desk 전용 봇 (기존 접수 알림과 별도)</strong>
+      <p>미리보기: {dedicatedCheck.preview ? "예" : "아니오"}
+        {" · "}담당자 확인 연결: {dedicatedCheck.privateReviewEnabled ? "활성" : "비활성"}
+        {" · "}새 봇 자동 알림: {dedicatedCheck.dedicatedBotDispatchEnabled ? "설정 준비됨" : "비활성"}
+      </p>
+      <p>전용 봇 수신 서버: {dedicatedCheck.dedicatedBotConfigured===null?"확인 불가":dedicatedCheck.dedicatedBotConfigured?"인증 구성됨":"미설정"}
+        {" · "}담당자 계정: {dedicatedCheck.ownerIdentityBound===null?"확인 불가":dedicatedCheck.ownerIdentityBound?"연결":"미등록"}
+      </p>
+      <p className={styles.caption}>새 봇의 설정 상태만 읽어와. 실제 고객 문의 발송이나 답변 반환은 동의된 접수와 별도 왕복 검증 후 확인해야 해. 기존 텔레그램 설정은 변경하지 않아.</p>
+    </aside>}
     {telegramChecking && !telegramCheck && <p role="status">기존 텔레그램 수신 상태를 읽기 전용으로 확인 중이야.</p>}
     {telegramCheck && <aside className={styles.countingNote} role="status">
       <strong>텔레그램 답장 연동 사전점검 (읽기 전용)</strong>
