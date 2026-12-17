@@ -124,11 +124,19 @@ export function createOwnerBotHandler({env,fetchImpl=fetch,bridge=null}) {
       if(!serviceKey)return json(403,{ok:false,code:'forbidden'});
       if(!cfg.ownerId)return json(503,{ok:false,code:'owner_unbound'});
       const payload=await readSmallJson(request);
-      if(!payload||typeof payload!=='object'||Array.isArray(payload)||
-          Object.keys(payload).sort().join(',')!=='kind,reviewId'||
-          payload.kind!=='notify'||typeof payload.reviewId!=='string')return json(400,{ok:false});
+      if(!payload||typeof payload!=='object'||Array.isArray(payload))
+        return json(400,{ok:false});
+      const isReview=payload.kind==='notify' &&
+        Object.keys(payload).sort().join(',')==='kind,reviewId' &&
+        typeof payload.reviewId==='string';
+      const isDigest=payload.kind==='chat_digest' &&
+        Object.keys(payload).sort().join(',')==='jobId,kind' &&
+        typeof payload.jobId==='string';
+      if(!isReview&&!isDigest)return json(400,{ok:false});
       try{
-        const dispatched=await bridge.notify({reviewId:payload.reviewId,cfg,apiKey:serviceKey});
+        const dispatched=isReview
+          ? await bridge.notify({reviewId:payload.reviewId,cfg,apiKey:serviceKey})
+          : await bridge.notifyDigest?.({jobId:payload.jobId,cfg,apiKey:serviceKey});
         if(dispatched?.ok===true)return json(200,{ok:true,status:dispatched.status});
         return json(503,{ok:false,code:'notification_unconfirmed'});
       }catch{return json(503,{ok:false,code:'notification_unconfirmed'});}
