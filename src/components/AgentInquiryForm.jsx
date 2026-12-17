@@ -77,7 +77,9 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
       });
       const result = await response.json().catch(() => null);
       if (!response.ok || result?.ok !== true) throw new Error("Review connection could not be confirmed.");
-      setLinkStatus("linked");
+      setLinkStatus(result.botNotification === "sent" ? "linked_notified"
+        : result.botNotification === "already_reserved" ? "linked"
+        : "linked_unconfirmed");
       onReviewLinked?.();
     } catch {
       setLinkStatus("unconfirmed");
@@ -177,8 +179,12 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
       <p><strong>Preferred visit/intake branch:</strong> {feedback.branch}. This is a request, not a confirmed visit appointment.</p>
       <p>The address is recorded with your inquiry. Staff review is pending; no email has been sent by this form.</p>
       {reviewLink && <div role="status">
-        <p>{linkStatus === "linked"
-          ? "The staff review is linked to this private website chat. Check for an approved staff answer in the chat."
+        <p>{linkStatus === "linked_notified"
+          ? "This inquiry is linked to the private chat. Telegram accepted the owner notice request, but delivery and customer reading are separate checks. Check here for staff answers."
+          : linkStatus === "linked"
+          ? "The staff review is linked to this private chat. A duplicate owner alert was prevented; check for an approved answer here."
+          : linkStatus === "linked_unconfirmed"
+          ? "The inquiry is linked to this private chat, but delivery to the dedicated owner bot is not confirmed. The shop can still see the review in its administrator page."
           : linkStatus === "linking" ? "Connecting this saved inquiry to the private chat…"
             : linkStatus === "unconfirmed" ? "The inquiry was saved, but the private chat reply link was not confirmed. Your inquiry has not been lost."
               : "The inquiry is saved. Private chat answer linkage is pending."}</p>
