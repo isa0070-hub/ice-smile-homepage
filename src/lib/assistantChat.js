@@ -1,3 +1,4 @@
+import { paidModelUseApproved } from "./assistantBillingMode.js";
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 
@@ -130,6 +131,7 @@ function configurationState(env) {
   // Keep the existing activation predicates in one place. URL/key presence is
   // not a claim that the database connection or credentials have been tested.
   const requirements = {
+    ASSISTANT_PAID_MODEL_USAGE_APPROVED: paidModelUseApproved(env),
     ASSISTANT_CHAT_ENABLED: env.ASSISTANT_CHAT_ENABLED === "true"
       && (env.VERCEL_ENV !== "production" || env.ASSISTANT_AI_DESK_PRODUCTION_ENABLED === "true"),
     ASSISTANT_CHAT_WORKER_TOKEN: TOKEN.test(env.ASSISTANT_CHAT_WORKER_TOKEN || ""),
@@ -137,7 +139,8 @@ function configurationState(env) {
     SUPABASE_SECRET_KEY: Boolean(env.SUPABASE_SECRET_KEY),
   };
   return {
-    configured: requirements.ASSISTANT_CHAT_ENABLED && requirements.ASSISTANT_CHAT_WORKER_TOKEN,
+    configured: requirements.ASSISTANT_PAID_MODEL_USAGE_APPROVED
+      && requirements.ASSISTANT_CHAT_ENABLED && requirements.ASSISTANT_CHAT_WORKER_TOKEN,
     storageConfigured: requirements.NEXT_PUBLIC_SUPABASE_URL && requirements.SUPABASE_SECRET_KEY,
     missingOrInvalid: Object.keys(requirements).filter((name) => !requirements[name]),
   };
