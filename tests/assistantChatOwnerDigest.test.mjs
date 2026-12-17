@@ -120,7 +120,7 @@ test("unresolved AI Desk digest asks shop owner a sanitized business question, n
     const data=JSON.parse(options.body);
     if(url.includes("/rpc/"))return {ok:true,json:async()=>data.p_action==="reserve"?
       {ok:true,status:"reserved",branch:"강변점",device:"레노버",
-       issue:"화면/액정",outcome:"매장 확인 필요",
+       issue:"화면/액정",modelFamily:"ThinkPad X1 Carbon 14세대",outcome:"매장 확인 필요",
        questions:["비용","부품/재고","소요 시간"],turn:1,
        customerName:"홍길동",phone:"010-1111-2222",question:"개인 비밀번호 abc@def.com"}
       :{ok:true,status:"sent"}};
@@ -130,7 +130,7 @@ test("unresolved AI Desk digest asks shop owner a sanitized business question, n
   const answer=await createOwnerBotHandler({env,bridge})(request());
   assert.equal(answer.status,200);
   assert.match(text,/^❓ \[AI Desk 사장님 확인 요청\]/);
-  assert.match(text,/강변점 · 레노버 · 화면\/액정 관련 비용, 부품\/재고, 소요 시간/);
+  assert.match(text,/강변점 · 레노버 · ThinkPad X1 Carbon 14세대 · 화면\/액정 관련 비용, 부품\/재고, 소요 시간 항목을/);
   assert.match(text,/답장\(Reply\)/);
   assert.match(text,/고객에게 자동 전달되지 않습니다/);
   for(const secret of ["홍길동","010-1111-2222","abc@def.com"])assert.equal(text.includes(secret),false);
