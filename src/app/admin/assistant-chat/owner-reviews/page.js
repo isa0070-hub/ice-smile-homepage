@@ -62,7 +62,7 @@ export default function OwnerReviewsPage() {
     } finally { setTelegramChecking(false); }
   }
   async function sendTelegramTest() {
-    if (!window.confirm("기존 텔레그램 업무방에 AI Desk 테스트 문의 1건을 실제 전송할까? 고객 접수·연락처·DB 기록은 만들지 않아.")) return;
+    if (!window.confirm("기존 접수 알림 봇으로만 시험 메시지를 1건 보낼까? 새 AI Desk 전용 봇에는 전송되지 않으며, 고객 접수·연락처·DB 기록은 만들지 않아.")) return;
     setTelegramTestBusy(true); setTelegramTestResult(""); setError("");
     try {
       const response = await adminFetch("/api/admin/assistant-chat/telegram-test", {
@@ -71,7 +71,7 @@ export default function OwnerReviewsPage() {
         body: "{}",
       });
       if (response.telegramAccepted !== true) throw new Error("텔레그램 발송 승인 결과를 확인하지 못했어.");
-      setTelegramTestResult("텔레그램 API에서 테스트 메시지 전송을 수락했어. 기존 업무방에 실제 도착했는지 확인해 줘.");
+      setTelegramTestResult("기존 접수 알림 봇으로 테스트 메시지 전송이 수락됐어. 새 AI Desk 전용 봇 시험은 해당 봇의 1:1 채팅에서 /test로 진행해.");
     } catch (error) {
       setError(error?.message || "텔레그램 테스트 문의를 보내지 못했어.");
     } finally {
@@ -141,9 +141,9 @@ export default function OwnerReviewsPage() {
       {telegramCheck.preview && <div>
         <button className={styles.secondaryButton} type="button" disabled={telegramTestBusy||busy}
           onClick={() => void sendTelegramTest()}>
-          {telegramTestBusy ? "텔레그램 테스트 발송 중…" : "AI Desk 테스트 문의 텔레그램 발송"}
+          {telegramTestBusy ? "텔레그램 테스트 발송 중…" : "기존 접수 알림 봇 테스트 발송"}
         </button>
-        <p className={styles.caption}>관리자 확인 후 기존 텔레그램 업무방에 테스트 메시지 1건만 보내. 실제 고객 접수·고객 정보·DB 기록·웹훅·답장 연결은 변경하지 않아.</p>
+        <p className={styles.caption}>이 버튼은 기존 접수 알림 봇 전용이야. 새 AI Desk 전용 봇에는 보내지 않아. 신규 봇 자체 왕복은 @ismileagain_aidesk_bot의 /test, 고객 상담 연결 시험은 동의한 AI Desk 문의 접수 후에 진행해.</p>
       </div>}
       {telegramTestResult && <p role="status">{telegramTestResult}</p>}
     </aside>}
