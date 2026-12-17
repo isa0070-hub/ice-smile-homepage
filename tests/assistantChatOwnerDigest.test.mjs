@@ -27,7 +27,7 @@ test("server only sends job ID, never customer or AI content, and never in produ
   let calls=0;
   assert.equal(await notifyOwnerBotChatDigest(jobId,{env:{...e,VERCEL_ENV:"production"},
       fetchImpl:()=>{calls++;throw Error("not allowed");}}),"disabled");
-  assert.equal(await notifyOwnerBotChatDigest(jobId,{env:{...e,ASSISTANT_OWNER_BOT_DISPATCH_ENABLED:"false"},
+  assert.equal(await notifyOwnerBotChatDigest(jobId,{env:{...e,ASSISTANT_CHAT_DIGEST_ENABLED:"false"},
       fetchImpl:()=>{calls++;throw Error("not allowed");}}),"disabled");
   assert.equal(calls,0);
   const result=await notifyOwnerBotChatDigest(jobId,{env:e,
