@@ -40,5 +40,7 @@ jobs:
             tests/aideskOwnerBot.test.mjs
       - name: Lint updated reply interface
         run: npx eslint src/components/AgentChat.jsx src/components/OwnerReviewReplies.jsx
+      - name: Check new bot macOS setup helper syntax (do not execute)
+        run: node --check scripts/assistant-connect-owner-telegram-webhook.cjs
       - name: Build website with offline fixture credentials
         run: npm run build
