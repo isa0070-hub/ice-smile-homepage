@@ -1,3 +1,4 @@
+import { paidModelUseApproved } from "./assistantBillingMode.js";
 // Server-side bridge to the independent owner bot. Production remains closed
 // until an explicit production launch flag is enabled after live acceptance.
 // This code never runs in a client or touches the original Telegram bot.
@@ -7,6 +8,7 @@ const EDGE_URL = "https://lrgthpvydwpfjkczxwur.supabase.co/functions/v1/aidesk-o
 export function assistantLaunchAllowed(env=process.env) {
   if (env.VERCEL_ENV === "preview") return true;
   return env.VERCEL_ENV === "production"
+    && paidModelUseApproved(env)
     && env.ASSISTANT_AI_DESK_PRODUCTION_ENABLED === "true";
 }
 export function ownerBotNotificationReady(env=process.env) {
