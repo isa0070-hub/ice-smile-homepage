@@ -11,7 +11,7 @@ export const runtime = "nodejs";
 export async function GET(request) {
   const connection = await (await assistantChat.status(request)).json();
   const available = connection.available === true;
-  const staffAnswerReturnEnabled=process.env.VERCEL_ENV==="preview" && ownerReviewEnabled();
+  const staffAnswerReturnEnabled=ownerReviewEnabled();
   const dedicatedBotDispatchEnabled=ownerBotNotificationReady();
   const operationalDigestEnabled=chatDigestReady();
   return Response.json({
