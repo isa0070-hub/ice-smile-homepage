@@ -14,7 +14,7 @@ export async function GET(request) {
   const staffAnswerReturnEnabled=process.env.VERCEL_ENV==="preview" && ownerReviewEnabled();
   const dedicatedBotDispatchEnabled=ownerBotNotificationReady();
   return Response.json({
-    version: "2026-12-15.2",
+    version: "2026-12-17.3",
     organization: "아이스마일어게인",
     language: "ko",
     url: "https://www.ismileagain.co.kr/assistant",
@@ -32,6 +32,16 @@ export async function GET(request) {
       input: "text_only",
       reply_destination: "same_private_session",
       customer_contact_details_required: false,
+      owner_automatic_outcome_digest: {
+        available: dedicatedBotDispatchEnabled,
+        trigger: "after each completed AI reply in a newly consented private session",
+        destination: "shop owner dedicated Telegram bot (operational report, not a customer ticket)",
+        fields: ["selected_branch_category","device_category","symptom_category","AI_outcome_label","inquiry_topic_labels","turn_count"],
+        excluded_fields: ["customer_name","phone","email","raw_customer_or_AI_messages","exact_model_code","session_identifier","session_token"],
+        customer_reply_requested: false,
+        owner_reply_to_digest_reaches_customer: false,
+        enabled_only_after_privacy_notice_cutover: true,
+      },
       contact_consent_required_only_for_separate_staff_inquiry: true,
       declined_contact_follow_up: "If the answer resolves the question, close with a simple thank-you and no further request. If a specific question remains unverified and contact/Telegram consent is declined, do not create a staff inquiry or alert. During verified branch business hours with enough time before closing, invite the customer or authorized AI assistant to ask again in about ONE HOUR. Outside business hours, near closing, during breaks or when opening cannot be verified, invite them to ask again during the selected branch's posted hours. This is not an answer guarantee, and no automatic reminder is sent.",
       requires_customer_authorization_and_privacy_consent: true,
