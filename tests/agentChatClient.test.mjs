@@ -450,9 +450,13 @@ test("staff draft requires a deliberate action, preserves all text and pins publ
   assert.equal(form.props.isDraftCurrent(), true);
   assert.equal(form.props.reply_to_email, undefined);
   assert.equal(form.props.phone, undefined);
-  const transmittedProps = { ...form.props, isDraftCurrent: undefined };
-  assert.equal(JSON.stringify(transmittedProps).includes(TEST_TOKEN), false);
-  assert.equal(JSON.stringify(transmittedProps).includes(server.session.id), false);
+  // The private room bearer belongs only to the guarded review-link callback,
+  // never to the display fields, reference or text sent as an inquiry.
+  assert.equal(form.props.reviewLink.token, TEST_TOKEN);
+  assert.equal(form.props.reviewLink.sessionId, server.session.id);
+  const { reviewLink, ...publicProps } = form.props;
+  assert.equal(JSON.stringify({ ...publicProps, isDraftCurrent: undefined }).includes(TEST_TOKEN), false);
+  assert.equal(JSON.stringify({ ...publicProps, isDraftCurrent: undefined }).includes(server.session.id), false);
   assert.equal(harness.stored.get(STORAGE_KEY).includes(reply), false);
 });
 
