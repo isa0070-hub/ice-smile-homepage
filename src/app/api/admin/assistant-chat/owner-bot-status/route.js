@@ -26,6 +26,9 @@ export async function GET(request) {
     preview:process.env.VERCEL_ENV==="preview",
     privateReviewEnabled:ownerReviewEnabled(),
     dedicatedBotDispatchEnabled:ownerBotNotificationReady(),
+    // Operational summaries share the same Preview-only owner bot guard,
+    // but are not consented customer contact or staff-review requests.
+    operationalDigestReady:ownerBotNotificationReady(),
     dedicatedBotConfigured:botConfigured,
     ownerIdentityBound:ownerBound,
     legacyInquiryBotUntouched:true,
