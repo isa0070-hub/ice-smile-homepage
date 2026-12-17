@@ -85,7 +85,7 @@ test("owner dispatch requires explicit production approval; never sends contact 
   assert.equal(ownerBotNotificationReady({...bad,VERCEL_ENV:"preview",ASSISTANT_OWNER_BOT_DISPATCH_ENABLED:"false"}),false);
   const good={...bad,VERCEL_ENV:"preview"};
   assert.equal(ownerBotNotificationReady(good),true);
-  assert.equal(ownerBotNotificationReady({...bad,ASSISTANT_AI_DESK_PRODUCTION_ENABLED:"true"}),true);
+  assert.equal(ownerBotNotificationReady({...bad,ASSISTANT_AI_DESK_PRODUCTION_ENABLED:"true",ASSISTANT_PAID_MODEL_USAGE_APPROVED:"true"}),true);
   assert.equal(ownerBotNotificationReady({...bad,ASSISTANT_AI_DESK_PRODUCTION_ENABLED:"false"}),false);
   const fetchImpl=async(url,options)=>{
     called++;
