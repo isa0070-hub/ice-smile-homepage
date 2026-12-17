@@ -21,7 +21,7 @@ test('never sends while unconfigured',async()=>{
 });
 test('rejects wrong webhook secret and all non-owner updates',async()=>{
   let calls=0;const h=createOwnerBotHandler({env,fetchImpl:()=>{calls++;throw Error();}});
-  assert.equal((await h(request(update(),'wrong')).status),403);
+  assert.equal((await h(request(update(),'wrong'))).status,403);
   for(const body of [update(8888888),update(7253123,'hi'),update(7253123,'/start','group'),{edited_message:update().message}])
     assert.equal((await h(request(body))).status,200);
   assert.equal(calls,0);
