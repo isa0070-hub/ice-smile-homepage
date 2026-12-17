@@ -3,7 +3,7 @@ import { branchSeo, branchSlugs } from "@/lib/branchSeo";
 import { ASSISTANT_EMAIL } from "@/lib/assistantContact";
 import { assistantChat } from "@/lib/assistantChatServer";
 import { ownerReviewEnabled } from "@/lib/assistantOwnerReviewServer";
-import { ownerBotNotificationReady } from "@/lib/assistantOwnerBotNotify";
+import { ownerBotNotificationReady,chatDigestReady } from "@/lib/assistantOwnerBotNotify";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -13,6 +13,7 @@ export async function GET(request) {
   const available = connection.available === true;
   const staffAnswerReturnEnabled=process.env.VERCEL_ENV==="preview" && ownerReviewEnabled();
   const dedicatedBotDispatchEnabled=ownerBotNotificationReady();
+  const operationalDigestEnabled=chatDigestReady();
   return Response.json({
     version: "2026-12-17.3",
     organization: "아이스마일어게인",
@@ -33,7 +34,7 @@ export async function GET(request) {
       reply_destination: "same_private_session",
       customer_contact_details_required: false,
       owner_automatic_outcome_digest: {
-        available: dedicatedBotDispatchEnabled,
+        available: operationalDigestEnabled,
         trigger: "after each completed AI reply in a newly consented private session",
         destination: "shop owner dedicated Telegram bot (operational report, not a customer ticket)",
         fields: ["selected_branch_category","device_category","symptom_category","AI_outcome_label","inquiry_topic_labels","turn_count"],
