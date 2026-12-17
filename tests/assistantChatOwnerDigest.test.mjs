@@ -51,7 +51,7 @@ test("new bot forwards only fixed labels and no chat text or phone/email",async(
       if(body.p_action==="reserve"){
         payload=state?{ok:true,status:"already_reserved"}:{
           ok:true,status:"reserved",branch:"강변점",device:"레노버",
-          issue:"화면/액정",outcome:"매장 확인 필요",questions:["비용","부품/재고"],
+          issue:"화면/액정",modelFamily:"ThinkPad X1 Carbon 14세대",outcome:"매장 확인 필요",questions:["비용","부품/재고"],
           turn:2,
           customerText:"홍길동 010-1212-3434 hello@example.com",
           sessionId:"should-never-be-sent",
@@ -77,6 +77,7 @@ test("new bot forwards only fixed labels and no chat text or phone/email",async(
   const notice=sent[0].text;
   assert.match(notice,/레노버/);
   assert.match(notice,/화면\/액정/);
+  assert.match(notice,/공개 모델·세대: ThinkPad X1 Carbon 14세대/);
   assert.match(notice,/AI 처리: 매장 확인 필요/);
   assert.match(notice,/누적: 2건/);
   for(const forbidden of ["홍길동","010-1212-3434","hello@example.com","should-never-be-sent"]){
@@ -93,12 +94,13 @@ test("unrecognized server-generated labels are never forwarded into Telegram",as
   const bridge=makeOwnerBotBridge({env,fetchImpl:async(url,options)=>{
     const b=JSON.parse(options.body);
     if(url.includes("/rpc/"))return {ok:true,json:async()=>b.p_action==="reserve"
-      ? {ok:true,status:"reserved",branch:"홍길동/서울 010-1111-2222",device:"SECRET",issue:"hello@example.com",outcome:"PII",questions:["email@example.com"],turn:9999}
+      ? {ok:true,status:"reserved",branch:"홍길동/서울 010-1111-2222",device:"SECRET",modelFamily:"홍길동 010-1111-2222",issue:"hello@example.com",outcome:"PII",questions:["email@example.com"],turn:9999}
       : {ok:true,status:"sent"}};
     sent.push(b.text);return {ok:true,json:async()=>({ok:true,result:{message_id:23}})};
   }});
   assert.equal((await createOwnerBotHandler({env,bridge})(request())).status,200);
   assert.equal(sent.length,1);
+  assert.match(sent[0],/공개 모델·세대: 미확인/);
   for(const secret of ["홍길동","010-1111-2222","hello@example.com","SECRET","PII","email@example.com"]){
     assert.equal(sent[0].includes(secret),false);
   }
