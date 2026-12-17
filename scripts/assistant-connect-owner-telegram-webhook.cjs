@@ -24,13 +24,36 @@ function enter(message) {
 const clipboard = () => execFileSync("/usr/bin/pbpaste", { encoding: "utf8", timeout: 4000 }).trim();
 const copy = (s) => execFileSync("/usr/bin/pbcopy", { input: s, timeout: 4000 });
 
+// Use macOS system curl, not Node fetch. Older shop Macs can have a Node TLS,
+// proxy, or DNS mismatch even when Safari and the system certificate store work.
+// Credentials stay in curl's stdin configuration, never the process arguments.
+function curlJson(url, payload, additionalHeaders = {}, phase = "네트워크") {
+  const quoted = (value) => '"' + String(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r/g, "\\r").replace(/\n/g, "\\n") + '"';
+  const config = [
+    "url = " + quoted(url),
+    'request = "POST"',
+    'header = "Content-Type: application/json"',
+    ...Object.entries(additionalHeaders).map(([name, value]) => "header = " + quoted(name + ": " + value)),
+    "data = " + quoted(JSON.stringify(payload)),
+  ].join("\n") + "\n";
+  let output;
+  try {
+    output = execFileSync("/usr/bin/curl", [
+      "--silent", "--show-error", "--connect-timeout", "8",
+      "--max-time", "15", "--proto", "=https", "--config", "-",
+    ], {
+      input: config, encoding: "utf8", timeout: 20000, maxBuffer: 65536,
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+  } catch {
+    throw new Error(phase + " 연결에 실패했어 (DNS/TLS/프록시/방화벽 가능). 웹훅 설정은 진행하지 않았어.");
+  }
+  try { return JSON.parse(output); }
+  catch { throw new Error(phase + " 응답을 JSON으로 확인하지 못했어. 웹훅 설정은 진행하지 않았어."); }
+}
 async function telegram(token, method, payload) {
-  const response = await fetch("https://api.telegram.org/bot" + token + "/" + method, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload || {}), signal: AbortSignal.timeout(10000),
-  });
-  const body = await response.json().catch(() => null);
-  if (!response.ok || body?.ok !== true) throw new Error("Telegram " + method + " 요청 실패");
+  const body = curlJson("https://api.telegram.org/bot" + token + "/" + method, payload || {}, {}, "Telegram " + method);
+  if (body?.ok !== true) throw new Error("Telegram " + method + " 요청 실패 (토큰 또는 API 응답 확인 필요)");
   return body.result;
 }
 
@@ -51,16 +74,10 @@ async function main() {
   enter("Supabase Edge Function Secrets에서 AI_DESK_OWNER_WEBHOOK_SECRET 값을 방금 클립보드 내용으로 [교체 저장]해. 기존 접수 봇의 비밀값은 절대 수정하지 마.");
 
   // Verify the server is using THIS secret before telling Telegram to send updates.
-  const verify = await fetch(WEBHOOK, {
-    method: "POST", headers: {
-      "Content-Type": "application/json",
-      "X-Telegram-Bot-Api-Secret-Token": secret,
-    },
-    body: JSON.stringify({ update_id: 0 }),
-    signal: AbortSignal.timeout(10000),
-  });
-  const verified = await verify.json().catch(() => null);
-  if (verify.status !== 200 || verified?.ok !== true) throw new Error("Supabase에 새 보안 암호가 아직 적용되지 않았어. 웹훅 등록은 하지 않았어.");
+  const verified = curlJson(WEBHOOK, { update_id: 0 }, {
+    "X-Telegram-Bot-Api-Secret-Token": secret,
+  }, "Supabase 신규 봇 웹훅");
+  if (verified?.ok !== true) throw new Error("Supabase에 새 보안 암호가 아직 적용되지 않았어. 웹훅 등록은 하지 않았어.");
   print("✅ Supabase 새 봇 보안 암호 일치 확인\n");
 
   const installed = await telegram(token, "setWebhook", {
