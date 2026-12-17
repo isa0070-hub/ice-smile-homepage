@@ -179,6 +179,6 @@ test("verified owner Telegram Reply to anonymized question saves internal note o
   const forged={...update,message:{...update.message,
     reply_to_message:{...update.message.reply_to_message,from:{id:12121212,is_bot:true}}}};
   assert.equal(parseOwnerDigestReply(forged,{ownerId:"81234567",botId:"12345678"}),null);
-  const invalid={...update,message:{...update.message,text:"abc\\u0000def"}};
+  const invalid={...update,message:{...update.message,text:"abc"+String.fromCharCode(0)+"def"}};
   assert.equal(parseOwnerDigestReply(invalid,{ownerId:"81234567",botId:"12345678"}),null);
 });
