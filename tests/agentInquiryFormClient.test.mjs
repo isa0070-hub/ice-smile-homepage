@@ -214,3 +214,17 @@ test("no chat branch requires an explicit final selection before staff submissio
   assert.equal(h.submissions[0].payload.preferred_branch, "신도림점");
   assert.ok(h.text().includes("RECEIPT CONFIRMED"));
 });
+
+test("declining delegated contact consent never submits a staff inquiry or creates an automatic reminder",async()=>{
+  const h=formHarness({reviewDraft:true,initialBranch:"gangbyeon",initialSymptom:"Please confirm the parts cost."});
+  await h.flush();
+  const decline=h.find(node=>node.type==="button" && h.text(node).includes("Decline contact sharing"));
+  assert.ok(decline,"non-consenting customers must have a distinct safe path");
+  decline.props.onClick();
+  await h.flush();
+  assert.equal(h.submissions.length,0);
+  assert.ok(h.text().includes("No staff inquiry has been submitted"));
+  assert.ok(h.text().includes("No automatic reminder will be sent"));
+  assert.equal(h.field("privacy_consent").props.checked,false);
+  assert.equal(h.field("telegram_consent").props.checked,false);
+});
