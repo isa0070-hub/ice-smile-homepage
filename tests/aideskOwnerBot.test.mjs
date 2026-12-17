@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createOwnerBotHandler,getOwnerBotConfig,parseStartMessage,parseOwnerReply} from '../supabase/functions/aidesk-owner-bot/core.mjs';
+import {createOwnerBotHandler,getOwnerBotConfig,parseStartMessage,parseOwnerReply,parseOwnerSmokeCommand,parseOwnerSmokeReply,OWNER_SMOKE_PROMPT,OWNER_SMOKE_ACK} from '../supabase/functions/aidesk-owner-bot/core.mjs';
 const env={
   AI_DESK_OWNER_BOT_ENABLED:'true',
   AI_DESK_OWNER_BOT_TOKEN:'12345678:'+'x'.repeat(35),
@@ -81,4 +81,65 @@ test('only verified owner reply to this bot exact inquiry notice is a candidate'
   assert.equal(parseOwnerReply(tooLong,cfg),null);
   const forgedControl=note();forgedControl.message.text='액정\u0000교체';
   assert.equal(parseOwnerReply(forgedControl,cfg),null);
+});
+
+test('owner-only /test command produces a clearly isolated synthetic Telegram message', async()=>{
+  const requests=[];
+  const handler=createOwnerBotHandler({env,fetchImpl:async(url,options)=>{
+    requests.push({url,body:JSON.parse(options.body)});
+    return {ok:true,json:async()=>({ok:true,result:{message_id:42}})};
+  }});
+  const testMessage=update(7253123,'/test');
+  assert.deepEqual(parseOwnerSmokeCommand(testMessage,getOwnerBotConfig(env)),{chatId:'7253123',replyTo:12});
+  const sent=await handler(request(testMessage));
+  assert.equal(sent.status,200);
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].body.chat_id,'7253123');
+  assert.equal(requests[0].body.text,OWNER_SMOKE_PROMPT);
+  assert.equal(requests[0].body.reply_parameters.message_id,12);
+  assert.equal(requests[0].body.protect_content,true);
+  assert.match(requests[0].body.text,/실제 고객 문의가 아닌 연결 검증/);
+});
+test('the bound owner reply-to exact test message is acknowledged, without DB or customer data',async()=>{
+  const sent=[];
+  const handler=createOwnerBotHandler({env,fetchImpl:async(_,options)=>{
+    sent.push(JSON.parse(options.body));return {ok:true,json:async()=>({ok:true})};
+  }});
+  const message=update(7253123,'테스트 답변 확인');
+  message.message.message_id=22;
+  message.message.reply_to_message={
+    message_id:20,chat:{type:'private',id:7253123},
+    from:{is_bot:true,id:12345678},text:OWNER_SMOKE_PROMPT,
+  };
+  assert.deepEqual(parseOwnerSmokeReply(message,getOwnerBotConfig(env)),{chatId:'7253123',replyTo:22});
+  assert.equal((await handler(request(message))).status,200);
+  assert.equal(sent.length,1);
+  assert.equal(sent[0].text,OWNER_SMOKE_ACK);
+  assert.equal(sent[0].reply_parameters.message_id,22);
+  assert.ok(sent[0].text.includes('반영하지 않았'));
+});
+test('rejects unauthorized, forged, unrelated and unsafely formatted test messages',async()=>{
+  let outgoing=0;
+  const handler=createOwnerBotHandler({env,fetchImpl:()=>{outgoing++;return {ok:true,json:async()=>({ok:true})}}});
+  const wrongOwner=update(7777777,'/test');
+  const group=update(7253123,'/test','group');
+  const arbitrary=update(7253123,'테스트 답변 확인');
+  const forged=update(7253123,'테스트 답변 확인');
+  forged.message.message_id=22;
+  forged.message.reply_to_message={message_id:20,chat:{id:7253123,type:'private'},from:{id:54321,is_bot:true},text:OWNER_SMOKE_PROMPT};
+  const wrongOrigin=update(7253123,'테스트 답변 확인');
+  wrongOrigin.message.message_id=22;
+  wrongOrigin.message.reply_to_message={message_id:20,chat:{id:7253123,type:'private'},from:{id:12345678,is_bot:true},text:'기존 고객 문의'};
+  const wrongReply=update(7253123,'단순 답변');
+  wrongReply.message.message_id=22;
+  wrongReply.message.reply_to_message={message_id:20,chat:{id:7253123,type:'private'},from:{id:12345678,is_bot:true},text:OWNER_SMOKE_PROMPT};
+  for (const bad of [wrongOwner,group,arbitrary,forged,wrongOrigin,wrongReply]) {
+    assert.equal((await handler(request(bad))).status,200);
+  }
+  assert.equal(outgoing,0);
+  const unbound=createOwnerBotHandler({env:{...env,AI_DESK_OWNER_TELEGRAM_USER_ID:''},fetchImpl:()=>{outgoing++;return {ok:true,json:async()=>({ok:true})}}});
+  assert.equal((await unbound(request(update(7253123,'/test')))).status,200);
+  assert.equal(outgoing,0);
+  assert.equal((await handler(request(update(7253123,'/test'),'incorrect-secret'))).status,403);
+  assert.equal(outgoing,0);
 });

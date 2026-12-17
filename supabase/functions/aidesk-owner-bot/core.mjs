@@ -58,6 +58,43 @@ export function parseOwnerReply(update, cfg) {
   };
 }
 
+
+export const OWNER_SMOKE_PROMPT = "🧪 [AI Desk 왕복 테스트]\\n실제 고객 문의가 아닌 연결 검증 메시지입니다.\\n이 메시지를 길게 눌러 '답장'을 선택하고 아래 문구를 정확히 보내 주세요.\\n테스트 답변 확인\\n이 테스트는 고객 상담·접수·담당자 답변 DB에 기록되지 않습니다.";
+export const OWNER_SMOKE_ACK = "✅ [AI Desk 왕복 테스트 성공]\\n사장님 계정의 답장을 새 봇이 정상적으로 수신했어.\\n보낸 문구: 테스트 답변 확인\\n실제 고객 상담방과 접수 DB에는 반영하지 않았어.";
+
+// A deliberate owner-only test command. This function does not open a customer
+// inquiry, consume a queue item or grant access to any other Telegram identity.
+export function parseOwnerSmokeCommand(update, cfg) {
+  const m=update?.message;
+  if(!cfg?.ownerId || !m || m.from?.is_bot!==false ||
+     m.sender_chat || m.forward_origin || m.is_automatic_forward ||
+     m.chat?.type!=='private' ||
+     String(m.from?.id??'')!==cfg.ownerId ||
+     String(m.chat?.id??'')!==cfg.ownerId ||
+     !Number.isSafeInteger(m.message_id)||m.message_id<=0 ||
+     typeof m.text!=='string' ||
+     !/^\\/test(?:@ismileagain_aidesk_bot)?$/i.test(m.text)) return null;
+  return {chatId:cfg.ownerId,replyTo:m.message_id};
+}
+
+// This tests Telegram's reply-to binding only; customer replies are handled
+// by a separate gated workflow that is not activated by /test.
+export function parseOwnerSmokeReply(update,cfg) {
+  const m=update?.message,original=m?.reply_to_message;
+  if(!cfg?.ownerId||!m||!original||m.from?.is_bot!==false||
+     m.sender_chat||m.forward_origin||m.is_automatic_forward||
+     m.chat?.type!=='private'||String(m.from?.id??'')!==cfg.ownerId||
+     String(m.chat?.id??'')!==cfg.ownerId||
+     String(original.chat?.id??'')!==cfg.ownerId||
+     original.from?.is_bot!==true||
+     String(original.from?.id??'')!==cfg.botId||
+     !Number.isSafeInteger(m.message_id)||!Number.isSafeInteger(original.message_id)||
+     original.message_id<=0||m.message_id<=original.message_id||
+     original.text!==OWNER_SMOKE_PROMPT ||
+     m.text!=='테스트 답변 확인')return null;
+  return {chatId:cfg.ownerId,replyTo:m.message_id};
+}
+
 async function readSmallJson(request) {
   if(Number(request.headers.get('content-length')||0)>MAX_BYTES)return null;
   if(request.headers.get('content-type')?.split(';')[0]!=='application/json'||!request.body)return null;
@@ -84,14 +121,22 @@ export function createOwnerBotHandler({env,fetchImpl=fetch}) {
     const update=await readSmallJson(request);
     if(!update)return json(400,{ok:false});
     const start=parseStartMessage(update,cfg.ownerId);
-    if(!start)return json(200,{ok:true});
-    const message=cfg.ownerId
+    const command=parseOwnerSmokeCommand(update,cfg);
+    const reply=parseOwnerSmokeReply(update,cfg);
+    if(!start&&!command&&!reply)return json(200,{ok:true});
+    const message=command ? OWNER_SMOKE_PROMPT : reply ? OWNER_SMOKE_ACK : cfg.ownerId
       ? '✅ 아이스마일어게인 AI Desk 전용 봇 연결 확인. 담당자 문의 자동 연결은 아직 검증 단계이며 실제 고객 답변은 이 봇에서 아직 처리되지 않습니다.'
       : '🔐 AI Desk 봇 연결 준비 중. 본인의 텔레그램 숫자 사용자 ID: '+start.sender+'. 이 번호는 서버 담당자 설정에만 등록하세요. 현재 고객 문의는 연결되지 않았습니다.';
+    const chatId=command?.chatId||reply?.chatId||start.chatId;
+    const replyTo=command?.replyTo||reply?.replyTo;
     try {
       const result=await fetchImpl('https://api.telegram.org/bot'+cfg.botToken+'/sendMessage',{
         method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({chat_id:start.chatId,text:message,protect_content:true,link_preview_options:{is_disabled:true}}),
+        body:JSON.stringify({
+          chat_id:chatId,text:message,protect_content:true,
+          link_preview_options:{is_disabled:true},
+          ...(replyTo?{reply_parameters:{message_id:replyTo}}:{}),
+        }),
         signal:AbortSignal.timeout(8000),
       });
       const body=await result.json().catch(()=>null);
