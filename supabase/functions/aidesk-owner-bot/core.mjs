@@ -46,10 +46,10 @@ export function parseOwnerReply(update, cfg) {
       !Number.isSafeInteger(origin.message_id) ||
       origin.message_id <= 0 || m.message_id <= origin.message_id) return null;
   if (typeof m.text !== 'string' || typeof origin.text !== 'string' ||
-      !origin.text.startsWith('🔔 AI Desk 담당자 확인 요청\\n')) return null;
+      !origin.text.startsWith('🔔 AI Desk 담당자 확인 요청\n')) return null;
   const answer=m.text.trim();
   if (!answer || answer.length > 1800 || answer.startsWith('/') ||
-      /[\\u0000-\\u0009\\u000b-\\u001f\\u007f]/.test(answer)) return null;
+      /[\u0000-\u0009\u000b-\u001f\u007f]/.test(answer)) return null;
   return {
     ownerId: sender,
     originalMessageId: origin.message_id,
