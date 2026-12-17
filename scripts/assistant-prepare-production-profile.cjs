@@ -48,9 +48,12 @@ async function safeRead(path,uid,{size=65536}={}){
 async function readPublic(home,uid,hashes=PUBLIC_HASHES){
   const root=join(home,".ismile-ai-desk","customer-desk-public");
   await safeDir(root,uid);
-  const names=(await fs.readdir(root)).sort();
-  const expected=[...Object.keys(hashes),".ismile-public-workspace.json"].sort();
-  if(JSON.stringify(names)!==JSON.stringify(expected))stop("public_workspace_unreviewed");
+  const names=new Set(await fs.readdir(root));
+  const expected=[...Object.keys(hashes),".ismile-public-workspace.json"];
+  // OpenClaw can create harmless extra Preview workspace files while running.
+  // Read and copy ONLY the five pinned, checksum-verified public files below.
+  // Never inspect, traverse, execute or copy any additional Preview files.
+  if(expected.some(name=>!names.has(name)))stop("public_workspace_required_file_missing");
   const contents={};
   for(const [name,digest] of Object.entries(hashes)){
     const bytes=await safeRead(join(root,name),uid);
