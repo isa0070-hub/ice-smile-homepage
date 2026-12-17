@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createOwnerBotHandler,getOwnerBotConfig,parseStartMessage} from '../supabase/functions/aidesk-owner-bot/core.mjs';
+import {createOwnerBotHandler,getOwnerBotConfig,parseStartMessage,parseOwnerReply} from '../supabase/functions/aidesk-owner-bot/core.mjs';
 const env={
   AI_DESK_OWNER_BOT_ENABLED:'true',
   AI_DESK_OWNER_BOT_TOKEN:'12345678:'+'x'.repeat(35),
@@ -48,4 +48,37 @@ test('oversized updates never cause a Telegram send',async()=>{
   let calls=0;const h=createOwnerBotHandler({env,fetchImpl:()=>{calls++;throw Error();}});
   assert.equal((await h(request({message:{text:'a'.repeat(9000)}}))).status,400);
   assert.equal(calls,0);
+});
+
+test('only verified owner reply to this bot exact inquiry notice is a candidate',()=>{
+  const cfg = getOwnerBotConfig(env);
+  const note = (ownerId=7253123,originalText='🔔 AI Desk 담당자 확인 요청\\n접수번호: 100')=>({
+    message:{
+      chat:{id:ownerId,type:'private'},
+      from:{id:ownerId,is_bot:false},
+      message_id:15,
+      text:'부품 재고는 확인됐으나 가격은 미확정입니다.',
+      reply_to_message:{
+        chat:{id:ownerId,type:'private'},
+        from:{id:12345678,is_bot:true},
+        message_id:14,
+        text:originalText,
+      },
+    },
+  });
+  const candidate=parseOwnerReply(note(),cfg);
+  assert.equal(candidate.ownerId,'7253123');
+  assert.equal(candidate.originalMessageId,14);
+  assert.equal(candidate.answer,'부품 재고는 확인됐으나 가격은 미확정입니다.');
+  const wrongOwner=note(7253124);
+  assert.equal(parseOwnerReply(wrongOwner,cfg),null);
+  const wrongBot=note();wrongBot.message.reply_to_message.from.id=11111111;
+  assert.equal(parseOwnerReply(wrongBot,cfg),null);
+  assert.equal(parseOwnerReply(note(7253123,'일반 알림'),cfg),null);
+  const noReply=note();delete noReply.message.reply_to_message;
+  assert.equal(parseOwnerReply(noReply,cfg),null);
+  const tooLong=note();tooLong.message.text='답변'.repeat(1000);
+  assert.equal(parseOwnerReply(tooLong,cfg),null);
+  const forgedControl=note();forgedControl.message.text='액정\\u0000교체';
+  assert.equal(parseOwnerReply(forgedControl,cfg),null);
 });

@@ -29,6 +29,35 @@ export function parseStartMessage(update,ownerId='') {
   if(m.text.length>80||!Number.isSafeInteger(m.message_id))return null;
   return {chatId:sender,sender};
 }
+// Future reply transport contract. Not connected to a database or outgoing
+// notifications yet: parsing alone must never write a customer response.
+export function parseOwnerReply(update, cfg) {
+  if (!cfg?.ownerId || !update || typeof update !== 'object' || Array.isArray(update)) return null;
+  const m = update.message;
+  const origin = m?.reply_to_message;
+  if (!m || !origin || m.chat?.type !== 'private' ||
+      m.from?.is_bot !== false || m.sender_chat || m.forward_origin ||
+      m.is_automatic_forward || origin.from?.is_bot !== true) return null;
+  const sender=String(m.from.id ?? '');
+  if (sender !== cfg.ownerId || String(m.chat.id ?? '') !== sender ||
+      String(origin.chat?.id ?? '') !== sender ||
+      String(origin.from?.id ?? '') !== cfg.botId) return null;
+  if (!Number.isSafeInteger(m.message_id) ||
+      !Number.isSafeInteger(origin.message_id) ||
+      origin.message_id <= 0 || m.message_id <= origin.message_id) return null;
+  if (typeof m.text !== 'string' || typeof origin.text !== 'string' ||
+      !origin.text.startsWith('🔔 AI Desk 담당자 확인 요청\\n')) return null;
+  const answer=m.text.trim();
+  if (!answer || answer.length > 1800 || answer.startsWith('/') ||
+      /[\\u0000-\\u0009\\u000b-\\u001f\\u007f]/.test(answer)) return null;
+  return {
+    ownerId: sender,
+    originalMessageId: origin.message_id,
+    replyMessageId: m.message_id,
+    answer,
+  };
+}
+
 async function readSmallJson(request) {
   if(Number(request.headers.get('content-length')||0)>MAX_BYTES)return null;
   if(request.headers.get('content-type')?.split(';')[0]!=='application/json'||!request.body)return null;
