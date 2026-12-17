@@ -1,0 +1,32 @@
+// Preview-only, server-side bridge to the dedicated owner bot.
+// This code never runs in a client or touches the original Telegram bot.
+const REVIEW = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const EDGE_URL = "https://lrgthpvydwpfjkczxwur.supabase.co/functions/v1/aidesk-owner-bot";
+
+export function ownerBotNotificationReady(env=process.env) {
+  return env.VERCEL_ENV === "preview"
+    && env.ASSISTANT_CHAT_ENABLED === "true"
+    && env.ASSISTANT_OWNER_REVIEW_ENABLED === "true"
+    && env.ASSISTANT_OWNER_BOT_DISPATCH_ENABLED === "true"
+    && typeof env.SUPABASE_SECRET_KEY === "string"
+    && env.SUPABASE_SECRET_KEY.length >= 32
+    && env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/,"") ===
+       "https://lrgthpvydwpfjkczxwur.supabase.co";
+}
+export async function notifyOwnerBotReview(reviewId,{env=process.env,fetchImpl=fetch}={}) {
+  if(!ownerBotNotificationReady(env))return "disabled";
+  if(!REVIEW.test(reviewId||""))return "invalid";
+  try{
+    const response=await fetchImpl(EDGE_URL,{
+      method:"POST",cache:"no-store",
+      headers:{"Content-Type":"application/json",
+        "x-ismile-owner-bot-internal-key":env.SUPABASE_SECRET_KEY},
+      body:JSON.stringify({kind:"notify",reviewId}),
+      signal:AbortSignal.timeout(10000),
+    });
+    const body=await response.json().catch(()=>null);
+    if(response.ok && body?.ok===true)
+      return body.status==="sent"?"sent":body.status==="already_reserved"?"already_reserved":"unconfirmed";
+  }catch{/* The saved, consented inquiry remains available to the owner. */}
+  return "unconfirmed";
+}
