@@ -28,8 +28,20 @@ export default function OwnerReviewReplies({ session, linked = false }) {
   },[session?.id,session?.token,valid]);
 
   useEffect(()=>{
-    if(!valid){setReplies([]);setStatus("");return;}
-    if(linked) void refresh();
+    if(!valid){setReplies([]);setStatus("");return undefined;}
+    if(!linked) return undefined;
+    // The customer sees a newly approved staff answer while this room is open.
+    // Never poll a hidden tab or a room that has ended/expired.
+    let stopped=false;
+    const check=()=>{if(!stopped&&!document.hidden) void refresh();};
+    check();
+    const interval=window.setInterval(check,30_000);
+    document.addEventListener("visibilitychange",check);
+    return ()=>{
+      stopped=true;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange",check);
+    };
   },[valid,linked,refresh]);
   return valid?<section className={styles.staffDraft} aria-label="담당자 확인 답변">
     <h3>담당자 확인 답변</h3>
