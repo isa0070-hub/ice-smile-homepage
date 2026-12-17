@@ -223,7 +223,7 @@ test("declining delegated contact consent never submits a staff inquiry or creat
   decline.props.onClick();
   await h.flush();
   assert.equal(h.submissions.length,0);
-  assert.ok(h.text().includes("No staff inquiry has been submitted"));
+  assert.ok(h.text().includes("No staff inquiry was submitted"));
   assert.ok(h.text().includes("No automatic reminder will be sent"));
   assert.ok(h.text().includes("ONE HOUR"));
   assert.ok(h.text().includes("If the question was answered, thank you"));
