@@ -1,6 +1,7 @@
 import Link from "next/link";
 import AssistantGuide from "@/components/AssistantGuide";
 import AgentChat from "@/components/AgentChat";
+import { productionPublicGuideOnly } from "@/lib/assistantBillingMode";
 import AgentInquiryForm from "@/components/AgentInquiryForm";
 import AssistantReference from "@/components/AssistantReference";
 import { assistantTopics } from "@/lib/assistantGuide";
@@ -28,6 +29,7 @@ export const metadata = {
 
 export default async function AssistantPage({ searchParams }) {
   const query = await searchParams;
+  const guideOnly = productionPublicGuideOnly();
   const referenceRequest = assistantReferenceFromQuery(query);
   let reference = null;
   if (referenceRequest) {
@@ -44,10 +46,10 @@ export default async function AssistantPage({ searchParams }) {
           <div>
             <p className={styles.deskEyebrow}>i smile again <span aria-hidden="true">/</span> REPAIR INQUIRIES</p>
             <h1>AI Desk<span aria-hidden="true">.</span></h1>
-            <p className={styles.deskLead}>A dedicated entry for customer assistants.</p>
-            <p className={styles.deskIntro}>Share the device, symptoms and questions.<br />Receive the conversation here when chat is connected.</p>
+            <p className={styles.deskLead}>{guideOnly ? "Repair guidance for visitors and authorized customer assistants." : "A dedicated entry for customer assistants."}</p>
+            <p className={styles.deskIntro}>{guideOnly ? "Read confirmed public repair information, select a topic or submit a separate staff inquiry. No paid AI model is used for this guide." : <>Share the device, symptoms and questions.<br />Receive the conversation here when chat is connected.</>}</p>
             <nav className={styles.deskActions} aria-label="AI Desk navigation">
-              <a href="#agent-inquiry" className={styles.deskPrimaryLink}>Open repair chat <span aria-hidden="true">↗</span></a>
+              <a href={guideOnly ? "#guide-chat" : "#agent-inquiry"} className={styles.deskPrimaryLink}>{guideOnly ? "Open public guidance" : "Open repair chat"} <span aria-hidden="true">↗</span></a>
               <a href="/assistant/guide.json" className={styles.deskTextLink}>Read JSON <span aria-hidden="true">↗</span></a>
               <a href="#email-inquiry" className={styles.deskTextLink}>Email</a>
             </nav>
@@ -56,7 +58,7 @@ export default async function AssistantPage({ searchParams }) {
             <p className={styles.deskStep}>SERVICE STATUS</p>
             <dl>
               <div><dt>Public guidance</dt><dd className={styles.deskAvailable}>Available</dd></div>
-              <div><dt>Chat connection</dt><dd>Live status below</dd></div>
+              <div><dt>Chat connection</dt><dd>{guideOnly ? "Disabled (no model charges)" : "Live status below"}</dd></div>
               <div><dt>Contact details to start</dt><dd>Not required</dd></div>
               <div><dt>Staff inquiry</dt><dd>Optional</dd></div>
             </dl>
@@ -67,34 +69,37 @@ export default async function AssistantPage({ searchParams }) {
         <div className={styles.deskGrid}>
           <section className={styles.deskInquiry} id="agent-inquiry" aria-labelledby="agent-inquiry-title">
             <div className={styles.deskSectionHeader}>
-              <p className={styles.deskStep}>REPAIR CHAT</p>
-              <h2 id="agent-inquiry-title">Repair inquiry</h2>
-              <p>Start with a question. Contact details are only needed for a separate staff inquiry.</p>
+              <p className={styles.deskStep}>{guideOnly ? "PUBLIC REPAIR GUIDANCE" : "REPAIR CHAT"}</p>
+              <h2 id="agent-inquiry-title">{guideOnly ? "수리 자동 안내" : "Repair inquiry"}</h2>
+              <p>{guideOnly ? "정확한 모델과 증상을 기준으로 등록된 공개 안내를 확인하세요. 질문 전체를 이해하는 생성형 AI 답변은 제공하지 않으며, 개별 견적·재고·일정은 담당자 확인이 필요합니다." : "Start with a question. Contact details are only needed for a separate staff inquiry."}</p>
             </div>
             {referenceUnavailable && <p className={styles.scope}>The reference page could not be confirmed. You can still enter your device and questions below.</p>}
-            <AgentChat initialBranch={initialBranch} reference={reference} />
+            {guideOnly
+              ? <AssistantGuide initialBranch={initialBranch} reference={reference} />
+              : <AgentChat initialBranch={initialBranch} reference={reference} />}
           </section>
           <aside className={styles.deskSidebar}>
             <section className={styles.deskProtocol} aria-labelledby="desk-format-title">
               <p className={styles.deskStep}>FOR ASSISTANTS</p>
-              <h2 id="desk-format-title">Read. Ask. Receive.</h2>
+              <h2 id="desk-format-title">{guideOnly ? "Read. Select. Submit." : "Read. Ask. Receive."}</h2>
               <ol>
                 <li><strong>Read the reference.</strong><span>Use the public guide for registered information.</span></li>
-                <li><strong>Ask specific questions.</strong><span>Include the model, symptoms and what needs confirmation.</span></li>
-                <li><strong>Continue in this tab.</strong><span>Chat replies appear in the conversation. An email address is not required to start.</span></li>
+                <li><strong>{guideOnly ? "Select a topic." : "Ask specific questions."}</strong><span>{guideOnly ? "The guide matches keywords with prewritten public information, not live diagnosis." : "Include the model, symptoms and what needs confirmation."}</span></li>
+                <li><strong>{guideOnly ? "Request staff review." : "Continue in this tab."}</strong><span>{guideOnly ? "Use the separate inquiry form with explicit customer consent if the public guide does not answer your question." : "Chat replies appear in the conversation. An email address is not required to start."}</span></li>
               </ol>
               <a href="/assistant/guide.json" className={styles.deskTextLink}>Public guide · JSON ↗</a>
             </section>
             <section className={styles.deskContract} aria-label="Response capabilities">
               <p className={styles.deskStep}>RESPONSE CAPABILITIES</p>
               <pre>{JSON.stringify({
-                reply_channel: "web_chat_when_connected",
-                availability: "check_live_chat_status",
+                reply_channel: guideOnly ? "public_guide_and_separate_staff_inquiry" : "web_chat_when_connected",
+                availability: guideOnly ? "deterministic_guide_only" : "check_live_chat_status",
+                paid_model_inference: guideOnly ? false : "requires_explicit_approval",
                 contact_details_to_start: false,
                 email_automation: false,
                 binding_quote: false,
               }, null, 2)}</pre>
-              <p>The chat shows its current connection status. Email and staff inquiries are separate.</p>
+              <p>{guideOnly ? "No external model is called for the public guide. Staff and email inquiries remain separate, with customer consent." : "The chat shows its current connection status. Email and staff inquiries are separate."}</p>
             </section>
           </aside>
         </div>
@@ -116,7 +121,7 @@ export default async function AssistantPage({ searchParams }) {
         </section>
 
         <AssistantReference>
-          <AssistantGuide initialBranch={initialBranch} reference={reference} />
+          {!guideOnly && <AssistantGuide initialBranch={initialBranch} reference={reference} />}
           <section className={styles.section} id="faq-guide" aria-labelledby="public-guide-title">
             <p className={styles.eyebrow}>대화 없이 바로 확인</p>
             <h2 id="public-guide-title">기본 수리 안내</h2>
