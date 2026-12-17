@@ -71,7 +71,7 @@ function reviewedPublicContent(hashes=PUBLIC_HASHES) {
     files[name]=bytes;
   }
   files[".ismile-public-workspace.json"]=
-    Buffer.from(JSON.stringify({format:1,files:hashes},null,2)+"\\n");
+    Buffer.from(JSON.stringify({format:1,files:hashes},null,2)+"\n");
   return files;
 }
 async function writeFile(directory,name,value){
