@@ -93,7 +93,7 @@ export const repairServices = {
 
   ipad: {
     slug: "ipad",
-    updatedAt: "2026-12-03",
+    updatedAt: "2026-12-18",
     category: "애플",
     caseTerms: ["아이패드", "ipad"],
 
@@ -102,7 +102,7 @@ export const repairServices = {
     title: "아이패드 액정·유리·배터리 수리 | 아이스마일어게인",
 
     description:
-      "아이패드 액정·전면유리 파손, 배터리 저하, 충전불량의 점검 과정과 실제 수리사례, 방문·택배 접수 정보를 확인하세요.",
+      "아이패드 에어·미니·프로의 액정·전면유리 파손, 터치불량, 배터리 저하, 충전불량을 모델번호와 증상별로 확인합니다. 강변·선릉·신도림 방문 및 전국 택배 접수 방법과 실제 수리사례를 안내합니다.",
 
     mobileHeroDescription:
       "아이패드 액정·전면유리·배터리\n모델별 점검 및 수리 안내",
@@ -196,7 +196,7 @@ export const repairServices = {
 
   macbook: {
     slug: "macbook",
-    updatedAt: "2026-12-03",
+    updatedAt: "2026-12-18",
     category: "애플",
     caseTerms: ["맥북", "macbook"],
 
@@ -205,7 +205,7 @@ export const repairServices = {
     title: "맥북 액정·배터리·침수·전원 수리 | 아이스마일어게인",
 
     description:
-      "맥북 에어·프로 액정 파손, 배터리 스웰링, 침수와 전원불량의 점검 절차, 실제 수리사례와 방문·택배 접수를 안내합니다.",
+      "맥북 에어·프로의 액정 파손, 배터리 팽창, 키보드·충전 이상, 침수 후 전원불량을 모델번호와 증상별로 점검합니다. 강변·선릉·신도림 방문과 전국 택배 접수 방법을 안내합니다.",
 
     mobileHeroDescription:
       "맥북 에어·프로 액정·배터리·침수\n모델별 점검 및 수리 안내",
@@ -386,6 +386,7 @@ export const repairServices = {
 
   apple: {
     slug: "apple",
+    updatedAt: "2026-12-18",
     category: "애플",
 
     name: "애플 수리 전문센터",
@@ -394,7 +395,7 @@ export const repairServices = {
       "애플 수리 전문센터 | 아이폰·아이패드·맥북·애플워치 수리",
 
     description:
-      "아이폰·아이패드·맥북·애플워치의 액정, 배터리, 침수, 충전·전원불량 수리 안내와 실제 사례를 확인하세요.",
+      "아이폰 액정·배터리·후면유리, 아이패드 유리·충전, 맥북 침수·전원불량, 애플워치 화면 이상을 기종별로 안내합니다. 강변·선릉·신도림 방문 및 전국 택배 접수와 실제 수리사례를 확인하세요.",
 
     mobileHeroDescription:
       "아이폰·아이패드·맥북·애플워치\n액정·배터리·침수·전원불량 수리 안내",
@@ -515,7 +516,7 @@ export const repairServices = {
 
   "notebook-tablet": {
     slug: "notebook-tablet",
-    updatedAt: "2026-12-03",
+    updatedAt: "2026-12-18",
     category: "노트북 및 태블릿",
 
     name: "노트북·태블릿 수리",
@@ -524,7 +525,7 @@ export const repairServices = {
       "레노버·ASUS·HP·LG 노트북 수리 | 아이스마일어게인",
 
     description:
-      "레노버·ASUS·HP·LG 노트북의 액정, 배터리, 충전·전원불량 점검과 모델별 접수 방법을 안내합니다.",
+      "레노버·ASUS·HP·LG 노트북·태블릿의 액정 파손, 배터리 불량, 충전·전원 이상을 모델과 증상별로 확인합니다. 강변·선릉·신도림 방문 및 전국 택배 접수 방법을 안내합니다.",
 
     mobileHeroDescription:
       "레노버·ASUS·HP·LG 노트북·태블릿\n액정·배터리·침수·전원불량 점검 안내",
