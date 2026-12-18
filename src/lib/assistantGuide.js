@@ -274,6 +274,11 @@ export function getAssistantAnswer(options = {}) {
   if (!matchedIds.length) return fallbackAnswer(branch.branchSlug);
 
   const topics = matchedIds.map((id) => renderTopic(id, branch.branchSlug));
+  // Product-specific triage already explains the supported family and model
+  // checks. Do not bury actionable safety advice under all-products FAQ text.
+  const visibleTopics = triage
+    ? topics.filter((topic) => topic.id !== "services" && topic.id !== "model")
+    : topics;
   const focusedLinks = triage
     ? uniqueLinks([
       { href: "/repair-services/" + triage.service, label: triage.name + " 공개 수리 안내" },
@@ -287,7 +292,7 @@ export function getAssistantAnswer(options = {}) {
     answer: [
       ...(triage ? [triage.guidance] : []),
       "아래는 질문에 포함된 표현과 관련된 기본 안내입니다. 질문 전체에 대한 답변이나 현재 상태를 확인한 결과는 아니므로, 추가 조건과 개별 기기 상태는 담당자 확인이 필요합니다.",
-      ...topics.map((topic) => `${topic.label}\n${topic.answer}`),
+      ...visibleTopics.map((topic) => `${topic.label}\n${topic.answer}`),
     ].join("\n\n"),
     links: focusedLinks,
     branchSlug: branch.branchSlug,
