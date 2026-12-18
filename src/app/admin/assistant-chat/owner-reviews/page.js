@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { adminFetch } from "@/lib/adminClient";
+import { createInquirySubmissionToken, submitOnlineInquiry } from "@/lib/inquiryClient";
+import { makeInternalIphoneInquiryTest } from "@/lib/assistantInternalIphoneInquiryTest";
 import styles from "../page.module.css";
 
 export default function OwnerReviewsPage() {
@@ -16,6 +18,12 @@ export default function OwnerReviewsPage() {
   const [telegramChecking,setTelegramChecking]=useState(false);
   const [telegramTestBusy,setTelegramTestBusy]=useState(false);
   const [telegramTestResult,setTelegramTestResult]=useState("");
+  const [realTestBusy,setRealTestBusy]=useState(false);
+  const [realTestComplete,setRealTestComplete]=useState(false);
+  const [realTestUncertain,setRealTestUncertain]=useState(false);
+  const [realTestResult,setRealTestResult]=useState("");
+  const realTestRequest = useRef(null);
+  const realTestSubmitting = useRef(false);
   const [dedicatedCheck,setDedicatedCheck]=useState(null);
   const [dedicatedChecking,setDedicatedChecking]=useState(false);
   const inspectedAutomatically = useRef(false);
@@ -81,6 +89,42 @@ export default function OwnerReviewsPage() {
       setError(error?.message || "텔레그램 테스트 문의를 보내지 못했어.");
     } finally {
       setTelegramTestBusy(false);
+    }
+  }
+
+  async function sendRealIphoneInquiryTest() {
+    if (realTestSubmitting.current || realTestComplete) return;
+    if (!realTestRequest.current) {
+      const approved=window.confirm(
+        "실제 온라인 문의 API를 사용해서 '아이폰 액정수리' 내부 테스트 1건을 접수할까? " +
+        "매장의 공개 전화번호/회신 이메일만 사용하고 실제 문의 DB에 테스트 접수 1건이 남아. " +
+        "고객에게 연락하거나 예약하지 않아. 접수 알림은 기존 텔레그램 업무방으로 전달돼."
+      );
+      if (!approved) return;
+      realTestRequest.current = {
+        token: createInquirySubmissionToken(),
+        payload: makeInternalIphoneInquiryTest(),
+      };
+    }
+    realTestSubmitting.current=true;
+    setRealTestBusy(true);
+    setRealTestResult("");
+    try {
+      const response=await submitOnlineInquiry(realTestRequest.current.payload,realTestRequest.current.token);
+      const accepted=response.telegramNotification==="sent";
+      setRealTestComplete(true);
+      setRealTestUncertain(false);
+      setRealTestResult(accepted
+        ? "✅ 실제 접수 DB 저장 및 Telegram API 수락 확인. 기존 텔레그램 업무방에서 '[AI Desk 내부 실접수 테스트]'와 '요청 회신 이메일'을 확인해 줘. 직원 열람은 별도 확인해야 해."
+        : response.duplicate
+          ? "⚠️ 이전 요청이 DB에 저장된 사실은 확인했지만, 당시 텔레그램 전송 결과는 확인할 수 없어. 중복 발송을 방지하기 위해 재전송하지 않았어."
+          : "⚠️ 실제 접수는 DB에 저장됐지만 텔레그램 전송이 확인되지 않았어. 온라인 접수 관리자에서 동일한 테스트 항목을 확인해 줘.");
+    } catch (error) {
+      setRealTestUncertain(true);
+      setRealTestResult("⚠️ 접수 결과를 확정하지 못했어. 새 접수를 만들지 않도록 이 화면에서 '같은 접수 재확인'을 누르면 동일한 요청 식별자로 확인해.");
+    } finally {
+      realTestSubmitting.current=false;
+      setRealTestBusy(false);
     }
   }
 
@@ -153,7 +197,18 @@ export default function OwnerReviewsPage() {
           onClick={() => void sendTelegramTest("iphone_email")}>
           {telegramTestBusy ? "전송 확인 중…" : "아이폰 액정수리 + 이메일 주소 테스트 전송"}
         </button>
-        <p className={styles.caption}>두 버튼 모두 기존 접수 알림 봇 전용이며 미리보기 관리자에서만 동작해. 이메일 포함 테스트는 공개된 매장 이메일만 사용하고 실제 고객 정보/접수 DB를 사용하지 않아. 새 AI Desk 봇의 기존 왕복 기능은 그대로 유지해.</p>
+        <p className={styles.caption}>위 두 버튼은 기존 텔레그램 봇으로만 메시지를 보내는 형식 검사이며 DB 접수는 만들지 않아.</p>
+        <div style={{marginTop:14,padding:"14px 0",borderTop:"1px solid #dbe5ef"}}>
+          <strong>실제 접수 경로 검증</strong>
+          <p className={styles.caption}>아래 버튼은 실제 온라인 문의 API → DB 저장 → 기존 텔레그램 전송을 시험해. 가상 아이폰 액정수리 문의와 매장 연락처만 사용하며 실제 접수 목록에 테스트 1건이 남아. 인증된 관리자 확인 후에만 실행해.</p>
+          <button className={styles.primaryButton} type="button"
+            disabled={realTestBusy||realTestComplete||busy}
+            onClick={()=>void sendRealIphoneInquiryTest()}>
+            {realTestBusy?"접수 결과 확인 중…":realTestComplete?"내부 실접수 검증 완료":realTestUncertain?"같은 접수 재확인":"아이폰 액정수리 실접수·이메일 텔레그램 테스트"}
+          </button>
+          {realTestResult && <p role="status">{realTestResult}</p>}
+        </div>
+        <p className={styles.caption}>새 AI Desk 봇의 기존 상담 왕복 기능은 변경하지 않았어. 개인정보를 쓰는 실제 고객 문의는 별도 동의가 필요해.</p>
       </div>}
       {telegramTestResult && <p role="status">{telegramTestResult}</p>}
     </aside>}
