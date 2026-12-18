@@ -82,10 +82,10 @@ export function getAssistantProductTriage(question) {
   const product=PRODUCTS.find(item=>item.regex.test(text));
   if(!product) return null;
   return {id:product.id,service:product.service,name:product.name,supported:true,
-    guidance:[\`문의 제품군: \${product.name}. 아래는 기기 점검 전의 대략적인 안내입니다.\`,
+    guidance:["문의 제품군: "+product.name+". 아래는 기기 점검 전의 대략적인 안내입니다.",
       problemGuidance(text),
       product.model,
       "해당 제품군의 수리 안내가 있어도 개별 모델의 수리 가능 여부·적용 자재·가격·재고·완료 시간·보증 범위를 현재 확정할 수는 없습니다. 고객이 원하면 희망 지점을 선택하고, 고객이 동의한 회신 방식으로 담당자 확인을 요청할 수 있습니다.",
-    ].join("\\n\\n"),
+    ].join("\n\n"),
   };
 }
