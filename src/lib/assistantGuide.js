@@ -247,6 +247,16 @@ export function getAssistantAnswer(options = {}) {
   }
 
   const normalizedQuestion = question.normalize("NFKC").trim().toLowerCase().replace(/\s+/gu, " ");
+  const triage = getAssistantProductTriage(normalizedQuestion);
+  // Owner-approved Galaxy exclusion wins over ambiguous branches, ordinary
+  // service-topic matching, and text that asks to force a repair booking.
+  if (triage?.excluded) {
+    return {
+      id: "excluded_galaxy", label: "취급하지 않는 제품",
+      answer: triage.guidance, links: [], branchSlug: allowedBranch,
+      matchedTopicIds: [], needsConfirmation: false, match: "excluded",
+    };
+  }
   const branch = resolveBranch(allowedBranch, normalizedQuestion);
   if (branch.conflict) {
     return fallbackAnswer("", "질문에 적힌 지점과 선택한 지점이 다르거나 여러 지점이 함께 적혀 있습니다. 문의할 지점을 다시 선택해 주세요. 지점별 위치와 영업시간은 아래 안내에서 확인할 수 있습니다.");
@@ -260,10 +270,9 @@ export function getAssistantAnswer(options = {}) {
     return fallbackAnswer(branch.branchSlug, "개별 접수 내용, 수리 진행 상태, 예약이나 배송 현황은 이 안내에서 조회할 수 없습니다. 접수한 지점에 확인해 주세요. 이 화면에서 접수·예약을 변경하거나 취소하지 않습니다.");
   }
 
-  const triage = getAssistantProductTriage(normalizedQuestion);
   if (triage && !triage.supported) {
-    // An unlisted device must not inherit service coverage from the
-    // customer's wording or the general branch-service list.
+    // Unknown products still need staff confirmation. Confirmed Galaxy
+    // exclusions were already handled above without a repair handoff.
     const unavailable = fallbackAnswer(branch.branchSlug, triage.guidance);
     return { ...unavailable, id: "unsupported_product" };
   }

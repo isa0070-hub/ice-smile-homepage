@@ -35,6 +35,8 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
     setResolved(false);
     if (!topicId) { setLastFreeQuestion(text); setQuestion(""); }
     // Unknown or individualized questions open a local staff-review draft.
+    // Excluded Galaxy products cannot enter the AI Desk handoff workflow.
+    if (answer.match === "excluded") setHandoff(null);
     // No details are sent to Telegram before the separate form's consents.
     if (!topicId && answer.needsConfirmation) {
       setHandoff((existing) => existing || {
@@ -47,6 +49,7 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
   };
 
   const startHandoff = (selectedQuestion = "") => {
+    if (messages.at(-1)?.match === "excluded") return;
     if (handoff) {
       // Preserve entered details and any pending idempotent submission.
       // Reopening guidance must not remount the intake or replace its token.
@@ -104,7 +107,7 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
             <article key={`${index}-${message.question}`} className={styles.message}>
               <p className={styles.question}>{message.question}</p>
               <div className={styles.reply}>
-                <p className={styles.replyLabel}>{message.match === "topic" ? "등록된 안내" : "질문과 관련된 공개 안내"}</p>
+                <p className={styles.replyLabel}>{message.match === "excluded" ? "수리 취급 제외 안내" : message.match === "topic" ? "등록된 안내" : "질문과 관련된 공개 안내"}</p>
                 <p className={styles.answer}>{message.answer}</p>
                 {message.needsConfirmation && <>
                   <p className={styles.confirmation}>이 질문에는 매장 담당자의 확인이 필요할 수 있습니다. 동의 후 문의를 접수하면 텔레그램 업무 알림으로 전달하도록 요청합니다.</p>
@@ -123,7 +126,7 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
         </form>
         <div className={styles.nextActions}>
           {messages.length > 0 && <button className={styles.secondary} type="button" disabled={resolved} onClick={() => { setResolved(true); void trackAssistantEvent("assistant_resolved", { actor, branch }); }}>{resolved ? "도움이 되었다니 다행이에요" : "안내로 해결했어요"}</button>}
-          <button className={styles.secondary} type="button" onClick={() => startHandoff()}>추가 내용 문의하기</button>
+          <button className={styles.secondary} type="button" disabled={messages.at(-1)?.match === "excluded"} onClick={() => startHandoff()}>추가 내용 문의하기</button>
           <a href={ASSISTANT_EMAIL_HREF} className={styles.secondary} onClick={() => { void trackAssistantEvent("assistant_handoff", { actor, branch, handoff: "email" }); }}>이메일로 문의</a>
         </div>
         <p className={styles.small}>자동 안내 질문은 이 화면에서만 처리됩니다. 미확인 내용은 문의 초안으로 표시됩니다. 고객 동의 후 접수가 완료되어야 매장에 전달되며, 텔레그램 수신 여부는 별도입니다.</p>

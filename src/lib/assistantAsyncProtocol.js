@@ -1,3 +1,4 @@
+import { isExcludedGalaxyProduct } from "./assistantProductTriage.js";
 // Public, deterministic contract for model-free owner follow-up.
 // Tickets are private capabilities. No customer contact information is required.
 export const ASYNC_BRANCHES = Object.freeze(["gangbyeon", "seolleung", "sindorim"]);
@@ -23,6 +24,9 @@ export function validateAsyncTicket(input) {
   if (!["self","customer_ai"].includes(input.actor)) return { error:"문의 주체를 선택해 주세요." };
   const device=clean(input.device,50), model=clean(input.model,100), question=clean(input.question,1000);
   if (!device || model===null || !question || question.length<6) return {error:"기기 종류·모델 정보·확인 질문을 다시 확인해 주세요."};
+  if ([device,model,question].some(isExcludedGalaxyProduct)) {
+    return {error:"갤럭시 제품군은 저희 매장에서 수리하지 않습니다. 별도 문의번호를 생성하지 않으며 제조사 공식 서비스센터 이용을 안내합니다."};
+  }
   if (PERSONAL_CONTACT.test(device+" "+model+" "+question)) return {error:"홈페이지 재확인 방식에는 이메일·전화번호를 입력하지 마세요. 직접 회신 방식에서 입력할 수 있습니다."};
   if (/비밀번호|잠금번호|주민등록번호|IMEI\s*\d{10,}|password\s*[:=]/iu.test(question)) return {error:"민감한 번호나 비밀번호를 질문에 포함하지 마세요."};
   return { value:{branch:input.branch,device,model:model||"미확인",question,actor:input.actor,requestId:input.requestId,accessToken:input.accessToken} };

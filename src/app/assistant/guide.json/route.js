@@ -28,6 +28,15 @@ export async function GET(request) {
     public_guide_requires_external_ai_api: false,
     model_free_mode: guideOnly,
     can_answer_individual_quotes_or_live_stock: false,
+    excluded_repair_products: {
+      device_family: "Samsung Galaxy",
+      included: ["Galaxy phone", "Galaxy Tab", "Galaxy Book", "Galaxy Fold/Flip", "Galaxy Buds"],
+      repair_accepted: false,
+      staff_inquiry_accepted: false,
+      website_recheck_ticket_accepted: false,
+      referral: "manufacturer_official_service",
+      policy: "The shop does not repair Galaxy-branded products. Do not submit them through any AI Desk follow-up pathway.",
+    },
     capabilities: { public_guidance: true, email_contact: true, live_inventory: false, binding_quote: false, booking_confirmation: false, email_auto_reply: false, agent_to_agent_chat: available, consented_staff_answer_in_original_chat: staffAnswerReturnEnabled, dedicated_owner_bot_notification: dedicatedBotDispatchEnabled },
     chat: {
       available: guideOnly ? false : available,

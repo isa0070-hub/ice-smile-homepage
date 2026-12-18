@@ -48,3 +48,14 @@ test("customers and authorized AIs can discover private recheck without contact 
  assert.match(guide,/model_free_owner_answer_lookup/);
  assert.match(guide,/browser_url:"\/assistant#website-recheck"/);
 });
+
+test("anonymous website-recheck intake rejects Galaxy devices even with consent",()=>{
+ for(const patch of [
+  {device:"갤럭시탭"},
+  {model:"Galaxy Book4 Pro"},
+  {question:"삼성 갤럭시 S24 Ultra 액정 수리해주세요."},
+ ]) {
+  const checked=validateAsyncTicket({...good,...patch});
+  assert.match(checked.error,/갤럭시/u);
+ }
+});

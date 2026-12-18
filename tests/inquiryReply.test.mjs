@@ -449,3 +449,15 @@ test("AI Desk phone call is separately authorized without pretending to place ca
   assert.match(buildTelegramInquiryMessage({...valid.inquiry,reply_to_call:true},"555"),/연락처로 직접 전화/);
   assert.ok(actual.validateInquirySubmission({...input,reply_phone_confirmed:false}).error);
 });
+
+test("AI Desk rejects Galaxy contacts before storage while ordinary intake validation remains compatible",async()=>{
+  const {actual}=await loadLocalInquiryModule();
+  const base=inquiryFixture({reply_to_email:REPLY_EMAIL,reply_to_confirmed:true,telegram_consent:true});
+  for(const data of [
+    {...base,intake_source:"ai_desk",device:"갤럭시탭 S9"},
+    {...base,intake_source:"ai_desk",model:"Samsung Galaxy Book4 Pro"},
+    {...base,intake_source:"ai_desk",symptom:"갤럭시 S24 액정교체 가능해요?"},
+  ])assert.match(actual.validateInquirySubmission(data).error,/갤럭시/u);
+  // Normal legacy intake must not be rewired or marked as AI Desk.
+  assert.equal(actual.validateInquirySubmission(base).aiDeskIntake,false);
+});

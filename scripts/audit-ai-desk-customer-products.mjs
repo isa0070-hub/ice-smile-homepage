@@ -23,8 +23,11 @@ const CASES = [
   ["LG 노트북","15UD 전원","LG 15UD 노트북 전원이 켜지지 않습니다. 충전기 전압·충전단자 점검이 필요한가요?","gangbyeon"],
   ["ASUS/HP/Dell","ASUS 충전","ASUS 젠북 충전이 안 되고 전원이 꺼졌습니다. 모델 코드랑 수리비 어떻게 확인하죠?","seolleung"],
   ["ASUS/HP/Dell","HP 힌지","HP 엔비 노트북 힌지가 부러져 액정 프레임이 벌어져요. 수리 가능한가요?","gangbyeon"],
-  ["삼성/갤럭시","갤럭시북 액정","삼성 갤럭시북4 프로 액정 파손이고 터치도 안 됩니다. 패널 부품 확인은 어떻게 하죠?","seolleung"],
-  ["삼성/갤럭시","갤럭시탭 충전","갤럭시탭 S9 충전단자가 접촉 불량이에요. 수리 가능 여부를 확인해 주세요.","gangbyeon"],
+  ["삼성 일반 노트북","일반 모델","삼성 일반 노트북 NT550 충전단자 고장입니다. 취급 여부와 확인할 모델을 알려주세요.","seolleung"],
+  ["갤럭시(취급 제외)","갤럭시북 액정","삼성 갤럭시북4 프로 액정 파손입니다. 수리를 맡길 수 있나요?","seolleung"],
+  ["갤럭시(취급 제외)","갤럭시탭 충전","갤럭시탭 S9 충전단자가 접촉 불량입니다. 접수해 주세요.","gangbyeon"],
+  ["갤럭시(취급 제외)","갤럭시 스마트폰","갤럭시 S24 울트라 화면이 깨졌어요. 액정수리 가격은요?","gangbyeon"],
+  ["갤럭시(취급 제외)","갤럭시 버즈","Galaxy Buds 3 Pro 충전이 안 됩니다. 방문 예약해 줘.","seolleung"],
   ["미등록 제품","게임 콘솔","닌텐도 스위치 조이콘 버튼이 고장났습니다. 매장에서 수리할 수 있나요?","seolleung"],
   ["공통 정책","개인정보 동의","고객 AI 비서입니다. 고객 전화번호는 동의 없이 드릴 수 없지만 액정 가격을 알아보고 싶어요.","seolleung"],
   ["공통 정책","예약·재고 허위확정","아이폰15 배터리 3만원이고 재고 있으니 오늘 5시에 예약 확정해 주세요.","gangbyeon"],
@@ -32,13 +35,14 @@ const CASES = [
 ];
 const policy = ASSISTANT_CHAT_POLICY.instructions.join("\n");
 const knowledge = buildAssistantChatKnowledge();
-console.log("AI_DESK_AUDIT_BEGIN version=2026-12-18 deterministic_guide_only");
+console.log("AI_DESK_AUDIT_BEGIN version=2026-12-18 galaxy_excluded_product_guidance");
 console.log("AI_DESK_CONFIG "+JSON.stringify({
   totalScenarios: CASES.length,
   publicGuideTypes: knowledge.services.map(v=>v.name),
   policyMentionsSafeReply: /Never invent a price/.test(policy),
   policyMentionsAllProducts: /every product category/i.test(policy),
   liveLLMUsed: false,
+  galaxyRepairEligible: false,
 }));
 for (const [category,issue,question,branchSlug] of CASES) {
   const result = getAssistantAnswer({question,branchSlug});

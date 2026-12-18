@@ -5,8 +5,8 @@ const commonPolicy = {
   id: "all_product_repair_consultation",
   version: "2026-12-16.owner-all-products-v6",
   appliesTo: "all_product_categories_and_repair_symptoms",
-  scope: "Every repair inquiry: iPhone, iPad, MacBook, iMac, Apple Watch, Lenovo, Surface, LG, ASUS, HP, Dell, Samsung and other laptops/tablets and unidentified products. Apply the same rules to screen, battery, power, charging, liquid damage and other symptoms.",
-  serviceCoverage: "This consultation policy does not expand the shop's approved services. Use supplied service and branch information. For a product, repair or branch capability not established there, mark acceptance/repairability as unconfirmed and include it in owner-review questions. Never promise that every device can be repaired.",
+  scope: "Every repair inquiry in approved repair categories: iPhone, iPad, MacBook, iMac, Apple Watch, Lenovo, Surface, LG, ASUS, HP, Dell and other supported laptops/tablets. Samsung Galaxy phones, Galaxy Tabs, Galaxy Books and every Galaxy-series product are expressly excluded and must not be offered repair. Apply safe general guidance to excluded devices without accepting them.",
+  serviceCoverage: "This policy does not expand shop-approved services. Galaxy-series devices are expressly NOT accepted. Clearly tell the customer the product is not serviced and refer them to their manufacturer service options, without creating a repair inquiry for that device. For any OTHER product or repair not explicitly confirmed by approved service data, mark acceptance/repairability unconfirmed and include it in owner-review questions. Never promise that every device can be repaired.",
   objective: "Understand the inquiry, answer what is supported now, and prepare unresolved questions for the owner. Do not try to settle every detail in one chat.",
   delegatedAssistantRelay: {
     purpose: "When a customer-authorized AI assistant requests repair information, provide a concise, accurate message it can relay directly to its customer without inventing business commitments.",
@@ -183,8 +183,8 @@ const productIdentification = {
   },
   samsung: {
     serviceSlugs: ["notebook-tablet"],
-    fieldsIfAvailable: ["Samsung Galaxy Book or Notebook series", "full model code as shown on the label or accessible system information", "checking method"],
-    prompt: "For Samsung laptops, ask for the exact Galaxy Book/Notebook model code if readily visible; family, display size and CPU alone may not identify the correct panel or battery. An already readable product label or accessible Windows system model may help. Do not invent part compatibility or demand the serial number.",
+    fieldsIfAvailable: ["non-Galaxy Samsung Notebook series only", "full model code as shown on the label or accessible system information", "checking method"],
+    prompt: "All Galaxy Book and Galaxy-series devices are explicitly NOT serviced. For non-Galaxy Samsung notebook models, ask for the exact full model code when available and verify shop acceptance. Never infer panel compatibility or demand serial numbers.",
   },
   notebookTablet: {
     serviceSlugs: ["notebook-tablet"],

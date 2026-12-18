@@ -26,15 +26,20 @@ const PRODUCTS = [
     model:"HP 노트북의 제품군과 하판 또는 시스템 정보에서 확인 가능한 전체 모델명·제품번호를 알려주세요. 일련번호는 필요하지 않습니다."},
   {id:"dell", regex:/\bdell\b|델\s*노트북|xps\s*\d|인스피론|inspiron|래티튜드/iu, service:"notebook-tablet", name:"Dell 노트북",
     model:"Dell 제품은 XPS·Inspiron 등 제품군과 전체 모델명을 확인해 주세요. 고객의 서비스 태그나 일련번호를 공개 질문에 요구하지 않습니다."},
-  {id:"samsungBook", regex:/갤럭시\s*북|갤럭시북|galaxy\s*book|삼성\s*노트북/iu, service:"notebook-tablet", name:"삼성 노트북",
-    model:"삼성 갤럭시북·노트북의 제품군과 하판 또는 시스템 정보의 전체 모델 코드를 확인해 주세요."},
-  {id:"samsungTab", regex:/갤럭시\s*탭|갤럭시탭|galaxy\s*tab|삼성\s*태블릿/iu, service:"notebook-tablet", name:"갤럭시 태블릿",
-    model:"갤럭시 탭은 제품명·세대·가능하면 설정 > 태블릿 정보에서 확인 가능한 모델번호를 알려주세요. 일련번호는 필요하지 않습니다."},
+  {id:"samsungGeneric", regex:/삼성\s*(?:일반\s*)?(?:노트북|태블릿)/iu, service:"notebook-tablet", name:"삼성 일반 노트북·태블릿",
+    model:"삼성의 일반 노트북·태블릿 여부와 하판 또는 설정에서 확인 가능한 전체 모델 코드를 알려주세요. 갤럭시 시리즈는 현재 수리 접수 대상에서 제외됩니다."},
   {id:"genericLaptop", regex:/노트북|laptop/iu, service:"notebook-tablet", name:"노트북",
     model:"하판이나 이미 접근 가능한 시스템 정보에서 제조사와 전체 모델 코드를 확인해 주세요. 확인이 불가능하면 미확인으로 남겨도 됩니다."},
   {id:"genericTablet", regex:/태블릿|tablet/iu, service:"notebook-tablet", name:"태블릿",
     model:"제조사·제품군과 설정 또는 제품 외부에서 확인 가능한 정확한 모델명을 알려주세요. 모델번호를 모르면 미확인으로 남겨도 됩니다."},
 ];
+// The owner explicitly excludes every Galaxy-branded device, including
+// Galaxy Book, Tab, phone, Fold, Flip and Buds. The check runs before generic
+// laptop/tablet matching so a Galaxy Book never inherits notebook coverage.
+const EXCLUDED_GALAXY = /갤럭시|galaxy|삼성\s*(?:휴대폰|핸드폰|스마트폰|[sz]\s*\d{1,2}|(?:z\s*)?(?:폴드|플립|fold|flip))|sm-[stfg]\d{2,}/iu;
+export function isExcludedGalaxyProduct(value) {
+  return typeof value === "string" && EXCLUDED_GALAXY.test(value.normalize("NFKC"));
+}
 const UNSUPPORTED = /닌텐도|nintendo|스위치\s*조이콘|joy-?con|플레이스테이션|playstation|ps5|엑스박스|xbox/iu;
 
 function problemGuidance(text, productId) {
@@ -74,6 +79,33 @@ function problemGuidance(text, productId) {
   return "증상 확인: 언제부터 발생했는지, 파손·침수 이력이 있는지, 화면·전원·충전 반응이 어떤지 알려주시면 담당자에게 확인할 내용을 정리할 수 있습니다.";
 }
 
+// Ask at most two genuinely relevant, not-already-answered questions.
+// Never ask a customer to power on a swollen, hot or wet device.
+function focusedMissingQuestions(text) {
+  const questions=[];
+  const unsafe=/부풀|팽창|스웰링|연기|과열|뜨겁|침수|커피|쏟|물\s*유입|음료/iu.test(text);
+  if(unsafe) {
+    if(/침수|커피|쏟|물\s*유입|음료/iu.test(text) &&
+        !/어제|오늘|방금|아까|직후|\d+\s*(?:분|시간|일)\s*전/iu.test(text)) {
+      questions.push("언제 액체가 들어갔는지, 알고 있는 시점만 알려주시겠어요? 다시 켜거나 충전해 확인하지 마세요.");
+    }
+    return questions.slice(0,2);
+  }
+  if(/액정|화면|유리|디스플레이|패널|모니터|터치/iu.test(text)) {
+    if(!/터치\s*(?:는|가|도|만)?\s*(?:정상|안|불|되|작동)|터치불량|터치가/iu.test(text))
+      questions.push("문제가 생기기 전이나 현재 확인된 터치 반응은 어땠나요? 무리한 작동 시험은 필요하지 않습니다.");
+    if(!/떨어|낙하|충격|부딪|침수|물|액체/iu.test(text))
+      questions.push("낙하나 충격 뒤 시작된 증상인가요?");
+  } else if(/충전|전원|부팅|켜지지/iu.test(text)) {
+    if(!/충전\s*(?:표시|불빛|LED|반응)|진동|켜졌다\s*꺼|반응\s*(?:없|있)/iu.test(text))
+      questions.push("기존에 확인된 충전 표시나 전원 반응이 있었나요? 과열·침수가 있으면 추가 시험하지 마세요.");
+  } else if(/키보드|트랙패드|힌지|경첩/iu.test(text)) {
+    if(!/침수|액체|음료|커피|떨어|충격/iu.test(text))
+      questions.push("불량이 발생하기 전 액체 유입이나 충격이 있었나요?");
+  }
+  return questions.slice(0,2);
+}
+
 /**
  * Only public, low-risk guidance. Never returns a quote, stock, guaranteed
  * repair acceptance, booking, callback, or an invented device model.
@@ -81,6 +113,10 @@ function problemGuidance(text, productId) {
 export function getAssistantProductTriage(question) {
   if(typeof question!=="string") return null;
   const text=question.normalize("NFKC").toLowerCase();
+  if(isExcludedGalaxyProduct(text)) return {
+    id:"excluded_galaxy",name:"갤럭시",service:null,supported:false,excluded:true,
+    guidance:"갤럭시 스마트폰·태블릿·갤럭시북 등 갤럭시 제품군은 아이스마일어게인에서 수리하지 않습니다. 해당 기기는 제조사 공식 서비스센터 등 취급 가능한 수리처에 문의해 주세요. 저희 매장에서는 수리 접수·견적·부품 재고·예약을 진행하지 않습니다.",
+  };
   if(UNSUPPORTED.test(text)) return {
     id:"unsupported", name:"지원 여부 미확인", service:null, supported:false,
     guidance:"문의하신 게임기·콘솔 종류는 현재 공개된 수리 취급 목록에 명확히 포함되어 있지 않습니다. 수리 접수 가능 여부부터 담당자에게 확인해야 하며, 가능하다고 약속하지 않습니다. 제조사와 정확한 기종 및 고장 증상을 알려주세요.",
@@ -91,7 +127,11 @@ export function getAssistantProductTriage(question) {
     guidance:["문의 제품군: "+product.name+". 아래는 기기 점검 전의 대략적인 안내입니다.",
       problemGuidance(text, product.id),
       product.model,
-      "해당 제품군의 수리 안내가 있어도 개별 모델의 수리 가능 여부·적용 자재·가격·재고·완료 시간·보증 범위를 현재 확정할 수는 없습니다. 고객이 원하면 희망 지점을 선택하고, 고객이 동의한 회신 방식으로 담당자 확인을 요청할 수 있습니다.",
+      ...(() => {
+        const questions=focusedMissingQuestions(text);
+        return questions.length ? ["고객에게 추가 확인할 사항 (최대 두 가지): "+questions.map((q,i)=>(i+1)+". "+q).join(" ")] : [];
+      })(),
+      "개별 모델의 수리 가능 여부·부품 규격·가격·재고·완료 시간·보증은 현재 확정할 수는 없습니다. 임의 견적이나 예약을 확정하지 않으며, 고객이 허락한 경우에만 담당자 확인을 요청합니다.",
     ].join("\n\n"),
   };
 }

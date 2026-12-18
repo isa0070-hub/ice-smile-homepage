@@ -5,6 +5,7 @@ import { isIP } from "node:net";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { prepareInquiryReply } from "@/lib/inquiryReply";
 import { normalizeAssistantReferenceRequest } from "@/lib/assistantDiscovery";
+import { isExcludedGalaxyProduct } from "@/lib/assistantProductTriage";
 import {
   buildTelegramInquiryLinkMessage,
   buildTelegramInquiryMessage,
@@ -258,6 +259,12 @@ export function validateInquirySubmission(body) {
   }
   if (body.intake_source === "ai_desk" && body.telegram_consent !== true) {
     return { error: "AI Desk 담당자 알림에 대한 별도 동의가 필요합니다." };
+  }
+  // A Galaxy request must never enter the dedicated AI Desk intake even when
+  // phrased as a generic laptop/tablet or a customer AI supplies its details.
+  if (body.intake_source === "ai_desk" &&
+    [body.device,body.model,body.symptom].some(isExcludedGalaxyProduct)) {
+    return { error: "갤럭시 제품군은 저희 매장 수리 취급 품목이 아닙니다. 제조사 공식 서비스센터에 문의해 주세요." };
   }
 
   const customerName = normalizeSingleLine(body.customer_name, 40);

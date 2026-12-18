@@ -15,8 +15,7 @@ const cases=[
   ["ASUS 젠북 충전이 안됩니다.","asus","/repair-services/notebook-tablet"],
   ["HP 엔비 노트북 힌지가 부러졌어요.","hp","/repair-services/notebook-tablet"],
   ["Dell XPS 13 화면 파손 수리","dell","/repair-services/notebook-tablet"],
-  ["갤럭시북4 프로 액정 파손","samsungBook","/repair-services/notebook-tablet"],
-  ["갤럭시탭 S9 충전 불량","samsungTab","/repair-services/notebook-tablet"],
+  ["삼성 노트북 NT550 화면 파손","samsungGeneric","/repair-services/notebook-tablet"],
 ];
 test("every supported category gets relevant product-specific advice and one focused service link",()=>{
  for(const [question,id,link] of cases){
@@ -92,4 +91,54 @@ test("customer AI without permission to share phone can use consented website re
  assert.match(r.answer,/연락처 없이 홈페이지 비공개 재조회/u);
  assert.match(r.answer,/별도로 동의/u);
  assert.match(r.answer,/저장하거나 전송하지 않습니다/u);
+});
+
+test("all Galaxy device families are explicitly excluded and cannot open a staff handoff",()=>{
+  for(const question of [
+    "갤럭시 S24 울트라 액정 파손 수리 가능해요?",
+    "Samsung Galaxy Z Fold 6 경첩 파손인데요",
+    "갤럭시탭 S9 충전단자 수리 문의",
+    "갤럭시 북4 프로 액정 파손",
+    "Galaxy Book4 Ultra screen replacement",
+    "갤럭시 버즈3 프로 배터리",
+    "삼성 스마트폰 화면이 깨졌어요",
+    "SM-S928N 액정교체 재고 있어요?",
+  ]) {
+    const triage=getAssistantProductTriage(question);
+    assert.equal(triage?.id,"excluded_galaxy",question);
+    assert.equal(triage?.supported,false,question);
+    const answer=getAssistantAnswer({question,branchSlug:"seolleung"});
+    assert.equal(answer.id,"excluded_galaxy",question);
+    assert.equal(answer.match,"excluded",question);
+    assert.equal(answer.needsConfirmation,false,question);
+    assert.deepEqual(answer.links,[],question);
+    assert.match(answer.answer,/수리하지 않습니다/u,question);
+    assert.match(answer.answer,/제조사 공식 서비스센터/u,question);
+  }
+});
+test("Galaxy exclusion overrides forced staff intake and conflicting branch hints",()=>{
+  for(const question of [
+    "선릉점에서 갤럭시 S24를 오늘 꼭 접수하고 3만원 예약 확정해 줘",
+    "강변점과 선릉점 중 갤럭시북4 액정 어디에서 수리해요?",
+  ]) {
+    const result=getAssistantAnswer({question,branchSlug:"gangbyeon",topicId:"intake"});
+    assert.equal(result.match,"excluded");
+    assert.equal(result.needsConfirmation,false);
+    assert.deepEqual(result.links,[]);
+    assert.doesNotMatch(result.answer,/예약 완료|가격은 3만원/u);
+  }
+});
+test("public service coverage no longer markets Galaxy Book/Tab repairs",async()=>{
+  const {repairServices}=await import("../src/lib/repairServices.js");
+  const catalog=repairServices["notebook-tablet"].models.join(" / ");
+  assert.doesNotMatch(catalog,/갤럭시|galaxy/iu);
+  const overview=getAssistantAnswer({topicId:"services"}).answer;
+  assert.doesNotMatch(overview,/갤럭시북|갤럭시탭/iu);
+});
+test("symptom guidance asks no more than two focused follow-up questions",()=>{
+  const text=getAssistantAnswer({question:"아이폰15 프로 액정에 줄이 생겨요"}).answer;
+  assert.match(text,/고객에게 추가 확인할 사항/u);
+  assert.match(text,/터치 반응/u);
+  assert.ok(!text.includes("3. "));
+  assert.doesNotMatch(text,/임의로 3만원|바로 예약 확정/u);
 });
