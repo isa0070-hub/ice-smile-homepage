@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { adminFetch } from "@/lib/adminClient";
 import OwnerAsyncFollowups from "@/components/OwnerAsyncFollowups";
+import AssistantRoundtripSmoke from "@/components/AssistantRoundtripSmoke";
 import { createInquirySubmissionToken, submitOnlineInquiry } from "@/lib/inquiryClient";
 import { makeInternalIphoneInquiryTest } from "@/lib/assistantInternalIphoneInquiryTest";
 import styles from "../page.module.css";
@@ -237,6 +238,7 @@ export default function OwnerReviewsPage() {
         </article>)}
       </section>
     </div>
+    <AssistantRoundtripSmoke />
     <OwnerAsyncFollowups />
     <p className={styles.caption}>이 화면은 고객에게 이메일·문자를 발송하지 않아. 홈페이지 재조회 문의에는 별도 문의번호와 조회키가 필요해.</p>
   </main>;

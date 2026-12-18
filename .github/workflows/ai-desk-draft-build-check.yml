@@ -42,6 +42,7 @@ jobs:
             tests/assistantAsyncProtocol.test.mjs \
             tests/assistantProductTriage.test.mjs \
             tests/assistantCustomerStatus.test.mjs \
+            tests/assistantAdminSmokeFollowup.test.mjs \
             tests/assistantAsyncBot.test.mjs \
             tests/assistantInternalIphoneInquiryTest.test.mjs \
             tests/aideskOwnerBot.test.mjs \
