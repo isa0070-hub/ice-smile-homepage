@@ -60,6 +60,7 @@ jobs:
           node --test \
             tests/branchContentEnhancement.test.mjs \
             tests/branchLinking.test.mjs \
+            tests/seolleungHoursConsistency.test.mjs \
             tests/inquiryClient.test.mjs \
             tests/inquiryReply.test.mjs \
             tests/assistantGuide.test.mjs \
