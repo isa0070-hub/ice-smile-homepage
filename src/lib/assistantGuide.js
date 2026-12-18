@@ -132,6 +132,7 @@ function renderTopic(id, branchSlug) {
       answer = [
         "온라인 수리 문의에서 성함, 연락처와 고장 증상을 입력하고 희망 지점을 확인해 주세요. 기기 종류, 모델명, 연락 가능한 시간과 추가 메모도 남길 수 있습니다. 필요한 동의 항목을 확인한 뒤 제출합니다.",
         "AI 비서가 고객을 대신해 문의하는 경우에도 고객에게 필요한 정보와 동의를 확인하고 희망 지점을 명확하게 선택해 주세요.",
+        "고객이 이메일·전화번호 제공을 원하지 않는다면 공개 안내는 계속 볼 수 있습니다. 고객이 질문 보관과 담당자 전용 텔레그램 업무 알림에 별도로 동의하면, 연락처 없이 홈페이지 비공개 재조회 방식을 선택할 수 있습니다. 해당 동의도 거절하면 문의를 저장하거나 전송하지 않습니다.",
         "온라인 문의는 담당자가 확인 후 연락드리는 상담 요청입니다. 희망 시간을 적는 것만으로 방문 예약이 확정되지 않으며, 이 안내 화면의 답변만으로 접수가 제출되거나 예약이 완료되지는 않습니다.",
       ].join("\n\n");
       links = [{ href: "/privacy", label: "개인정보처리방침" }];
@@ -282,6 +283,7 @@ export function getAssistantAnswer(options = {}) {
   const focusedLinks = triage
     ? uniqueLinks([
       { href: "/repair-services/" + triage.service, label: triage.name + " 공개 수리 안내" },
+      { href: "/assistant#website-recheck", label: "연락처 없이 이전 비공개 답변 확인" },
       ...branchLinks(branch.branchSlug),
       contactLink(branch.branchSlug),
     ])
