@@ -103,6 +103,11 @@ test("all Galaxy device families are explicitly excluded and cannot open a staff
     "갤럭시 버즈3 프로 배터리",
     "삼성 스마트폰 화면이 깨졌어요",
     "SM-S928N 액정교체 재고 있어요?",
+    "Samsung S24 Ultra screen repair?",
+    "삼성 A55 액정 교체 가능해요?",
+    "Samsung Note 20 Ultra battery replacement",
+    "SM-A556N battery replacement",
+
   ]) {
     const triage=getAssistantProductTriage(question);
     assert.equal(triage?.id,"excluded_galaxy",question);
