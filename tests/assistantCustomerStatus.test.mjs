@@ -14,7 +14,7 @@ test("customer AI receives accurate modes, unknowns, explicit consent and two st
  assert.match(state.customer_ai_decision.no_permission,/never submit a ticket/);
  assert.match(state.recheck_time,/not guaranteed/);
  assert.equal(state.delivery_assurances.telegram_api_acceptance_does_not_prove_owner_read,true);
- assert.equal(state.delivery_assurances.reply_full_live_cycle,"awaiting_real_preview_owner_reply_and_customer_recheck");
+ assert.equal(state.delivery_assurances.reply_full_live_cycle,"preview_owner_reply_saved__customer_bearer_recheck_unverified");
 });
 test("operating chat status is never fabricated from a forced model-free guide",()=>{
  const live=buildCustomerAssistantStatus({modelFree:false,modelChatAvailable:true});
@@ -30,5 +30,5 @@ test("public UI, guide JSON, and follow-up contracts expose coherent choices",()
  assert.match(guide,/call: \["reply_phone_confirmed"\]/);
  assert.match(ui,/고객 AI 비서에게 안내/);
  assert.match(ui,/비공개 답변 재조회/);
- assert.match(ui,/실제 답변 왕복 최종 확인 중/);
+ assert.match(ui,/텔레그램 담당자 답변 저장 확인, 고객 비공개 조회 최종 검증 중/);
 });

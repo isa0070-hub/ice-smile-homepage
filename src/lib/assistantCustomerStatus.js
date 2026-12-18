@@ -1,7 +1,7 @@
 // This is an explicit public contract for customer-owned AI assistants.
 // Describes verified code capability, NOT a real-time inventory or SLA.
 // No model inference, customer data, payment, or remote fetch occurs here.
-export const CUSTOMER_ASSISTANT_STATUS_VERSION="2026-12-18.2";
+export const CUSTOMER_ASSISTANT_STATUS_VERSION="2026-12-18.3";
 export function buildCustomerAssistantStatus({modelFree=true,modelChatAvailable=false}={}) {
   return {
     version:CUSTOMER_ASSISTANT_STATUS_VERSION,
@@ -29,7 +29,7 @@ export function buildCustomerAssistantStatus({modelFree=true,modelChatAvailable=
       saved_ticket_does_not_prove_owner_answer:true,
       owner_reply_requires_verified_owner:true,
       no_unconsented_contact_collection:true,
-      reply_full_live_cycle:"awaiting_real_preview_owner_reply_and_customer_recheck",
+      reply_full_live_cycle:"preview_owner_reply_saved__customer_bearer_recheck_unverified",
     },
     recommended_customer_relay_ko:"아이스마일어게인에서 모델별 기본 수리 안내는 확인할 수 있습니다. 정확한 수리비·재고·수리 시간은 매장 확인 전이라 확정할 수 없습니다. 고객님이 원하시면 동의하신 연락처로 담당자가 직접 회신하거나, 연락처 없이 비공개 문의번호로 홈페이지에 다시 방문해 답변을 확인할 수 있습니다. 갤럭시 제품군은 수리 취급 대상이 아닙니다.",
   };
