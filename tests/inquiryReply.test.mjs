@@ -276,6 +276,7 @@ async function loadLocalInquiryModule() {
     ['"server-only"', JSON.stringify(moduleUrl("export {};"))],
     ['"@/lib/supabaseAdmin"', JSON.stringify(databaseUrl)],
     ['"@/lib/assistantDiscovery"', JSON.stringify(new URL("../src/lib/assistantDiscovery.js", import.meta.url).href)],
+    ['"@/lib/assistantProductTriage"', JSON.stringify(new URL("../src/lib/assistantProductTriage.js", import.meta.url).href)],
     [
       '"@/lib/inquiryReply"',
       JSON.stringify(new URL("../src/lib/inquiryReply.js", import.meta.url).href),
