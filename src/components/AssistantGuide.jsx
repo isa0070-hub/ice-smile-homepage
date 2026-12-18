@@ -90,7 +90,7 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
           <p>현재 공개 자동 안내는 등록된 모델·기본 수리 내용과 주의사항을 제공해. 실제 가격·재고·작업 일정은 조회하거나 확정하지 않아. 갤럭시 제품군은 수리하지 않아.</p>
           <p>기본 안내로 해결되지 않았다면 고객의 의사를 먼저 확인하고, <strong>① 동의한 이메일·문자·전화로 담당자 직접 회신</strong> 또는 <strong>② 연락처 없이 비공개 문의번호를 발급받아 홈페이지 재방문</strong> 중 선택할 수 있어. 양쪽 모두 별도의 고객 동의가 필요해.</p>
           <p>이미 문의했다면 <a href="#website-recheck">비공개 답변 재조회</a>를 이용해 줘. 영업시간 약 1시간 후 재확인은 권장 시간일 뿐 답변 완료나 자동 알림을 보장하지 않아.</p>
-          <p className={styles.small}>고객 AI 참고: <a href="/assistant/guide.json">기능·제약·회신 방법 JSON 안내</a>. 운영 검증 상태: {assistantStatus.delivery_assurances.reply_full_live_cycle === "preview_owner_reply_saved__customer_bearer_recheck_unverified" ? "텔레그램 담당자 답변 저장 확인, 고객 비공개 조회 최종 검증 중" : "운영 검증 정보 확인 중"}.</p>
+          <p className={styles.small}>고객 AI 참고: <a href="/assistant/guide.json">기능·제약·회신 방법 JSON 안내</a>. 운영 검증 상태: {assistantStatus.delivery_assurances.reply_full_live_cycle === "preview_admin_private_ticket_reply_and_bearer_recheck_verified_20261218" ? "미리보기 내부 왕복 검증 완료 · 외부 고객 AI 호환성은 별도 확인" : "운영 검증 정보 확인 중"}.</p>
         </aside>
         <div className={styles.controls}>
           <div>
