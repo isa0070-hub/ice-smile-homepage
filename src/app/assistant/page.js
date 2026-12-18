@@ -29,7 +29,10 @@ export const metadata = {
 
 export default async function AssistantPage({ searchParams }) {
   const query = await searchParams;
-  const guideOnly = productionPublicGuideOnly();
+  // Preview-only deterministic guide acceptance. This never enables or
+  // modifies the existing Preview OpenClaw chat, worker or model credentials.
+  const previewGuideTrial = process.env.VERCEL_ENV === "preview" && query?.trial_mode === "public_guide";
+  const guideOnly = productionPublicGuideOnly() || previewGuideTrial;
   const referenceRequest = assistantReferenceFromQuery(query);
   let reference = null;
   if (referenceRequest) {
@@ -42,6 +45,7 @@ export default async function AssistantPage({ searchParams }) {
   return (
     <main className={styles.page} lang={guideOnly ? "ko" : "en"}>
       <div className={styles.container}>
+        {previewGuideTrial && <p className={styles.scope} role="status">PREVIEW ONLY · Model-free public guide trial. No generative AI is called from this view. This is not the production website.</p>}
         <header className={styles.deskHero}>
           <div>
             <p className={styles.deskEyebrow}>i smile again <span aria-hidden="true">/</span> REPAIR INQUIRIES</p>
