@@ -39,6 +39,8 @@ jobs:
             tests/assistantTelegramOwnerReply.test.mjs \
             tests/assistantTelegramTest.test.mjs \
             tests/assistantDedicatedIntake.test.mjs \
+            tests/assistantAsyncProtocol.test.mjs \
+            tests/assistantAsyncBot.test.mjs \
             tests/assistantInternalIphoneInquiryTest.test.mjs \
             tests/aideskOwnerBot.test.mjs \
             tests/assistantOwnerBotBridge.test.mjs \

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import AgentInquiryForm from "@/components/AgentInquiryForm";
+import AssistantFollowupChoice from "@/components/AssistantFollowupChoice";
 import AssistantAttribution, { trackAssistantEvent } from "@/components/AssistantAttribution";
 import { assistantTopics, getAssistantAnswer } from "@/lib/assistantGuide";
 import { branchSeo, branchSlugs } from "@/lib/branchSeo";
@@ -131,13 +131,13 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
 
       {handoff && <section ref={handoffRef} tabIndex={-1} className={styles.handoff} id="assistant-inquiry" aria-labelledby="assistant-inquiry-title" data-assistant-interaction>
         <h2 id="assistant-inquiry-title">지점에 추가 내용 문의</h2>
-        <p className={styles.muted}>회신 희망 방식을 이메일 또는 문자(SMS)로 선택해 추가 질문을 남길 수 있습니다. 담당자 확인이 필요하며 자동 이메일 회신은 아직 연결되지 않았습니다. 접수만으로 방문 예약이나 수리 비용이 확정되지는 않습니다.</p>
+        <p className={styles.muted}>고객 AI 비서가 연락처를 제공해 직접 회신받을지, 연락처 없이 홈페이지에 다시 방문해 답변을 확인할지 선택합니다. 두 방식 모두 고객의 명시적 동의가 필요합니다.</p>
         {handoff.actor === "customer_ai" && <p className={styles.scope}>고객의 연락처 제공과 문의 제출에 대한 동의를 확인한 뒤 작성해 주세요.</p>}
-        <AgentInquiryForm
+        <AssistantFollowupChoice
           key={handoff.version}
-          idPrefix="agent-inquiry-followup"
           initialBranch={handoff.branchSlug}
-          initialSymptom={handoff.symptom}
+          initialQuestion={handoff.symptom}
+          actor={handoff.actor}
           reference={reference}
           initialMemo={`Guidance follow-up. Requester (self-declared): ${handoff.actor || "unspecified"}. Staff reply requested.`}
         />

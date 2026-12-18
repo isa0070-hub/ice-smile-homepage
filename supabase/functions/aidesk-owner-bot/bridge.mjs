@@ -83,8 +83,68 @@ export function makeOwnerBotBridge({env,fetchImpl=fetch}){
     if(!response.ok||data?.ok!==true)return null;
     return data.result;
   }
+  const restUrl=base.replace(/\/$/,"")+"/rest/v1/assistant_async_followups";
+  // This table is service-role-only and RLS-protected. No untrusted caller
+  // supplies an owner ID, answer target or ticket fields to these operations.
+  async function ticketUpdate(filters,patch,key,fields="id") {
+    const headers={"Content-Type":"application/json",apikey:key,Prefer:"return=representation"};
+    if(!key.startsWith("sb_secret_"))headers.Authorization="Bearer "+key;
+    const url=restUrl+"?"+new URLSearchParams({...filters,select:fields});
+    const response=await fetchImpl(url,{method:"PATCH",headers,body:JSON.stringify(patch),
+      signal:AbortSignal.timeout(8000)});
+    const data=await response.json().catch(()=>null);
+    if(!response.ok||!Array.isArray(data))throw Error("ticket_storage_unavailable");
+    return data;
+  }
   return {
     authenticate(key) { return matchServiceKey(key,env); },
+    async notifyWebFollowup({ticketId,cfg,apiKey}){
+      if(!ID.test(ticketId||"")||!cfg?.ownerId||!CHAT.test(cfg.ownerId))return {ok:false,code:"invalid_ticket"};
+      // Reserve first. Telegram result uncertainty must not trigger duplicate
+      // automatic notifications. Staff can still answer from the admin page.
+      const selected=await ticketUpdate({
+        id:"eq."+ticketId,notification_state:"eq.pending",
+        status:"eq.pending",expires_at:"gt."+new Date().toISOString(),
+      },{notification_state:"reserved"},apiKey,"id,branch,device,model,question");
+      if(selected.length!==1)return {ok:true,status:"already_reserved"};
+      const row=selected[0];
+      const branches={gangbyeon:"강변점",seolleung:"선릉점",sindorim:"신도림점"};
+      const notice=[
+        "🔔 AI Desk 홈페이지 재조회 요청",
+        "회신 방법: 고객 AI가 추후 사이트에서 비공개 확인",
+        "문의 식별자: "+row.id,
+        "희망 지점: "+(branches[row.branch]||"미확인"),
+        "기기: "+redactContact(row.device).slice(0,60),
+        "모델: "+redactContact(row.model).slice(0,110),
+        "질문: "+redactContact(row.question).slice(0,1100),
+        "",
+        "이 알림에 '답장(Reply)'으로 검증된 답변을 보내 주세요.",
+        "그 답변은 이 문의에만 저장돼 고객 AI가 재방문 시 조회할 수 있어.",
+        "일반 문자/메일은 이 방식에서 발송하지 않아. 미확정 정보는 미확정이라고 답변해 주세요.",
+      ].join("\n");
+      const sent=await send(cfg.botToken,cfg.ownerId,notice);
+      if(!Number.isSafeInteger(sent?.message_id)||sent.message_id<=0)return {ok:false,code:"delivery_unconfirmed"};
+      const confirmed=await ticketUpdate({
+        id:"eq."+ticketId,notification_state:"eq.reserved",telegram_message_id:"is.null",
+      },{notification_state:"sent",telegram_message_id:sent.message_id},apiKey);
+      return confirmed.length===1?{ok:true,status:"sent"}:{ok:false,code:"mapping_unconfirmed"};
+    },
+    async answerWebFollowup({cfg,originalMessageId,replyMessageId,answer}){
+      if(!cfg?.ownerId||!CHAT.test(cfg.ownerId)||!Number.isSafeInteger(originalMessageId)||
+        originalMessageId<=0||!Number.isSafeInteger(replyMessageId)||replyMessageId<=originalMessageId||
+        typeof answer!=="string"||!answer.trim()||answer.length>1600)return {ok:false,code:"invalid_request"};
+      const found=await ticketUpdate({
+        telegram_message_id:"eq."+originalMessageId,status:"eq.pending",
+        notification_state:"eq.sent",expires_at:"gt."+new Date().toISOString(),
+      },{status:"answered",answer:answer.trim(),answered_at:new Date().toISOString()},getRpcKey(env));
+      if(found.length!==1)return {ok:false,code:"not_found"};
+      try{
+        await send(cfg.botToken,cfg.ownerId,
+          "✅ 답변 저장 완료. 고객 AI 비서가 홈페이지에서 비공개 문의번호와 조회키로 확인할 수 있어. 자동 이메일·문자 발송은 하지 않았어.",
+          replyMessageId);
+      }catch{/* DB result is authoritative; acknowledgement is best effort. */}
+      return {ok:true,status:"answered"};
+    },
     // Model-free AI Desk intake, separate from the old business inquiry bot.
     // Only the authenticated server may invoke this. No staff-review reply
     // mapping is created: staff contacts customers by the consented channel.

@@ -89,14 +89,14 @@ export default async function AssistantPage({ searchParams }) {
               <ol>
                 <li><strong>Read the reference.</strong><span>Use the public guide for registered information.</span></li>
                 <li><strong>{guideOnly ? "Select a topic." : "Ask specific questions."}</strong><span>{guideOnly ? "The guide matches keywords with prewritten public information, not live diagnosis." : "Include the model, symptoms and what needs confirmation."}</span></li>
-                <li><strong>{guideOnly ? "Request staff review." : "Continue in this tab."}</strong><span>{guideOnly ? "Use the separate inquiry form with explicit customer consent if the public guide does not answer your question." : "Chat replies appear in the conversation. An email address is not required to start."}</span></li>
+                <li><strong>{guideOnly ? "Choose a reply method." : "Continue in this tab."}</strong><span>{guideOnly ? "Use consented direct contact or return with a private ticket key to read a verified shop answer." : "Chat replies appear in the conversation. An email address is not required to start."}</span></li>
               </ol>
               <a href="/assistant/guide.json" className={styles.deskTextLink}>Public guide · JSON ↗</a>
             </section>
             <section className={styles.deskContract} aria-label="Response capabilities">
               <p className={styles.deskStep}>RESPONSE CAPABILITIES</p>
               <pre>{JSON.stringify({
-                reply_channel: guideOnly ? "public_guide_and_separate_staff_inquiry" : "web_chat_when_connected",
+                reply_channel: guideOnly ? "public_guide_plus_contact_or_private_recheck" : "web_chat_when_connected",
                 availability: guideOnly ? "deterministic_guide_only" : "check_live_chat_status",
                 paid_model_inference: guideOnly ? false : "requires_explicit_approval",
                 contact_details_to_start: false,

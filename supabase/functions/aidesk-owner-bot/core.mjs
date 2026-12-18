@@ -59,6 +59,28 @@ export function parseOwnerReply(update, cfg) {
 }
 
 
+// Dedicated follow-up responses are keyed by the *bot's original message ID*,
+// never by an unverified ticket number or the text of a customer message.
+export function parseOwnerWebFollowupReply(update,cfg) {
+  const m=update?.message, original=m?.reply_to_message;
+  if(!cfg?.ownerId || !m || !original || m.from?.is_bot!==false ||
+    m.sender_chat || m.forward_origin || m.is_automatic_forward ||
+    m.chat?.type!=="private" || original.from?.is_bot!==true) return null;
+  const sender=String(m.from?.id??"");
+  if(sender!==cfg.ownerId || String(m.chat?.id??"")!==sender ||
+    String(original.chat?.id??"")!==sender ||
+    String(original.from?.id??"")!==cfg.botId) return null;
+  if(!Number.isSafeInteger(m.message_id)||!Number.isSafeInteger(original.message_id) ||
+    original.message_id<=0 || m.message_id<=original.message_id ||
+    typeof original.text!=="string" ||
+    !original.text.startsWith("🔔 AI Desk 홈페이지 재조회 요청\n") ||
+    typeof m.text!=="string") return null;
+  const answer=m.text.trim();
+  if(!answer||answer.length>1600||answer.startsWith("/")||
+     /[\u0000-\u001f\u007f]/.test(answer)) return null;
+  return {originalMessageId:original.message_id,replyMessageId:m.message_id,answer};
+}
+
 // Separate from consented staff tickets. Only the verified owner's Reply to
 // this bot's fixed-prefix, category-only shop question is eligible for an
 // INTERNAL staff note, never an automatic customer reply.
@@ -166,13 +188,19 @@ export function createOwnerBotHandler({env,fetchImpl=fetch,bridge=null}) {
         payload.text.startsWith('🔔 AI Desk 신규 문의\n') &&
         payload.text.length>=30 && payload.text.length<=3900 &&
         !/[\u0000-\u0009\u000b-\u001f\u007f]/.test(payload.text);
-      if(!isReview&&!isDigest&&!isIntake)return json(400,{ok:false});
+      const isWebFollowup=payload.kind==="web_followup" &&
+        Object.keys(payload).sort().join(",")==="kind,ticketId" &&
+        typeof payload.ticketId==="string" &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(payload.ticketId);
+      if(!isReview&&!isDigest&&!isIntake&&!isWebFollowup)return json(400,{ok:false});
       try{
         const dispatched=isReview
           ? await bridge.notify({reviewId:payload.reviewId,cfg,apiKey:serviceKey})
           : isDigest
             ? await bridge.notifyDigest?.({jobId:payload.jobId,cfg,apiKey:serviceKey})
-            : await bridge.notifyIntake?.({text:payload.text,cfg,apiKey:serviceKey});
+            : isWebFollowup
+              ? await bridge.notifyWebFollowup?.({ticketId:payload.ticketId,cfg,apiKey:serviceKey})
+              : await bridge.notifyIntake?.({text:payload.text,cfg,apiKey:serviceKey});
         if(dispatched?.ok===true)return json(200,{ok:true,status:dispatched.status});
         return json(503,{ok:false,code:'notification_unconfirmed'});
       }catch{return json(503,{ok:false,code:'notification_unconfirmed'});}
@@ -185,11 +213,15 @@ export function createOwnerBotHandler({env,fetchImpl=fetch,bridge=null}) {
     const reply=parseOwnerSmokeReply(update,cfg);
     if(!start&&!command&&!reply){
       const ownerReply=parseOwnerReply(update,cfg);
-      const digestReply=ownerReply ? null : parseOwnerDigestReply(update,cfg);
-      if((!ownerReply&&!digestReply)||!bridge)return json(200,{ok:true});
+      const webReply=ownerReply ? null : parseOwnerWebFollowupReply(update,cfg);
+      const digestReply=ownerReply||webReply ? null : parseOwnerDigestReply(update,cfg);
+      if((!ownerReply&&!webReply&&!digestReply)||!bridge)return json(200,{ok:true});
       try{
-        const accepted=ownerReply||digestReply;
+        const accepted=ownerReply||webReply||digestReply;
         const stored=ownerReply ? await bridge.answer({
+          cfg,originalMessageId:accepted.originalMessageId,
+          replyMessageId:accepted.replyMessageId,answer:accepted.answer,
+        }) : webReply ? await bridge.answerWebFollowup({
           cfg,originalMessageId:accepted.originalMessageId,
           replyMessageId:accepted.replyMessageId,answer:accepted.answer,
         }) : await bridge.answerDigest({
