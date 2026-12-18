@@ -129,3 +129,10 @@
 .page summary:focus-visible{outline:3px solid #2782b1;outline-offset:3px}
 @media(max-width:850px){.deskHero{grid-template-columns:minmax(0,1fr);gap:28px;align-items:start}.deskStatus{max-width:none}.deskStatus dl{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}.deskGrid{grid-template-columns:minmax(0,1fr)}.deskSidebar{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}.deskInquiry{padding:26px}.deskProtocol{padding:10px 0}}
 @media(max-width:540px){.deskHero{padding-top:8px;padding-bottom:28px;margin-bottom:24px}.deskHero h1{font-size:56px}.deskLead{font-size:18px}.deskStatus{padding:18px}.deskStatus dl{grid-template-columns:1fr}.deskInquiry{padding:22px 17px}.deskFieldGrid,.deskSidebar{grid-template-columns:minmax(0,1fr)}.deskSectionHeader h2{font-size:25px}.deskReplyRoute{padding:14px}.deskProtocol{padding:6px 0}.deskReference>summary{font-size:17px}.deskContract pre{font-size:12px}.emailCard{padding:22px 17px}}
+
+/* Korean public-guide SEO and customer path: visible, readable links. */
+.deskHeroCaption{display:block;font-size:clamp(17px,2vw,23px);line-height:1.5;letter-spacing:-.025em;color:#274e68;font-weight:650;margin:10px 0 0}
+.deskQuickLinks{display:flex;flex-wrap:wrap;align-items:center;gap:10px 15px;padding:18px 20px;margin:0 0 26px;border:1px solid #d6e2e9;border-radius:14px;background:#fff;font-size:13px;line-height:1.7}
+.deskQuickLinks strong{font-size:14px;color:#172b44;margin-right:5px}
+.deskQuickLinks a{color:#185ea1;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:540px){.deskQuickLinks{padding:17px 14px;gap:11px}.deskQuickLinks strong{flex-basis:100%}.deskHeroCaption{font-size:17px}}

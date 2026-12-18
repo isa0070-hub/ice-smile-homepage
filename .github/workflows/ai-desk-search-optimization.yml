@@ -1,0 +1,50 @@
+name: AI Desk free SEO and local FAQ optimization checks
+on:
+  push:
+    branches: ['codex/ai-desk-search-discovery-20261218']
+permissions:
+  contents: read
+jobs:
+  seo-release:
+    if: github.repository == 'isa0070-hub/ice-smile-homepage'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321'
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'build-test-only-key'
+      SUPABASE_SECRET_KEY: 'build-test-only-key'
+      ASSISTANT_CHAT_ENABLED: 'false'
+      ASSISTANT_PAID_MODEL_USAGE_APPROVED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - name: Install existing pinned dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Test public AI Desk, canonical, branch NAP, homepage and legacy inquiry regression
+        run: |
+          node --test \
+            tests/assistantSearchOptimization.test.mjs \
+            tests/assistantExternalAgentDiscovery.test.mjs \
+            tests/assistantCustomerStatus.test.mjs \
+            tests/assistantDiscovery.test.mjs \
+            tests/assistantGuide.test.mjs \
+            tests/branchLinking.test.mjs \
+            tests/branchContentEnhancement.test.mjs \
+            tests/seolleungHoursConsistency.test.mjs \
+            tests/assistantNoPaidModelMode.test.mjs \
+            tests/assistantAsyncProtocol.test.mjs \
+            tests/assistantDedicatedIntake.test.mjs
+      - name: Audit model-free all-product customer AI answers
+        run: node scripts/audit-ai-desk-customer-products.mjs
+      - name: Lint updated SEO, AI Desk and mobile hero
+        run: npx eslint src/app/assistant/page.js src/app/page.js 'src/app/branches/[slug]/page.js'
+      - name: Build full website with harmless offline credentials
+        run: npm run build
+      - name: Verify existing public Googlebot/Yeti/mobile SEO baseline without writes
+        run: node scripts/assistant-public-http-audit.mjs
