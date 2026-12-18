@@ -1,0 +1,79 @@
+name: SEO and AI Desk regression gate
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/app/assistant/**'
+      - 'src/lib/repairServices.js'
+      - 'src/lib/assistantGuide.js'
+      - 'src/lib/assistantDiscovery.js'
+      - 'src/app/repair-services/**'
+      - 'src/app/robots.js'
+      - 'src/app/sitemap.js'
+      - '.github/workflows/seo-ai-desk-regression-gate.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.repository == 'isa0070-hub/ice-smile-homepage'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321'
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'build-test-only-key'
+      SUPABASE_SECRET_KEY: 'build-test-only-key'
+      ASSISTANT_CHAT_ENABLED: 'false'
+      ASSISTANT_PAID_MODEL_USAGE_APPROVED: 'false'
+      ASSISTANT_OWNER_REVIEW_ENABLED: 'false'
+      ASSISTANT_TELEGRAM_OWNER_REPLY_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install pinned dependencies without paid services
+        run: npm ci --no-audit --no-fund
+      - name: Test SEO, public FAQ, AI policy, branch hours and inquiry regressions
+        run: |
+          node --test \
+            tests/assistantSearchOptimization.test.mjs \
+            tests/assistantExternalAgentDiscovery.test.mjs \
+            tests/assistantCustomerStatus.test.mjs \
+            tests/assistantDiscovery.test.mjs \
+            tests/assistantGuide.test.mjs \
+            tests/assistantProductTriage.test.mjs \
+            tests/assistantNoPaidModelMode.test.mjs \
+            tests/branchContentEnhancement.test.mjs \
+            tests/seolleungHoursConsistency.test.mjs \
+            tests/repairServiceCases.test.mjs \
+            tests/inquiryClient.test.mjs
+      - name: Audit customer AI guidance without AI model calls
+        run: node scripts/audit-ai-desk-customer-products.mjs
+      - name: Validate visible FAQ source and unique identifiers
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          import { assistantTopics } from './src/lib/assistantGuide.js';
+          assert.equal(assistantTopics.length, 8);
+          assert.equal(new Set(assistantTopics.map(x=>x.id)).size, 8);
+          assert.ok(assistantTopics.every(x=>x.question?.length && x.answer?.length));
+          const page = readFileSync('src/app/assistant/page.js', 'utf8');
+          assert.match(page, /mainEntity:\s*assistantTopics\.map/);
+          assert.match(page, /topic\.question/);
+          assert.match(page, /topic\.answer/);
+          assert.match(page, /type="application\/ld\+json"/);
+          console.log('Eight public Q&A are sourced by the visible FAQ and JSON-LD.');
+          NODE
+      - name: Lint changed source
+        run: npx eslint src/app/assistant/page.js src/lib/repairServices.js
+      - name: Build site with local-only placeholders
+        run: npm run build
+      - name: Compare public production Googlebot/Yeti/mobile baseline without changes
+        run: node scripts/assistant-public-http-audit.mjs
