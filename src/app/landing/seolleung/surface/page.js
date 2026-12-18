@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { seolleungWeekdayHours } from "@/lib/branchSeo";
 import styles from "./page.module.css";
 
 export const dynamic = "force-static";
@@ -100,7 +101,7 @@ export default function SeolleungIphoneLandingPage() {
           <div className={styles.surfaceHeroQuickLinks}>
             <a href="#seolleung-map">지도 바로 보기</a>
             <span>｜</span>
-            <a href="/repair-services/surface">실제 수리사례 보기 ›</a>
+            <Link href="/repair-services/surface" prefetch={false}>실제 수리사례 보기 ›</Link>
           </div>
         </div>
       </section>
@@ -247,7 +248,7 @@ export default function SeolleungIphoneLandingPage() {
                 서울 강남구 테헤란로 406
                 샹제리제센터 A동 406호 · 4층
               </strong>
-              <small>월~금 10:30~19:00</small>
+              <small>월~금 {seolleungWeekdayHours}</small>
             </div>
 
             <div className={styles.branchActions}>
