@@ -13,7 +13,7 @@ function WebsiteRecheck({initialBranch="",initialQuestion="",actor=""}) {
   const [form,setForm]=useState({
     branch:branchSlugs.includes(initialBranch)?initialBranch:"",
     device:"iPhone",model:"",question:initialQuestion,
-    actor:actor==="customer_ai"?"customer_ai":"self",
+    actor:["self","customer_ai"].includes(actor)?actor:"",
     privacyConsent:false,telegramConsent:false,
   });
   const [pending,setPending]=useState(false);
@@ -92,7 +92,8 @@ function WebsiteRecheck({initialBranch="",initialQuestion="",actor=""}) {
         </select>
       </label>
       <label>문의 주체
-        <select value={form.actor} onChange={e=>change("actor",e.target.value)}>
+        <select value={form.actor} onChange={e=>change("actor",e.target.value)} required>
+          <option value="">문의 주체를 선택하세요</option>
           <option value="self">고객 직접</option><option value="customer_ai">고객 AI 비서 (고객 위임 확인)</option>
         </select>
       </label>
