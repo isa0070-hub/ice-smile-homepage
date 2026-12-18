@@ -63,6 +63,10 @@ export function generateStaticParams() {
 
 function getBranchFaqs(seo) {
   return [
+    ...(seo.slug === "seolleung" ? [{
+      question: "강남에서 아이폰 액정 수리를 문의하려면 어디로 방문하면 되나요?",
+      answer: `아이스마일어게인 선릉점은 선릉역 1번 출구에서 약 1분 거리인 ${seo.address1} ${seo.address2}에 있습니다. ${seo.businessHours.weekdays} 운영하며, 정확한 모델명과 액정 파손·터치·화면 표시 증상을 확인해 주세요. 수리비·부품 재고·작업 시간은 담당자 확인 후 안내합니다.`,
+    }] : []),
     {
       question: `${seo.shortName} 방문 전에 무엇을 확인해야 하나요?`,
       answer:
@@ -820,6 +824,9 @@ export default async function BranchDetailPage({ params }) {
             </a>
             <Link href={contactHref} style={styles.secondaryButton}>
               사진·증상 온라인 문의
+            </Link>
+            <Link href={`/assistant?entry=branch&branch=${seo.slug}#agent-inquiry`} style={styles.secondaryButton}>
+              AI Desk 기본 수리 안내
             </Link>
           </div>
         </article>

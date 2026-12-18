@@ -218,7 +218,7 @@ export default async function Home() {
           </div>
           <p style={{ marginTop: "20px", fontSize: "14px", lineHeight: 1.8 }}>
             <Link href="/assistant?entry=homepage" data-assistant-discovery style={{ color: "#fff", textDecoration: "underline", textUnderlineOffset: "4px" }}>
-              AI Desk · Repair inquiries
+              AI Desk · 기기별 수리 기본 안내·담당자 확인
             </Link>
           </p>
         </div>
