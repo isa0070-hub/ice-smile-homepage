@@ -16,5 +16,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Real production ticket POST and authenticated + denied private read
-        run: node scripts/ai-desk-production-private-recheck-e2e.mjs
+      - name: Read-only production owner Reply and authorized vs denied private response
+        run: node scripts/ai-desk-production-owner-reply-read.mjs
