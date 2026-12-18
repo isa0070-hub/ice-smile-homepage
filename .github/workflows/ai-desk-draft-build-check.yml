@@ -64,6 +64,8 @@ jobs:
             tests/repairServiceCases.test.mjs \
             tests/rssFeed.test.mjs \
             tests/utmAttribution.test.mjs
+      - name: Audit model-free AI Desk answers as customer assistants for all product families
+        run: node scripts/audit-ai-desk-customer-products.mjs
       - name: Lint updated reply interface
         run: npx eslint src/components/AgentChat.jsx src/components/OwnerReviewReplies.jsx
       - name: Check new bot macOS setup helper syntax (do not execute)
