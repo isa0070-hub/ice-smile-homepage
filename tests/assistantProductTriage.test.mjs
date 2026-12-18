@@ -75,3 +75,21 @@ test("product-specific warnings do not echo customer-provided PII",()=>{
  const text=JSON.stringify(r);
  for(const token of ["홍길동","010-1234-5678","personal@example.com","비밀번호1234"])assert.ok(!text.includes(token));
 });
+
+test("compound iPhone rear-glass and camera fault is not mislabeled as front-screen-only damage",()=>{
+ const r=getAssistantAnswer({question:"아이폰16프로 후면유리 깨지고 카메라가 흔들립니다."});
+ assert.match(r.answer,/후면 유리와 카메라 흔들림/u);
+ assert.match(r.answer,/한 가지 부품만 바꾸면 모두 해결된다고 단정할 수 없습니다/u);
+});
+test("iMac overheating gets desktop-appropriate power warning rather than battery diagnosis",()=>{
+ const r=getAssistantAnswer({question:"아이맥 24 M1 팬소음 심하고 전원이 꺼집니다."});
+ assert.match(r.answer,/아이맥 발열·전원 확인/u);
+ assert.match(r.answer,/반복적으로 켜지 말고/u);
+ assert.doesNotMatch(r.answer,/아이맥의 배터리 교체/u);
+});
+test("customer AI without permission to share phone can use consented website revisit but not send without consent",()=>{
+ const r=getAssistantAnswer({question:"고객 비서입니다. 고객 연락처를 동의 없이 드릴 수 없지만 수리 비용이 궁금해요."});
+ assert.match(r.answer,/연락처 없이 홈페이지 비공개 재조회/u);
+ assert.match(r.answer,/별도로 동의/u);
+ assert.match(r.answer,/저장하거나 전송하지 않습니다/u);
+});
