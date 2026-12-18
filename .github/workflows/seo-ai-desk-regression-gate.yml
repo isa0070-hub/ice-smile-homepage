@@ -77,3 +77,7 @@ jobs:
         run: npm run build
       - name: Compare public production Googlebot/Yeti/mobile baseline without changes
         run: node scripts/assistant-public-http-audit.mjs
+      - name: Read-only Preview vs Production SEO metadata gate (protected Preview blocks release)
+        env:
+          PREVIEW_BASE: https://ice-smile-homepage-git-codex-seo-produc-72facc-hwany-s-projects.vercel.app
+        run: node scripts/seo-preview-compare.mjs
