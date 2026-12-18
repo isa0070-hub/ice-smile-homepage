@@ -1,0 +1,22 @@
+{
+  "id": "ismile-ai-desk",
+  "name": "iSmile AI Desk",
+  "description": "Pull website jobs and return final text through a dedicated authenticated queue.",
+  "channels": ["ismile-ai-desk"],
+  "configSchema": { "type": "object", "additionalProperties": false, "properties": {} },
+  "channelConfigs": {
+    "ismile-ai-desk": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": { "type": "boolean", "default": false },
+          "endpoint": { "type": "string" },
+          "workerId": { "type": "string" },
+          "agentId": { "type": "string" }
+        },
+        "required": ["endpoint", "workerId", "agentId"]
+      }
+    }
+  }
+}

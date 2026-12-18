@@ -77,6 +77,13 @@ export default function RootLayout({ children }) {
               9층 57-1번 기둥 / 02-2111-8899
             </p>
 
+            <p style={{ marginTop: "14px" }}>
+              <Link href="/assistant?entry=footer" data-assistant-discovery style={footerTalkLinkStyle}>
+                AI Desk
+              </Link>
+              {" — 지점·모델 확인·접수 방법을 먼저 확인하세요."}
+            </p>
+
             <nav
               aria-label="주요 수리 서비스와 지점"
               style={footerServiceNavStyle}

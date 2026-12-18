@@ -32,17 +32,25 @@ export default function InquiryForm({
   autoFocus = false,
   initialPreferredBranch = "",
   initialDevice = "",
+  initialSymptom = "",
+  initialMemo = "",
+  feedbackMode = "alert",
+  requireBranchSelection = false,
   onSubmitted,
 }) {
   const [form, setForm] = useState(() => ({
     ...INITIAL_FORM,
     preferred_branch:
-      initialPreferredBranch || INITIAL_FORM.preferred_branch,
+      initialPreferredBranch || (requireBranchSelection ? "" : INITIAL_FORM.preferred_branch),
     device: initialDevice || INITIAL_FORM.device,
+    symptom: String(initialSymptom || "").slice(0, 2000),
+    memo: String(initialMemo || "").slice(0, 1000),
   }));
   const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState(null);
   const nameInputRef = useRef(null);
   const submissionTokenRef = useRef(null);
+  const submittingRef = useRef(false);
   const startedRef = useRef(false);
 
   useEffect(() => {
@@ -76,17 +84,21 @@ export default function InquiryForm({
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submittingRef.current) return;
     markStarted();
 
     if (!form.customer_name.trim()) return alert("성함을 입력해 주세요.");
     if (!form.phone.trim()) return alert("연락처를 입력해 주세요.");
     if (!form.symptom.trim()) return alert("증상을 입력해 주세요.");
+    if (requireBranchSelection && !form.preferred_branch) return alert("희망 지점을 선택해 주세요.");
     if (!form.privacy_consent) return alert("개인정보 수집·이용에 동의해 주세요.");
     if (!form.telegram_consent) {
       return alert("수리 상담 및 접수 알림을 위한 개인정보 처리에 동의해 주세요.");
     }
 
     setLoading(true);
+    submittingRef.current = true;
+    setFeedback(null);
 
     if (!submissionTokenRef.current) {
       submissionTokenRef.current = createInquirySubmissionToken();
@@ -99,30 +111,42 @@ export default function InquiryForm({
       );
 
       if (result?.inserted === true) {
-        await Promise.all([
-          trackNaverLead(),
-          trackGoogleLead({
+        await Promise.allSettled([
+          Promise.resolve().then(() => trackNaverLead()),
+          Promise.resolve().then(() => trackGoogleLead({
             formLocation,
             preferredBranch: form.preferred_branch,
-          }),
+          })),
         ]);
       }
 
-      alert("온라인 접수가 완료되었습니다. 확인 후 연락드리겠습니다.");
+      const successMessage = "온라인 접수가 완료되었습니다. 확인 후 연락드리겠습니다. 접수만으로 예약이나 수리 비용이 확정되지는 않습니다.";
+      if (feedbackMode === "inline") {
+        setFeedback({ kind: "success", message: successMessage });
+      } else {
+        alert(successMessage);
+      }
 
       if (onSubmitted) {
         onSubmitted();
-      } else {
+      } else if (feedbackMode !== "inline") {
         window.location.assign("/");
       }
     } catch (error) {
-      alert(error?.message || "온라인 접수 저장에 실패했습니다.");
+      const message = error?.message || "온라인 접수 저장에 실패했습니다.";
+      if (feedbackMode === "inline") setFeedback({ kind: "error", message });
+      else alert(message);
     } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   };
 
   const fieldId = (name) => `${idPrefix}-${name}`;
+
+  if (feedback?.kind === "success") {
+    return <div role="status" style={styles.quickNote}>{feedback.message}</div>;
+  }
 
   return (
     <form
@@ -131,6 +155,8 @@ export default function InquiryForm({
       onFocusCapture={markStarted}
       style={styles.form}
     >
+      {feedback?.kind === "error" && <p role="alert" style={{ color: "#b42318", lineHeight: 1.7 }}>{feedback.message}</p>}
+      <noscript><p>온라인 제출에는 자바스크립트가 필요합니다. 이용이 어려우면 지점 안내의 연락처를 확인해 주세요.</p></noscript>
       <p style={styles.quickNote}>
         입력 항목은 성함·연락처·증상 세 가지입니다. 사진 없이도 접수할 수 있어요.
       </p>
@@ -174,10 +200,12 @@ export default function InquiryForm({
       <select
         id={fieldId("branch")}
         name="preferred_branch"
+        required={requireBranchSelection}
         value={form.preferred_branch}
         onChange={handleChange}
         style={styles.input}
       >
+        {requireBranchSelection && <option value="">지점을 선택해 주세요</option>}
         <option>강변점</option>
         <option>선릉점</option>
         <option>신도림점</option>

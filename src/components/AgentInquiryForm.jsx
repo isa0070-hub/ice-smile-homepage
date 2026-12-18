@@ -1,0 +1,331 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { trackGoogleInquiryEvent, trackGoogleLead } from "@/components/GoogleAnalyticsTracker";
+import { trackNaverLead } from "@/components/NaverConversionTracker";
+import { createInquirySubmissionToken, submitOnlineInquiry } from "@/lib/inquiryClient";
+import { normalizeReplyEmail, prepareInquiryReply, REPLY_EMAIL_MAX_LENGTH } from "@/lib/inquiryReply";
+import { ASSISTANT_EMAIL } from "@/lib/assistantContact";
+import { branchSeo, branchSlugs } from "@/lib/branchSeo";
+import { STAFF_INQUIRY_QUESTION_MAX_LENGTH } from "@/lib/assistantChatHandoff";
+import { ASSISTANT_MODEL_HINTS } from "@/lib/assistantRepairTraining";
+import styles from "@/app/assistant/page.module.css";
+
+const BRANCH_LABELS = { gangbyeon: "Gangbyeon", seolleung: "Seolleung", sindorim: "Sindorim" };
+const FORM_LOCATION = "assistant_page";
+
+export default function AgentInquiryForm({ initialBranch = "", initialSymptom = "", initialMemo = "", reference = null, idPrefix = "agent-inquiry", reviewDraft = false, isDraftCurrent = null, reviewLink = null, onReviewLinked = null }) {
+  const [form, setForm] = useState({
+    customer_name: "", phone: "", device: "", model: "", symptom: initialSymptom,
+    preferred_branch: branchSlugs.includes(initialBranch) ? branchSeo[initialBranch].shortName : "",
+    reply_channel: "email", reply_to_email: "", reply_to_confirmed: false, reply_phone_confirmed: false,
+    privacy_consent: false, telegram_consent: false, website: "",
+  });
+  const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+  const [retryPending, setRetryPending] = useState(false);
+  const [linkStatus, setLinkStatus] = useState("idle");
+  const [includeReference, setIncludeReference] = useState(Boolean(reference));
+  const [heldReference, setHeldReference] = useState(null);
+  const requestRef = useRef(null);
+  const submittingRef = useRef(false);
+  const startedRef = useRef(false);
+  const viewedRef = useRef(false);
+  const feedbackRef = useRef(null);
+
+  useEffect(() => {
+    if (viewedRef.current) return;
+    const timer = window.setTimeout(() => {
+      viewedRef.current = true;
+      trackGoogleInquiryEvent("inquiry_form_view", { formLocation: FORM_LOCATION });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const markStarted = () => {
+    if (startedRef.current) return;
+    startedRef.current = true;
+    trackGoogleInquiryEvent("inquiry_form_start", { formLocation: FORM_LOCATION });
+  };
+  const change = (event) => {
+    const { name, value, type, checked } = event.target;
+    setForm((previous) => ({
+      ...previous,
+      [name]: type === "checkbox" ? checked : value,
+      ...(name === "reply_to_email" ? { reply_to_confirmed: false } : {}),
+      ...(name === "reply_channel" ? { reply_to_email: "", reply_to_confirmed: false, reply_phone_confirmed: false } : {}),
+    }));
+  };
+  const showFeedback = (value) => {
+    setFeedback(value);
+    window.requestAnimationFrame(() => feedbackRef.current?.focus());
+  };
+
+  const tryLinkReview = async () => {
+    const request = requestRef.current;
+    if (!reviewDraft || !reviewLink || !request || !reviewLink.sessionId || !reviewLink.token || !reviewLink.replyId) return;
+    setLinkStatus("linking");
+    try {
+      const response = await fetch("/api/assistant-chat/owner-review/link", {
+        method: "POST", cache: "no-store", credentials: "same-origin", redirect: "error",
+        referrerPolicy: "no-referrer",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${reviewLink.token}` },
+        body: JSON.stringify({
+          sessionId: reviewLink.sessionId, replyId: reviewLink.replyId,
+          submissionToken: request.token,
+        }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || result?.ok !== true) throw new Error("Review connection could not be confirmed.");
+      setLinkStatus(result.botNotification === "sent" ? "linked_notified"
+        : result.botNotification === "already_reserved" ? "linked"
+        : "linked_unconfirmed");
+      onReviewLinked?.();
+    } catch {
+      setLinkStatus("unconfirmed");
+    }
+  };
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (submittingRef.current || feedback?.kind === "success") return;
+    if (isDraftCurrent && !isDraftCurrent()) {
+      showFeedback({ kind: "error", message: "This chat has ended or expired. This draft cannot be submitted from this chat. An earlier submission may still have been received; check before submitting another inquiry." });
+      return;
+    }
+    markStarted();
+    if (!requestRef.current) {
+      if (form.symptom.length > STAFF_INQUIRY_QUESTION_MAX_LENGTH) {
+        showFeedback({ kind: "error", message: "The full draft is retained. Edit the summary to 2,000 characters or fewer before submitting; keep the questions that still need confirmation." });
+        return;
+      }
+      const phoneReply = form.reply_channel === "sms" || form.reply_channel === "call";
+      const reply = prepareInquiryReply({
+        email: phoneReply ? "" : form.reply_to_email,
+        confirmed: phoneReply ? false : form.reply_to_confirmed,
+        required: !phoneReply,
+      });
+      if (reply.error || (phoneReply && !form.reply_phone_confirmed)) {
+        showFeedback({ kind: "error", message: phoneReply
+          ? "Confirm that the customer authorized the selected phone call or SMS reply method at the entered number."
+          : "Enter one valid reply email and confirm that you may receive replies there." });
+        return;
+      }
+      if (!form.customer_name.trim() || !form.symptom.trim() || !/^[0-9+().\-\s]{7,30}$/.test(form.phone.trim())) {
+        showFeedback({ kind: "error", message: "Check the customer name, contact phone and repair question." });
+        return;
+      }
+      if (!form.preferred_branch || !form.privacy_consent || !form.telegram_consent) {
+        showFeedback({ kind: "error", message: "Select a branch and confirm the required consents." });
+        return;
+      }
+      // Retain exactly this payload and token for an uncertain-result retry.
+      // A later edit must never be presented as the saved destination of an
+      // earlier request that may already have reached the server.
+      requestRef.current = {
+        token: createInquirySubmissionToken(),
+        uncertain: false,
+        payload: {
+          ...form, intake_source: "ai_desk", reply_to_email: reply.email,
+          memo: initialMemo || "Submitted through AI Desk. Staff reply requested.",
+          ...(includeReference && reference ? { reference: { kind: reference.kind, slug: reference.slug } } : {}),
+        },
+      };
+      setHeldReference(reference ? { ...reference } : null);
+    }
+    const request = requestRef.current;
+    submittingRef.current = true;
+    setLoading(true);
+    setFeedback(null);
+    try {
+      const result = await submitOnlineInquiry(request.payload, request.token);
+      if (result.inserted === true) {
+        await Promise.allSettled([
+          Promise.resolve().then(() => trackNaverLead()),
+          Promise.resolve().then(() => trackGoogleLead({
+            formLocation: FORM_LOCATION, preferredBranch: request.payload.preferred_branch,
+          })),
+        ]);
+      }
+      showFeedback({ kind: "success", email: request.payload.reply_to_email, phone: request.payload.phone,
+        replyChannel: request.payload.reply_channel, telegramNotification: result.telegramNotification || "unconfirmed",
+        telegramDestination: result.telegramDestination || "unconfirmed",
+        branch: request.payload.preferred_branch });
+      setRetryPending(false);
+      if (reviewLink) void tryLinkReview();
+    } catch (error) {
+      // These responses are produced before storage. Other failures may have
+      // an uncertain outcome, so retries keep the original request unchanged.
+      const beforeStorage = [400, 403, 413, 415, 429, 503].includes(error?.status);
+      // A rejected retry cannot settle an earlier uncertain attempt.
+      const mayEdit = beforeStorage && !request.uncertain;
+      if (mayEdit) requestRef.current = null;
+      else request.uncertain = true;
+      setRetryPending(!mayEdit);
+      showFeedback({
+        kind: "error",
+        message: error?.code === "reference_unavailable" && mayEdit
+          ? "The reference page could not be confirmed. You can uncheck Include reference and submit your questions, or try again later."
+          : error?.status === 429
+          ? "Too many requests. Please wait and try again."
+          : mayEdit
+            ? "The inquiry was not accepted. Check your details or try again later."
+            : "Receipt could not be confirmed. Retry the same request below; your details are held unchanged to avoid duplicate inquiries.",
+      });
+    } finally {
+      submittingRef.current = false;
+      setLoading(false);
+    }
+  };
+
+  if (feedback?.kind === "success") {
+    return <div ref={feedbackRef} tabIndex={-1} role="status" className={styles.deskReceipt} lang="en" data-assistant-interaction>
+      <span className={styles.deskStep}>RECEIPT CONFIRMED</span>
+      <h3>Inquiry received.</h3>
+      <p>Requested reply destination</p>
+      <strong className={styles.deskAddress}>{feedback.replyChannel !== "email" ? feedback.phone : feedback.email}</strong>
+      <p><strong>Preferred visit/intake branch:</strong> {feedback.branch}. This is a request, not a confirmed visit appointment.</p>
+      <p>{feedback.replyChannel === "sms"
+        ? "A staff SMS reply to the supplied phone number is requested. No SMS was sent automatically."
+        : feedback.replyChannel === "call"
+        ? "A staff phone call is requested at the supplied number. No automatic call has been made."
+        : "The email address is recorded with your inquiry. Staff review is pending; no email has been sent by this form."}</p>
+      <p>{feedback.telegramNotification === "sent"
+        ? `Telegram accepted the shop alert request${feedback.telegramDestination === "ai_desk_owner_bot" ? " through the dedicated AI Desk owner bot" : ""}; this is not proof staff read it.`
+        : "The inquiry was saved, but Telegram delivery was not confirmed. Staff can review it in the administrator inbox."}</p>
+      {reviewLink && <div role="status">
+        <p>{linkStatus === "linked_notified"
+          ? "This inquiry is linked to the private chat. Telegram accepted the owner notice request, but delivery and customer reading are separate checks. Check here for staff answers."
+          : linkStatus === "linked"
+          ? "The staff review is linked to this private chat. A duplicate owner alert was prevented; check for an approved answer here."
+          : linkStatus === "linked_unconfirmed"
+          ? "The inquiry is linked to this private chat, but delivery to the dedicated owner bot is not confirmed. The shop can still see the review in its administrator page."
+          : linkStatus === "linking" ? "Connecting this saved inquiry to the private chat…"
+            : linkStatus === "unconfirmed" ? "The inquiry was saved, but the private chat reply link was not confirmed. Your inquiry has not been lost."
+              : "The inquiry is saved. Private chat answer linkage is pending."}</p>
+        {linkStatus === "unconfirmed" && <button className={styles.deskSubmit} type="button" onClick={() => void tryLinkReview()}>Retry linking to this chat</button>}
+      </div>}
+      <p className={styles.small}>A saved inquiry is not confirmation of Telegram delivery, staff review, an outgoing email, or a booking.</p>
+    </div>;
+  }
+
+  const formId = idPrefix;
+  const replyId = `${formId}-reply-email`;
+  const displayedReference = loading || retryPending ? heldReference : reference;
+  const symptomTooLong = form.symptom.length > STAFF_INQUIRY_QUESTION_MAX_LENGTH;
+  return <form id={`${formId}-form`} name={formId} action="/assistant" method="post" lang="en" onSubmit={submit} onFocusCapture={markStarted} className={styles.deskForm} data-assistant-interaction>
+    <noscript><p>Web submission requires JavaScript. Use the email address below if your assistant cannot submit forms.</p></noscript>
+    {reviewDraft && <div className={styles.deskSource} role="status">
+      <p className={styles.deskStep}>{loading ? "SUBMITTING" : retryPending ? "RECEIPT UNCONFIRMED" : "DRAFT · NOT SUBMITTED"}</p>
+      <p className={styles.deskHelp}>{loading ? "Waiting for the intake receipt." : retryPending ? "The previous attempt may have been saved. Retry the unchanged request below to check its receipt." : "Review the copied question and AI reply, keeping confirmed information and questions that need the owner’s answer. Nothing is sent until you complete the contact details, consents and submission."}</p>
+    </div>}
+    {feedback?.kind === "error" && <div ref={feedbackRef} tabIndex={-1} role="alert" className={styles.deskError}>{feedback.message}</div>}
+    {feedback?.kind === "notice" && <div ref={feedbackRef} tabIndex={-1} role="status" className={styles.deskHelp}>{feedback.message}</div>}
+    <fieldset disabled={loading || retryPending} className={styles.deskFields}>
+      <legend className={styles.deskStep}>01 / REPAIR CONTEXT</legend>
+      {displayedReference && <div className={styles.deskSource}>
+        <p className={styles.deskStep}>REFERENCE PAGE</p>
+        <Link href={displayedReference.href} target="_blank" rel="noreferrer">{displayedReference.label} ↗</Link>
+        <p className={styles.deskHelp}>Reference only. Describe the customer’s current device and symptoms below; this page does not confirm the same diagnosis, price or availability.</p>
+        <label className={styles.deskCheckbox}>
+          <input type="checkbox" name="include_reference" checked={includeReference} onChange={(event) => setIncludeReference(event.target.checked)} />
+          <span>Include this reference with the inquiry.</span>
+        </label>
+      </div>}
+      <div className={styles.deskFieldGrid}>
+        <label><span>Preferred visit/intake branch <span aria-hidden="true">*</span></span>
+          <select name="preferred_branch" value={form.preferred_branch} onChange={change} required>
+            <option value="">Select a branch</option>
+            {branchSlugs.map((slug) => <option key={slug} value={branchSeo[slug].shortName}>{BRANCH_LABELS[slug]}</option>)}
+          </select>
+        </label>
+        <label>Device
+          <select name="device" value={form.device} onChange={change}>
+            <option value="">Select if known</option>
+            {["iPhone", "iPad", "MacBook", "iMac", "Apple Watch", "Surface", "Windows laptop", "Tablet", "Other"].map((device) => <option key={device}>{device}</option>)}
+          </select>
+        </label>
+      </div>
+      <p className={styles.deskHelp}>{reviewDraft && branchSlugs.includes(initialBranch)
+        ? "A branch was prefilled from the chat. Confirm it with the customer or select another branch before submission."
+        : "Choose the branch the customer prefers for a visit or intake."} The choice will be shown in the staff's Telegram alert after a consented submission. This is not a booking.</p>
+      <label>Model / model number
+        <input name="model" value={form.model} onChange={change} placeholder="Exact model / product code, or Unknown" maxLength={100} autoComplete="off" aria-describedby={`${formId}-model-help`} />
+      </label>
+      <p id={`${formId}-model-help`} className={styles.deskHelp}>{ASSISTANT_MODEL_HINTS[form.device] || ASSISTANT_MODEL_HINTS.default} Enter Unknown if you cannot check it; do not guess or provide IMEI, full serial numbers, passwords or unlock codes. A model name alone does not confirm compatible parts or repair acceptance.</p>
+      <label><span>{reviewDraft ? "Review summary & questions" : "Symptoms & questions"} <span aria-hidden="true">*</span></span>
+        <textarea name="symptom" value={form.symptom} onChange={change} maxLength={reviewDraft ? undefined : STAFF_INQUIRY_QUESTION_MAX_LENGTH} rows={reviewDraft ? 10 : 5} required aria-invalid={symptomTooLong} aria-describedby={`${formId}-summary-limit`} placeholder="Describe the symptoms, when they started and any prior damage or repair. List what you need confirmed: repair options, estimated cost, parts or turnaround." />
+      </label>
+      <p id={`${formId}-summary-limit`} className={symptomTooLong ? styles.deskError : styles.deskHelp} role={symptomTooLong ? "alert" : undefined}>{form.symptom.length.toLocaleString("en-US")} / 2,000 characters.{symptomTooLong ? " The full draft is retained. Edit it to 2,000 characters or fewer before submitting; keep unresolved questions." : reviewDraft ? " Edit this draft before submitting. Later chat replies will not replace your edits." : ""}</p>
+      <p className={styles.deskHelp}>Do not include passwords, unlock codes or payment details.</p>
+
+      <div className={styles.deskFieldHeading}><span className={styles.deskStep}>02 / REPLY DESTINATION</span></div>
+      <label htmlFor={`${formId}-reply-channel`}>Preferred reply method</label>
+      <select id={`${formId}-reply-channel`} name="reply_channel" value={form.reply_channel} onChange={change} required>
+        <option value="email">Email (manual staff reply)</option>
+        <option value="sms">Text message / SMS (manual staff reply)</option>
+        <option value="call">Phone call (manual staff reply)</option>
+      </select>
+      {form.reply_channel === "email" ? <>
+        <label htmlFor={replyId}><span>Reply-to email <span aria-hidden="true">*</span></span></label>
+        <input id={replyId} name="reply_to_email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} value={form.reply_to_email} onChange={change} maxLength={REPLY_EMAIL_MAX_LENGTH} aria-describedby={`${formId}-reply-help`} placeholder="customer@example.com" required />
+        <p id={`${formId}-reply-help`} className={styles.deskHelp}>Use the customer’s inbox or an authorized assistant’s inbox with permission to receive replies.</p>
+        <label className={styles.deskCheckbox}>
+          <input type="checkbox" name="reply_to_confirmed" checked={form.reply_to_confirmed} onChange={change} required />
+          <span>I checked this address and am authorized to receive the inquiry reply there.</span>
+        </label>
+      </> : <label className={styles.deskCheckbox}>
+        <input type="checkbox" name="reply_phone_confirmed" checked={form.reply_phone_confirmed} onChange={change} required />
+        <span>The customer authorized a staff {form.reply_channel === "call" ? "phone call" : "SMS message"} to the contact number entered below. This website does not initiate calls or send texts automatically.</span>
+      </label>}
+      <div className={styles.deskReplyRoute}>
+        <div><span>REQUESTED REPLY TO</span><strong>{form.reply_channel !== "email" ? (form.phone || "Enter a phone below") : (normalizeReplyEmail(form.reply_to_email) || "Enter a reply email above")}</strong></div>
+        <div><span>SHOP CONTACT</span><strong>{ASSISTANT_EMAIL}</strong></div>
+        <p>Staff review · Manual {form.reply_channel === "sms" ? "SMS" : form.reply_channel === "call" ? "phone call" : "email"} requested · No automatic message sent</p>
+      </div>
+
+      <div className={styles.deskFieldHeading}><span className={styles.deskStep}>03 / CONTACT &amp; CONSENT</span></div>
+      {reviewDraft && <p className={styles.deskHelp}>
+        Customer AI assistant: first explain the purpose of staff follow-up, the required name,
+        phone, selected email or SMS reply method and Telegram work notification. Ask the customer or their verified
+        representative for each explicit consent. Do not assume that an assistant has permission.
+        If the question has been answered, simply thank the customer and close.
+        If a business-specific detail is still unknown and consent is declined, do not submit
+        the form. During verified shop business hours, with time before closing, invite the
+        customer to check again in about ONE HOUR. Outside business hours, near closing,
+        or when opening is uncertain, suggest the branch's posted business hours instead.
+        Do not guarantee that an answer will be ready. Chat access lasts up to seven days
+        while the token is retained; there is no automatic reminder.
+      </p>}
+      <div className={styles.deskFieldGrid}>
+        <label><span>Customer name <span aria-hidden="true">*</span></span>
+          <input name="customer_name" value={form.customer_name} onChange={change} autoComplete="name" maxLength={40} required />
+        </label>
+        <label><span>Contact phone <span aria-hidden="true">*</span></span>
+          <input name="phone" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={change} maxLength={30} required />
+        </label>
+      </div>
+      <p className={styles.deskHelp}>The web intake requires a name and phone for the selected follow-up method. For an email inquiry without a phone number, use <a href="#email-inquiry">Email intake</a>.</p>
+      <div className={styles.deskHoneypot} aria-hidden="true">
+        <label>Website<input name="website" value={form.website} onChange={change} autoComplete="off" tabIndex={-1} /></label>
+      </div>
+      <label className={styles.deskCheckbox}>
+        <input type="checkbox" name="privacy_consent" checked={form.privacy_consent} onChange={change} required />
+        <span>I agree to the <Link href="/privacy" target="_blank" rel="noreferrer">Privacy Policy (Korean)</Link>. An assistant must have the customer’s authorization to submit these details.</span>
+      </label>
+      <label className={styles.deskCheckbox}>
+        <input type="checkbox" name="telegram_consent" checked={form.telegram_consent} onChange={change} required />
+        <span>I agree to sending the inquiry and reply email to the shop’s staff through Telegram work notifications for handling this inquiry. <Link href="/privacy#telegram-transfer" target="_blank" rel="noreferrer">Details (Korean)</Link></span>
+      </label>
+    </fieldset>
+    {reviewDraft && !loading && !retryPending && !requestRef.current && <button
+      className={styles.deskSubmit} type="button"
+      onClick={() => showFeedback({ kind: "notice",
+        message: "No staff inquiry was submitted. If the question was answered, thank you for contacting us. If a detail still needs shop confirmation, ask again in about ONE HOUR during verified business hours, or during the selected branch's posted hours when closed, near closing or uncertain. This is not a guaranteed answer time. Your private session expires after seven days and may be lost when the tab closes. No automatic reminder will be sent." })}>
+      Decline contact sharing · Continue without follow-up
+    </button>}
+    <button className={styles.deskSubmit} type="submit" disabled={loading || symptomTooLong} aria-busy={loading}>{loading ? "Submitting…" : retryPending ? "Retry submission" : "Submit inquiry"}<span aria-hidden="true">↗</span></button>
+    <p className={styles.deskHelp}>Submission records the inquiry and selected reply method. The shop may manually reply by email, SMS or phone call; no automatic outgoing message, price, stock or booking is promised.</p>
+  </form>;
+}

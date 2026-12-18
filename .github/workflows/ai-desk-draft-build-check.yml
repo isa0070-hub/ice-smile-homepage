@@ -1,0 +1,81 @@
+name: AI Desk draft build check
+on:
+  push:
+    branches: ['codex/ai-assistant-intake-20261214']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'isa0070-hub/ice-smile-homepage'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321'
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'build-test-only-key'
+      SUPABASE_SECRET_KEY: 'build-test-only-key'
+      ASSISTANT_CHAT_ENABLED: 'false'
+      ASSISTANT_OWNER_REVIEW_ENABLED: 'false'
+      ASSISTANT_TELEGRAM_OWNER_REPLY_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - name: Install pinned dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Test chat, consented handoff, owner reply, and Telegram contracts
+        run: |
+          node --test \
+            tests/agentChatClient.test.mjs \
+            tests/assistantChatFollowupPolicy.test.mjs \
+            tests/agentInquiryFormClient.test.mjs \
+            tests/assistantOwnerReviewHttp.test.mjs \
+            tests/assistantTelegramOwnerReply.test.mjs \
+            tests/assistantTelegramTest.test.mjs \
+            tests/assistantDedicatedIntake.test.mjs \
+            tests/assistantAsyncProtocol.test.mjs \
+            tests/assistantProductTriage.test.mjs \
+            tests/assistantCustomerStatus.test.mjs \
+            tests/assistantAdminSmokeFollowup.test.mjs \
+            tests/assistantAsyncBot.test.mjs \
+            tests/assistantInternalIphoneInquiryTest.test.mjs \
+            tests/aideskOwnerBot.test.mjs \
+            tests/assistantOwnerBotBridge.test.mjs \
+            tests/assistantChatOwnerDigest.test.mjs \
+            tests/assistantProductionLaunchGate.test.mjs \
+            tests/assistantNoPaidModelMode.test.mjs \
+            tests/assistantProductionWorkerKey.test.mjs \
+            tests/assistantProductionProfilePreflight.test.mjs \
+            tests/assistantProductionProfilePrepare.test.mjs \
+            tests/assistantProductionSchemaRepair.test.mjs \
+            tests/assistantProductionPluginInstall.test.mjs
+      - name: Regression tests for existing homepage, SEO and intake
+        run: |
+          node --test \
+            tests/branchContentEnhancement.test.mjs \
+            tests/branchLinking.test.mjs \
+            tests/seolleungHoursConsistency.test.mjs \
+            tests/inquiryClient.test.mjs \
+            tests/inquiryReply.test.mjs \
+            tests/assistantGuide.test.mjs \
+            tests/telegramInquiryMessage.test.mjs \
+            tests/repairCasePresentation.test.mjs \
+            tests/repairServiceCases.test.mjs \
+            tests/rssFeed.test.mjs \
+            tests/utmAttribution.test.mjs
+      - name: Audit model-free AI Desk answers as customer assistants for all product families
+        run: node scripts/audit-ai-desk-customer-products.mjs
+      - name: Lint updated reply interface
+        run: npx eslint src/components/AgentChat.jsx src/components/OwnerReviewReplies.jsx
+      - name: Check new bot macOS setup helper syntax (do not execute)
+        run: node --check scripts/assistant-connect-owner-telegram-webhook.cjs
+      - name: Build website with offline fixture credentials
+        run: npm run build
+      - name: Read-only live production Googlebot, Yeti and mobile SEO baseline
+        run: node scripts/assistant-public-http-audit.mjs

@@ -34,6 +34,16 @@ function cleanLabel(value = "") {
     .slice(0, 100);
 }
 
+function currentPageParameters() {
+  const path = window.location.pathname;
+  // The assistant uses in-memory question state. Keep its entire query and
+  // inbound referrer out of ordinary GA events as well as assistant events.
+  if (path === "/assistant" || path.startsWith("/assistant/")) {
+    return { page_location: window.location.origin + path, page_path: path, page_referrer: "" };
+  }
+  return { page_location: window.location.href, page_path: path + window.location.search };
+}
+
 function sendGoogleEvent(eventName, parameters = {}, attempt = 0) {
   if (typeof window === "undefined") {
     return Promise.resolve(false);
@@ -43,9 +53,7 @@ function sendGoogleEvent(eventName, parameters = {}, attempt = 0) {
     window.gtag("event", eventName, {
       ...parameters,
       page_title: document.title,
-      page_location: window.location.href,
-      page_path:
-        window.location.pathname + window.location.search,
+      ...currentPageParameters(),
       send_to: GA_MEASUREMENT_ID,
     });
 
@@ -113,6 +121,11 @@ function classifyContactClick(element) {
   if (!element || typeof window === "undefined") {
     return null;
   }
+
+  if (element.closest("[data-assistant-discovery]")) return null;
+  // Topic selection and the local question form are not phone/paid leads.
+  // Explicit tel/contact links inside the guide still use the ordinary flow.
+  if (element.closest("[data-assistant-interaction]") && !element.closest("a[href]")) return null;
 
   const dataElement = element.closest("[data-ga-contact]");
   const dataType = dataElement?.getAttribute("data-ga-contact");
@@ -282,10 +295,7 @@ export default function GoogleAnalyticsTracker() {
     const timer = window.setTimeout(() => {
       window.gtag("event", "page_view", {
         page_title: document.title,
-        page_location: window.location.href,
-        page_path:
-          window.location.pathname +
-          window.location.search,
+        ...currentPageParameters(),
         send_to: GA_MEASUREMENT_ID,
       });
     }, 0);
@@ -326,10 +336,7 @@ export default function GoogleAnalyticsTracker() {
               ),
               link_url: contactEvent.linkUrl,
               page_title: document.title,
-              page_location: window.location.href,
-              page_path:
-                window.location.pathname +
-                window.location.search,
+              ...currentPageParameters(),
               send_to: GA_MEASUREMENT_ID,
             }
           );
@@ -369,6 +376,10 @@ if (excluded) {
 
           window.gtag("config", "${GA_MEASUREMENT_ID}", {
             send_page_view: false,
+            ...(window.location.pathname === "/assistant" ? {
+              page_location: window.location.origin + "/assistant",
+              page_referrer: ""
+            } : {}),
             allow_google_signals: false,
             allow_ad_personalization_signals: false
           });

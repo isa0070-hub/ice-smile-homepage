@@ -115,6 +115,19 @@ export default function AdminPage() {
       </div>
 
       <section style={{ marginTop: "34px" }}>
+        <h2 style={sectionTitleStyle}>AI 상담 관리</h2>
+        <Link
+          href="/admin/assistant-chat"
+          style={{ ...menuCardStyle, display: "block", textDecoration: "none" }}
+        >
+          <strong>AI 상담 내역</strong>
+          <p style={menuDescriptionStyle}>
+            오늘·이번 달·누적 상담 건수와 고객 질문, AI 답변 내용을 확인합니다.
+          </p>
+        </Link>
+      </section>
+
+      <section style={{ marginTop: "34px" }}>
         <h2 style={sectionTitleStyle}>검색 유입 통계</h2>
 
         <div style={menuGridStyle}>

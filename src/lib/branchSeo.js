@@ -11,6 +11,9 @@ function deepFreeze(value) {
   return Object.freeze(value)
 }
 
+// Owner confirmed 2026-12-18: Seolleung closes at 19:30 on weekdays.
+// Keep the AI Desk, branch pages, Seolleung landing pages, and LocalBusiness
+// structured data on this one value; other branches have their own hours.
 const seolleungOpens = "10:30"
 const seolleungCloses = "19:30"
 export const seolleungWeekdayHours = `${seolleungOpens}~${seolleungCloses}`

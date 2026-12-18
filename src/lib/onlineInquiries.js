@@ -3,6 +3,9 @@ import "server-only";
 import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { prepareInquiryReply } from "@/lib/inquiryReply";
+import { normalizeAssistantReferenceRequest } from "@/lib/assistantDiscovery";
+import { isExcludedGalaxyProduct } from "@/lib/assistantProductTriage";
 import {
   buildTelegramInquiryLinkMessage,
   buildTelegramInquiryMessage,
@@ -24,7 +27,7 @@ const ALLOWED_STATUSES = new Set([
 ]);
 const SUBMISSION_TOKEN_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const PRIVACY_NOTICE_VERSION = "2026-09-03";
+const PRIVACY_NOTICE_VERSION = "2026-12-15";
 
 const rateLimitStore =
   globalThis.__ismileInquiryRateLimitStore || new Map();
@@ -251,6 +254,19 @@ export function validateInquirySubmission(body) {
     };
   }
 
+  if (body.intake_source !== undefined && body.intake_source !== "ai_desk") {
+    return { error: "접수 경로가 올바르지 않습니다." };
+  }
+  if (body.intake_source === "ai_desk" && body.telegram_consent !== true) {
+    return { error: "AI Desk 담당자 알림에 대한 별도 동의가 필요합니다." };
+  }
+  // A Galaxy request must never enter the dedicated AI Desk intake even when
+  // phrased as a generic laptop/tablet or a customer AI supplies its details.
+  if (body.intake_source === "ai_desk" &&
+    [body.device,body.model,body.symptom].some(isExcludedGalaxyProduct)) {
+    return { error: "갤럭시 제품군은 저희 매장 수리 취급 품목이 아닙니다. 제조사 공식 서비스센터에 문의해 주세요." };
+  }
+
   const customerName = normalizeSingleLine(body.customer_name, 40);
   const phone = normalizeSingleLine(body.phone, 30);
   const device = normalizeSingleLine(body.device ?? "", 80);
@@ -285,8 +301,46 @@ export function validateInquirySubmission(body) {
     return { error: "희망 지점을 다시 선택해 주세요." };
   }
 
+  // Keep ordinary online inquiries backwards-compatible. The explicit
+  // SMS-only path requires consent from the customer to use the phone.
+  if (body.reply_channel !== undefined && !["email", "sms", "call"].includes(body.reply_channel)) {
+    return { error: "회신 방법을 다시 선택해 주세요." };
+  }
+  const smsReply = body.reply_channel === "sms";
+  const phoneCall = body.reply_channel === "call";
+  if ((smsReply || phoneCall) && (body.reply_phone_confirmed !== true || body.reply_to_email)) {
+    return { error: "문자 회신에 사용할 고객 연락처와 동의 여부를 확인해 주세요." };
+  }
+  const staffMemo = smsReply || phoneCall
+    ? "Requested reply channel: "+(phoneCall?"PHONE CALL":"SMS")+" (manual shop staff reply)\nPhone use authorization: declared by submitter, not verified.\n\n" + memo
+    : memo;
+  const reply = prepareInquiryReply({
+    email: body.reply_to_email,
+    confirmed: body.reply_to_confirmed,
+    memo: staffMemo,
+    required: body.reply_channel === "email",
+  });
+  if (reply.error) {
+    const messages = {
+      email_required: "회신받을 이메일 주소를 입력해 주세요.",
+      invalid_email: "회신 이메일 주소를 확인해 주세요. 주소 하나만 입력할 수 있습니다.",
+      confirmation_required: "본인 또는 위임받은 회신 주소인지 확인해 주세요.",
+      memo_too_long: "회신 주소를 포함한 메모가 너무 깁니다. 추가 메모를 줄여 주세요.",
+    };
+    return { error: messages[reply.error] || "회신 정보를 확인해 주세요." };
+  }
+
+  const reference = body.reference === undefined ? null : normalizeAssistantReferenceRequest(body.reference);
+  if (body.reference !== undefined && !reference) {
+    return { error: "참고 페이지 정보를 확인해 주세요." };
+  }
+
   return {
     telegramConsent: body.telegram_consent === true,
+    replyEmail: reply.email,
+    replyChannel: smsReply ? "sms" : phoneCall ? "call" : reply.email ? "email" : "",
+    aiDeskIntake: body.intake_source === "ai_desk",
+    reference,
     inquiry: {
       customer_name: customerName,
       phone,
@@ -295,7 +349,9 @@ export function validateInquirySubmission(body) {
       model,
       contact_time: contactTime,
       symptom,
-      memo,
+      // Compatibility with the existing schema: preserve the validated
+      // destination in the private memo shown to staff and in consented alerts.
+      memo: reply.memo,
       status: "접수대기",
     },
   };
@@ -320,6 +376,20 @@ export function validateInquiryId(value) {
       value,
     )
   );
+}
+
+export async function hasInquirySubmissionToken(submissionToken) {
+  if (!validateSubmissionToken(submissionToken)) {
+    throw new Error("Invalid inquiry submission token.");
+  }
+  const { data, error } = await supabaseAdmin
+    .from("online_inquiries")
+    .select("id")
+    .eq("submission_token", submissionToken)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data?.id != null;
 }
 
 export async function insertInquiryOnce(

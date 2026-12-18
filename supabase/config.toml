@@ -1,0 +1,4 @@
+[functions.aidesk-owner-bot]
+# Telegram cannot send a Supabase JWT. Require its independently configured
+# secret_token header before processing any webhook update instead.
+verify_jwt = false

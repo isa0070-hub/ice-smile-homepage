@@ -1,8 +1,4 @@
-"use client"
-
-import { Suspense } from "react"
 import Link from "next/link"
-import { useSearchParams } from "next/navigation"
 import InquiryForm from "@/components/InquiryForm"
 
 const BRANCH_PREFILLS = Object.freeze({
@@ -21,32 +17,21 @@ const DEVICE_PREFILLS = Object.freeze({
 
 function getAllowedPrefill(prefills, value) {
   if (typeof value !== "string") return ""
-  return prefills[value.trim().toLowerCase()] || ""
+  const key = value.trim().toLowerCase()
+  return Object.hasOwn(prefills, key) ? prefills[key] : ""
 }
 
-function ContactFormFromQuery() {
-  const searchParams = useSearchParams()
+export default async function ContactPage({ searchParams }) {
+  const query = await searchParams
   const preferredBranch = getAllowedPrefill(
     BRANCH_PREFILLS,
-    searchParams?.get("branch"),
+    query?.branch,
   )
   const device = getAllowedPrefill(
     DEVICE_PREFILLS,
-    searchParams?.get("device"),
+    query?.device,
   )
 
-  return (
-    <InquiryForm
-      key={`${preferredBranch}:${device}`}
-      formLocation="contact_page"
-      idPrefix="contact"
-      initialPreferredBranch={preferredBranch}
-      initialDevice={device}
-    />
-  )
-}
-
-export default function ContactPage() {
   return (
     <main style={styles.page}>
       <section style={styles.box}>
@@ -60,9 +45,17 @@ export default function ContactPage() {
           성함·연락처·증상만 남기면 강변점·선릉점·신도림점에서 확인 후 연락드립니다.
         </p>
 
-        <Suspense fallback={<p style={styles.loading}>문의 양식을 불러오는 중입니다.</p>}>
-          <ContactFormFromQuery />
-        </Suspense>
+        <p style={styles.desc}>
+          AI 비서의 수리 문의와 회신 주소 등록은 <Link href="/assistant?entry=contact" data-assistant-discovery style={{ color: "#1d4ed8", textDecoration: "underline" }}>AI Desk</Link>를 이용해 주세요.
+        </p>
+        <InquiryForm
+          key={`${preferredBranch}:${device}`}
+          formLocation="contact_page"
+          idPrefix="contact"
+          initialPreferredBranch={preferredBranch}
+          initialDevice={device}
+          feedbackMode="inline"
+        />
       </section>
     </main>
   )

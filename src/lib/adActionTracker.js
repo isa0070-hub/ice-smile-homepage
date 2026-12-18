@@ -42,7 +42,7 @@ export async function trackPaidAdAction(
           eventType,
           pagePath:
             window.location.pathname +
-            window.location.search,
+            (window.location.pathname === "/assistant" ? "" : window.location.search),
           ...metadata,
         }),
       }
