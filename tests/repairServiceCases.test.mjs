@@ -100,3 +100,26 @@ test("curated service links stay public and only changed service hubs carry new 
   }
   assert.equal(getRepairService("macbook").showRecentCases, false);
 });
+
+test("iPad service FAQ only uses verified device evidence and safe guidance", () => {
+  const service = getRepairService("ipad");
+  const faq = service.focusCases.filter(({ title }) => title.endsWith("?"));
+  assert.ok(faq.some(({ title }) => title.includes("유리만 깨졌다면")));
+  assert.ok(faq.some(({ title }) => title.includes("배터리가 부푼")));
+
+  const links = faq.flatMap(({ links }) => links.map(({ href }) => href));
+  for (const slug of [
+    "ipad-9th-screen-damage-replacement",
+    "ipad-8th-screen-damage-replacement",
+    "ipad-pro-9-7-71th-battery-swelling-screen-lifting-repair",
+  ]) {
+    assert.ok(links.includes("/repair-cases/" + slug), slug);
+    assert.ok(getServiceEvidenceSlugs(service).includes(slug), slug);
+  }
+
+  assert.match(service.notice, /모델번호/);
+  assert.match(service.notice, /충전·사용을 중단/);
+  assert.match(service.notice, /점검 후/);
+  assert.match(faq.map(({ description }) => description).join(" "), /담당자 확인/);
+  assert.equal(service.title, "아이패드 액정·유리·배터리 수리 | 아이스마일어게인");
+});
