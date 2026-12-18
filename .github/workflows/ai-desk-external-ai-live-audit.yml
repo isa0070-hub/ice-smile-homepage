@@ -1,0 +1,22 @@
+name: AI Desk external AI live release compatibility (read-only)
+on:
+  push:
+    branches: ['codex/ai-desk-external-ai-live-audit-20261218']
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.repository == 'isa0070-hub/ice-smile-homepage'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check official Production pages with public AI-like user-agent strings
+        env:
+          AI_AGENT_AUDIT_PHASE: after
+        run: node scripts/audit-external-customer-assistants.mjs
