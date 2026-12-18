@@ -232,3 +232,30 @@ test("declining delegated contact consent never submits a staff inquiry or creat
   assert.equal(h.field("privacy_consent").props.checked,false);
   assert.equal(h.field("telegram_consent").props.checked,false);
 });
+
+test("SMS-only AI Desk follow-up collects authorized phone and never invents an email", async () => {
+  const h = formHarness({ initialBranch: "seolleung", initialSymptom: "Confirm exact repair cost and parts stock." });
+  await h.flush();
+  assert.equal(h.field("reply_channel").props.value, "email");
+  await h.change("reply_channel", "sms");
+  assert.equal(h.field("reply_to_email"), undefined);
+  assert.equal(h.field("reply_phone_confirmed").props.checked, false);
+  await h.change("customer_name", "Authorized customer");
+  await h.change("phone", "010-0000-0000");
+  await h.change("privacy_consent", true);
+  await h.change("telegram_consent", true);
+  await h.submit();
+  assert.equal(h.submissions.length, 0, "missing explicit SMS authorization must block submission");
+  await h.change("reply_phone_confirmed", true);
+  await h.submit();
+  assert.equal(h.submissions.length, 1);
+  const payload = h.submissions[0].payload;
+  assert.equal(payload.reply_channel, "sms");
+  assert.equal(payload.reply_phone_confirmed, true);
+  assert.equal(payload.reply_to_email, "");
+  assert.equal(payload.reply_to_confirmed, false);
+  assert.equal(payload.phone, "010-0000-0000");
+  assert.equal(payload.preferred_branch, "선릉점");
+  assert.ok(h.text().includes("No SMS was sent automatically"));
+  assert.ok(h.text().includes("Telegram delivery was not confirmed"));
+});
