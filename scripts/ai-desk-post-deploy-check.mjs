@@ -57,6 +57,7 @@ for(const item of ids){
  }
  if(item.path==="/robots.txt"&&r.status===200&&!r.body.includes("sitemap"))problems.push("robots_sitemap_missing");
  if(item.path==="/sitemap.xml"&&r.status===200&&!/<urlset|<sitemapindex/.test(r.body))problems.push("xml_sitemap_missing");
+ if(item.path==="/sitemap.xml"&&r.status===200&&!r.body.includes("<loc>https://www.ismileagain.co.kr/assistant</loc>"))problems.push("public_ai_desk_not_in_sitemap");
  failed+=Number(problems.length>0);
  checks.push({path:item.path,status:r.status,pass:problems.length===0,problems,bytes:r.body.length});
 }
