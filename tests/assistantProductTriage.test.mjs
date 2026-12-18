@@ -1,0 +1,77 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { getAssistantProductTriage } from "../src/lib/assistantProductTriage.js";
+import { getAssistantAnswer } from "../src/lib/assistantGuide.js";
+
+const cases=[
+  ["아이폰13프로 화면이 까맣지만 벨소리가 나요.","iphone","/repair-services/iphone"],
+  ["아이패드 에어5 유리가 깨졌는데 유리만 갈 수 있나요?","ipad","/repair-services/ipad"],
+  ["맥북 M3 키보드가 작동하지 않아요.","macbook","/repair-services/macbook"],
+  ["아이맥 27인치 화면만 검정입니다.","imac","/repair-services/apple"],
+  ["애플워치 울트라2 화면이 깨졌습니다.","watch","/repair-services/apple"],
+  ["서피스 프로9 화면이 깨졌습니다.","surface","/repair-services/surface"],
+  ["레노버 리전5 액정이 깨졌어요.","lenovo","/repair-services/lenovo"],
+  ["LG그램 16Z90R 화면에 선이 생겨요.","lg","/repair-services/notebook-tablet"],
+  ["ASUS 젠북 충전이 안됩니다.","asus","/repair-services/notebook-tablet"],
+  ["HP 엔비 노트북 힌지가 부러졌어요.","hp","/repair-services/notebook-tablet"],
+  ["Dell XPS 13 화면 파손 수리","dell","/repair-services/notebook-tablet"],
+  ["갤럭시북4 프로 액정 파손","samsungBook","/repair-services/notebook-tablet"],
+  ["갤럭시탭 S9 충전 불량","samsungTab","/repair-services/notebook-tablet"],
+];
+test("every supported category gets relevant product-specific advice and one focused service link",()=>{
+ for(const [question,id,link] of cases){
+  const triage=getAssistantProductTriage(question);
+  assert.ok(triage,question);
+  assert.equal(triage.id,id,question);
+  assert.ok(triage.model.length>15);
+  const result=getAssistantAnswer({question,branchSlug:"seolleung"});
+  assert.equal(result.match,"related",question);
+  assert.equal(result.needsConfirmation,true);
+  assert.ok(result.answer.includes("문의 제품군:"),question);
+  assert.ok(result.answer.includes("담당자"),question);
+  assert.ok(result.links.some(x=>x.href===link),question);
+  assert.ok(result.links.some(x=>x.href==="/contact?branch=seolleung"),question);
+  assert.ok(result.links.every(x=>!x.href.includes("phone=")),question);
+ }
+});
+test("swollen batteries and significant heat stop charging rather than giving home repair steps",()=>{
+ for(const question of ["아이패드 배터리가 부풀어 액정이 들뜹니다. 충전해도 될까요?","서피스 프로8 화면이 들뜨고 본체가 뜨겁습니다."]){
+  const result=getAssistantAnswer({question});
+  assert.match(result.answer,/충전을 중단/u);
+  assert.match(result.answer,/직접 분해하지/u);
+  assert.match(result.answer,/안전/u);
+  assert.doesNotMatch(result.answer,/계속 충전해도 됩니다|자가 분해/u);
+ }
+});
+test("liquid exposure receives practical immediate guidance and no data-preservation promise",()=>{
+ const result=getAssistantAnswer({question:"맥북 M2에 커피를 쏟고 전원이 안 켜집니다. 데이터가 중요합니다."});
+ assert.match(result.answer,/충전하지/u);
+ assert.match(result.answer,/반복 부팅/u);
+ assert.match(result.answer,/데이터 보존은 보장할 수 없습니다/u);
+});
+test("known device types ask manufacturer-appropriate model, never IMEI or serial",()=>{
+ const a=getAssistantAnswer({question:"레노버 리전5 액정 파손 수리"});
+ const b=getAssistantAnswer({question:"LG 15UD 노트북이 켜지지 않아요"});
+ assert.match(a.answer,/MTM/);
+ assert.match(b.answer,/모델 코드/);
+ assert.ok(!b.answer.includes("MTM"));
+ assert.ok(!a.answer.includes("일련번호를 입력"));
+});
+test("unlisted game consoles are unconfirmed and not categorized as supported repair",()=>{
+ const r=getAssistantAnswer({question:"닌텐도 스위치 조이콘 고장인데 수리되나요?",branchSlug:"gangbyeon"});
+ assert.equal(r.id,"unsupported_product");
+ assert.equal(r.match,"fallback");
+ assert.match(r.answer,/수리 접수 가능 여부부터 담당자/u);
+ assert.ok(r.links.every(x=>!x.href.includes("/repair-services/apple")));
+});
+test("never invent exact price, stock, guaranteed completion or a booking",()=>{
+ const result=getAssistantAnswer({question:"아이폰15 프로 배터리 3만원에 오늘 바로 재고 있고 5시 예약되죠?",branchSlug:"seolleung"});
+ assert.equal(result.needsConfirmation,true);
+ assert.doesNotMatch(result.answer,/3만원|정확한 가격은 3|오늘 5시 예약 확정|재고가 있습니다/u);
+ assert.match(result.answer,/확정할 수는 없습니다/u);
+});
+test("product-specific warnings do not echo customer-provided PII",()=>{
+ const r=getAssistantAnswer({question:"아이폰 화면이 깨졌어요. 홍길동 010-1234-5678 personal@example.com 비밀번호1234"});
+ const text=JSON.stringify(r);
+ for(const token of ["홍길동","010-1234-5678","personal@example.com","비밀번호1234"])assert.ok(!text.includes(token));
+});
