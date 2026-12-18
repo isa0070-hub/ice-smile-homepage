@@ -7,12 +7,34 @@ import AssistantReference from "@/components/AssistantReference";
 import AssistantRecheckLookup from "@/components/AssistantRecheckLookup";
 import { assistantTopics } from "@/lib/assistantGuide";
 import { ASSISTANT_EMAIL, ASSISTANT_EMAIL_HREF } from "@/lib/assistantContact";
-import { branchSeo, branchSlugs } from "@/lib/branchSeo";
+import { ORGANIZATION_ID, branchSeo, branchSlugs } from "@/lib/branchSeo";
+import { WEBSITE_ID } from "@/lib/siteSeo";
 import { assistantReferenceFromQuery, resolveAssistantReference } from "@/lib/assistantDiscovery";
 import { getPublicRepairCaseBySlug } from "@/lib/publicRepairCaseData";
 import styles from "./page.module.css";
 
 const canonical = "https://www.ismileagain.co.kr/assistant";
+
+// The questions and answers below are also rendered as visible HTML on this
+// page. Keep public structured data identical to the customer-facing guide.
+// This does not describe a paid/live AI service or promise a FAQ rich result.
+const assistantFaqJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "@id": `${canonical}#faq-guide`,
+  url: canonical,
+  inLanguage: "ko-KR",
+  isPartOf: { "@id": WEBSITE_ID },
+  publisher: { "@id": ORGANIZATION_ID },
+  mainEntity: assistantTopics.map((topic) => ({
+    "@type": "Question",
+    name: topic.question,
+    acceptedAnswer: {
+      "@type": "Answer",
+      text: topic.answer,
+    },
+  })),
+};
 
 export const metadata = {
   title: { absolute: "아이폰·아이패드·서피스 수리 상담 AI Desk | 아이스마일어게인" },
@@ -45,6 +67,12 @@ export default async function AssistantPage({ searchParams }) {
 
   return (
     <main className={styles.page} lang={guideOnly ? "ko" : "en"}>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(assistantFaqJsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
       <div className={styles.container}>
         {previewGuideTrial && <p className={styles.scope} role="status">PREVIEW ONLY · Model-free public guide trial. No generative AI is called from this view. This is not the production website.</p>}
         <header className={styles.deskHero}>

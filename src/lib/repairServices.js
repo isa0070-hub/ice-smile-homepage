@@ -93,7 +93,7 @@ export const repairServices = {
 
   ipad: {
     slug: "ipad",
-    updatedAt: "2026-12-03",
+    updatedAt: "2026-12-18",
     category: "애플",
     caseTerms: ["아이패드", "ipad"],
 
@@ -102,7 +102,7 @@ export const repairServices = {
     title: "아이패드 액정·유리·배터리 수리 | 아이스마일어게인",
 
     description:
-      "아이패드 액정·전면유리 파손, 배터리 저하, 충전불량의 점검 과정과 실제 수리사례, 방문·택배 접수 정보를 확인하세요.",
+      "아이패드 에어·미니·프로의 액정·전면유리 파손, 터치불량, 배터리 저하, 충전불량을 모델번호와 증상별로 확인합니다. 강변·선릉·신도림 방문 및 전국 택배 접수 방법과 실제 수리사례를 안내합니다.",
 
     mobileHeroDescription:
       "아이패드 액정·전면유리·배터리\n모델별 점검 및 수리 안내",
@@ -139,7 +139,7 @@ export const repairServices = {
     ],
 
     notice:
-      "아이패드는 모델번호에 따라 유리와 액정 일체형 여부가 달라집니다. 모델번호와 파손 부위 사진을 먼저 보내주시면 필요한 점검 범위를 확인할 수 있으며, 최종 비용과 일정은 기기 상태와 부품 재고 확인 후 안내합니다.",
+      "아이패드는 모델번호에 따라 전면 유리와 내부 화면의 분리·일체형 구조가 달라집니다. 모델번호, 화면 표시·터치 상태와 파손 부위를 먼저 확인해 주세요. 화면이 들뜨거나 배터리 팽창이 의심되면 충전·사용을 중단하고 누르거나 접착제로 붙이지 마세요. 수리 범위·비용·재고·일정은 점검 후 안내합니다.",
 
     caseArchive: {
       href: "/repair-cases?device=ipad",
@@ -158,6 +158,32 @@ export const repairServices = {
     },
 
     focusCases: [
+      {
+        title: "아이패드 유리만 깨졌다면 액정까지 교체해야 하나요?",
+        description:
+          "모델에 따라 전면 유리·터치층과 내부 LCD가 분리된 제품도 있고 일체형 제품도 있습니다. 유리가 깨졌더라도 화면 표시·터치·홈버튼 상태와 정확한 모델번호를 확인해야 작업 범위를 판단할 수 있습니다. 강변점 아이패드 9세대 A2602는 화면과 기본 기능이 정상이어서 전면 유리를 교체한 사례이며, 아이패드 8세대 A2270은 유리와 LCD가 함께 파손돼 두 부품을 교체한 사례입니다. 다른 모델에서도 같은 방식이 가능한지는 담당자 확인이 필요합니다.",
+        links: [
+          {
+            href: "/repair-cases/ipad-9th-screen-damage-replacement",
+            label: "아이패드 9세대 A2602 전면 유리 교체 사례",
+          },
+          {
+            href: "/repair-cases/ipad-8th-screen-damage-replacement",
+            label: "아이패드 8세대 A2270 전면 유리·LCD 교체 사례",
+          },
+        ],
+      },
+      {
+        title: "아이패드 화면이 들뜨고 배터리가 부푼 것 같으면 어떻게 하나요?",
+        description:
+          "화면이 들뜨거나 본체가 벌어졌다면 배터리 팽창 가능성이 있습니다. 안전을 위해 사용과 충전을 멈추고 화면을 눌러 붙이거나 접착제를 바르지 않은 채 점검받으세요. 강변점 아이패드 프로 9.7인치 1세대 사례에서는 팽창한 배터리가 화면을 밀어 올린 것이 내부 점검으로 확인돼 배터리를 교체했습니다. 단순 접착 문제인지 배터리 문제인지는 외관만으로 확정하지 않습니다.",
+        links: [
+          {
+            href: "/repair-cases/ipad-pro-9-7-71th-battery-swelling-screen-lifting-repair",
+            label: "아이패드 프로 9.7 배터리 팽창과 화면 들뜸 점검 사례",
+          },
+        ],
+      },
       {
         title: "아이패드 침수·화면 무표시는 유리·패널·본체 상태를 구분합니다",
         description:
@@ -196,7 +222,7 @@ export const repairServices = {
 
   macbook: {
     slug: "macbook",
-    updatedAt: "2026-12-03",
+    updatedAt: "2026-12-18",
     category: "애플",
     caseTerms: ["맥북", "macbook"],
 
@@ -205,7 +231,7 @@ export const repairServices = {
     title: "맥북 액정·배터리·침수·전원 수리 | 아이스마일어게인",
 
     description:
-      "맥북 에어·프로 액정 파손, 배터리 스웰링, 침수와 전원불량의 점검 절차, 실제 수리사례와 방문·택배 접수를 안내합니다.",
+      "맥북 에어·프로의 액정 파손, 배터리 팽창, 키보드·충전 이상, 침수 후 전원불량을 모델번호와 증상별로 점검합니다. 강변·선릉·신도림 방문과 전국 택배 접수 방법을 안내합니다.",
 
     mobileHeroDescription:
       "맥북 에어·프로 액정·배터리·침수\n모델별 점검 및 수리 안내",
@@ -386,6 +412,7 @@ export const repairServices = {
 
   apple: {
     slug: "apple",
+    updatedAt: "2026-12-18",
     category: "애플",
 
     name: "애플 수리 전문센터",
@@ -394,7 +421,7 @@ export const repairServices = {
       "애플 수리 전문센터 | 아이폰·아이패드·맥북·애플워치 수리",
 
     description:
-      "아이폰·아이패드·맥북·애플워치의 액정, 배터리, 침수, 충전·전원불량 수리 안내와 실제 사례를 확인하세요.",
+      "아이폰 액정·배터리·후면유리, 아이패드 유리·충전, 맥북 침수·전원불량, 애플워치 화면 이상을 기종별로 안내합니다. 강변·선릉·신도림 방문 및 전국 택배 접수와 실제 수리사례를 확인하세요.",
 
     mobileHeroDescription:
       "아이폰·아이패드·맥북·애플워치\n액정·배터리·침수·전원불량 수리 안내",
@@ -515,7 +542,7 @@ export const repairServices = {
 
   "notebook-tablet": {
     slug: "notebook-tablet",
-    updatedAt: "2026-12-03",
+    updatedAt: "2026-12-18",
     category: "노트북 및 태블릿",
 
     name: "노트북·태블릿 수리",
@@ -524,7 +551,7 @@ export const repairServices = {
       "레노버·ASUS·HP·LG 노트북 수리 | 아이스마일어게인",
 
     description:
-      "레노버·ASUS·HP·LG 노트북의 액정, 배터리, 충전·전원불량 점검과 모델별 접수 방법을 안내합니다.",
+      "레노버·ASUS·HP·LG 노트북·태블릿의 액정 파손, 배터리 불량, 충전·전원 이상을 모델과 증상별로 확인합니다. 강변·선릉·신도림 방문 및 전국 택배 접수 방법을 안내합니다.",
 
     mobileHeroDescription:
       "레노버·ASUS·HP·LG 노트북·태블릿\n액정·배터리·침수·전원불량 점검 안내",

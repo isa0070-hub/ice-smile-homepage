@@ -1,0 +1,254 @@
+name: SEO and AI Desk regression gate
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/app/assistant/page.js'
+      - 'src/lib/repairServices.js'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/app/assistant/**'
+      - 'src/lib/repairServices.js'
+      - 'src/lib/assistantGuide.js'
+      - 'src/lib/assistantDiscovery.js'
+      - 'src/app/repair-services/**'
+      - 'src/app/robots.js'
+      - 'src/app/sitemap.js'
+      - '.github/workflows/seo-ai-desk-regression-gate.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  production:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify published HTML after deployment (public GET only)
+        run: |
+          node --input-type=module <<'NODE'
+          import {repairServices} from './src/lib/repairServices.js';
+          import {assistantTopics} from './src/lib/assistantGuide.js';
+          import {setTimeout as delay} from 'node:timers/promises';
+          const origin='https://www.ismileagain.co.kr';
+          async function read(path) {
+            const r=await fetch(origin+path,{redirect:'error',signal:AbortSignal.timeout(18000)});
+            if(r.status!==200) throw Error(path+' '+r.status);
+            return await r.text();
+          }
+          for(let i=0;i<22;i++){
+            try {
+              const html=await read('/assistant');
+              const faq=[...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs)].map(m=>JSON.parse(m[1])).find(d=>d['@id']===origin+'/assistant#faq-guide');
+              if(!faq || faq.mainEntity.length!==assistantTopics.length || !assistantTopics.every((q,k)=>faq.mainEntity[k].name===q.question && faq.mainEntity[k].acceptedAnswer.text===q.answer)) throw Error('Waiting for FAQ');
+              for(const slug of ['ipad','macbook','apple','notebook-tablet']){
+                const page=await read('/repair-services/'+slug);
+                if(!page.includes('content="'+repairServices[slug].description+'"')) throw Error('Waiting for '+slug);
+                if(slug==='ipad') for(const s of repairServices.ipad.focusCases) for(const l of s.links) if(!page.includes('href="'+l.href+'"')) throw Error(l.href);
+              }
+              if(!(await read('/sitemap.xml')).includes(origin+'/assistant</loc>')) throw Error('sitemap missing assistant');
+              console.log('Verified published FAQ, four descriptions, iPad links and sitemap');
+              break;
+            } catch(e) {
+              if(i===21) throw e;
+              console.log(e.message);
+              await delay(15000);
+            }
+          }
+          NODE
+      - run: node scripts/assistant-public-http-audit.mjs
+  verify:
+    if: github.event_name == 'pull_request' && github.repository == 'isa0070-hub/ice-smile-homepage'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321'
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'build-test-only-key'
+      SUPABASE_SECRET_KEY: 'build-test-only-key'
+      VERCEL_ENV: production
+      ASSISTANT_PAID_MODEL_USAGE_APPROVED: 'false'
+      ASSISTANT_OWNER_REVIEW_ENABLED: 'false'
+      ASSISTANT_TELEGRAM_OWNER_REPLY_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install pinned dependencies without paid services
+        run: npm ci --no-audit --no-fund
+      - name: Test SEO, public FAQ, AI policy, branch hours and inquiry regressions
+        run: |
+          node --test \
+            tests/assistantSearchOptimization.test.mjs \
+            tests/assistantExternalAgentDiscovery.test.mjs \
+            tests/assistantCustomerStatus.test.mjs \
+            tests/assistantDiscovery.test.mjs \
+            tests/assistantGuide.test.mjs \
+            tests/assistantProductTriage.test.mjs \
+            tests/assistantNoPaidModelMode.test.mjs \
+            tests/branchContentEnhancement.test.mjs \
+            tests/seolleungHoursConsistency.test.mjs \
+            tests/repairServiceCases.test.mjs \
+            tests/inquiryClient.test.mjs
+      - name: Audit customer AI guidance without AI model calls
+        run: node scripts/audit-ai-desk-customer-products.mjs
+      - name: Validate visible FAQ source and unique identifiers
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          import { assistantTopics } from './src/lib/assistantGuide.js';
+          assert.equal(assistantTopics.length, 8);
+          assert.equal(new Set(assistantTopics.map(x=>x.id)).size, 8);
+          assert.ok(assistantTopics.every(x=>x.question?.length && x.answer?.length));
+          const page = readFileSync('src/app/assistant/page.js', 'utf8');
+          assert.match(page, /mainEntity:\s*assistantTopics\.map/);
+          assert.match(page, /topic\.question/);
+          assert.match(page, /topic\.answer/);
+          assert.match(page, /type="application\/ld\+json"/);
+          console.log('Eight public Q&A are sourced by the visible FAQ and JSON-LD.');
+          NODE
+      - name: Lint changed source
+        run: npx eslint src/app/assistant/page.js src/lib/repairServices.js
+      - name: Public read-only audit
+        run: node scripts/assistant-public-http-audit.mjs
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - name: Isolate both builds
+        run: |
+          mv baseline "$RUNNER_TEMP/before"
+          (cd "$RUNNER_TEMP/before" && npm ci --no-fund --no-audit && npm run build)
+          npm run build
+          python -m venv "$RUNNER_TEMP/qa"
+          "$RUNNER_TEMP/qa/bin/pip" install -q playwright beautifulsoup4
+      - name: Compare main and proposed pages without Vercel credentials
+        env:
+          CHANGE_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          (cd "$RUNNER_TEMP/before" && node_modules/.bin/next start -H 127.0.0.1 -p 3091) > /tmp/before.log 2>&1 &
+          node_modules/.bin/next start -H 127.0.0.1 -p 3092 > /tmp/after.log 2>&1 &
+          for port in 3091 3092; do
+            curl -fsS --retry 10 --retry-connrefused "http://127.0.0.1:$port/assistant" >/dev/null
+          done
+          "$RUNNER_TEMP/qa/bin/python" -u <<'PY'
+          from bs4 import BeautifulSoup
+          from urllib.request import Request,urlopen
+          import json,statistics,shutil,re,os
+          release=os.environ['CHANGE_NUMBER']=='29'
+          from playwright.sync_api import sync_playwright
+          A,B,L='http://127.0.0.1:3091','http://127.0.0.1:3092','https://www.ismileagain.co.kr'
+          products=['/repair-services/'+x for x in 'ipad macbook apple notebook-tablet iphone surface lenovo'.split()]
+          paths=['/','/assistant',*products,'/branches/seolleung','/branches/gangbyeon','/contact']
+          agents=['Mozilla/5.0 Chrome/130.0 Safari/537.36','Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)','Mozilla/5.0 (compatible; Yeti/1.1; +https://naver.me/spd)','Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148']
+          errors=[]
+          def check(ok,*msg):
+              if not ok: errors.append(msg); print('FAIL',*msg)
+          def get(url,ua=agents[0]):
+              with urlopen(Request(url,headers={'User-Agent':ua}),timeout=25) as r:
+                  check(r.status==200 and r.url==url and 'noindex' not in r.headers.get('X-Robots-Tag',''),url,r.status,r.url)
+                  return r.read()
+          def norm(x): return re.sub(r'\s+','',x)
+          def seo(base,p,ua):
+              s=BeautifulSoup(get(base+p,ua),'html.parser')
+              def values(q,k=None): return [e.get(k) if k else e.get_text(strip=True) for e in s.select(q)]
+              m=[values('title'),values('h1'),values('link[rel=canonical]','href'),values('meta[name=robots]','content'),values('meta[name=description]','content')]
+              data=[json.loads(e.string) for e in s.select('script[type="application/ld+json"]')]
+              nodes=[n for d in data for n in (d.get('@graph',[d]) if isinstance(d,dict) else d)]
+              faq=[q for d in nodes if isinstance(d,dict) and d.get('@type')=='FAQPage' for q in d['mainEntity']]
+              body=norm(s.body.get_text())
+              for q in (faq if p in ['/assistant',products[0]] else []):
+                  section=next((h.parent for h in s.select('h2,h3') if norm(h.get_text())==norm(q['name'])),None)
+                  visible=norm(section.get_text()) if section else body
+                  parts=[q['acceptedAnswer']['text']]
+                  if section and section.h2 and section.select('dt'):
+                      parts=[section.h2.find_next_sibling('p').get_text()]
+                      parts+=[': '.join([dt.get_text(),dt.find_next_sibling('dd').get_text()]) for dt in section.select('dt')]
+                  check(norm(q['name']) in body and norm(' '.join(parts))==norm(q['acceptedAnswer']['text']) and all(norm(t).replace(':','') in visible.replace(':','') for t in parts),p,'FAQ',q['name'])
+              return m,data,len(faq),set(values('a[href]','href'))
+          cases=set()
+          for p in paths:
+              for i,ua in enumerate(agents):
+                  a,b=seo(A,p,ua),seo(B,p,ua)
+                  if not i:
+                      first=(a,b)
+                      print('SEO',p,a[0][:4],len(a[0][4][0]),len(b[0][4][0]),'FAQ',a[2],b[2])
+                      if p==products[0]: cases={u for u in b[3] if u.startswith('/repair-cases/') and u.split('/')[-1] in ['ipad-9th-screen-damage-replacement','ipad-8th-screen-damage-replacement','ipad-pro-9-7-71th-battery-swelling-screen-lifting-repair']}
+                      if release and p==products[0]: check(cases==b[3]-a[3],p,'added links')
+                  check(a[0][:4]==b[0][:4] and all(b[0][j] for j in (0,1,2,4)) and 'noindex' not in str(b[0][3]),p,i,'metadata')
+                  check((a[0][4]!=b[0][4])==(release and p in products[:4]),p,'description')
+                  check((a[0],b[0])==(first[0][0],first[1][0]),p,i,'agent')
+                  check(a[3]<=b[3],p,'lost links',a[3]-b[3])
+                  if p=='/assistant': check(b[2]==8,p,'FAQ count')
+                  if p==products[0]: check(b[2]==4,p,'iPad FAQ count')
+                  if p not in products[:4]+['/assistant']: check(a[1]==b[1],p,'JSON-LD')
+              live=seo(L,p,agents[0])
+              if p=='/assistant':
+                  for base in (A,B):
+                      check('모델과 증상을 먼저 확인해 주세요' in get(base+p).decode(),base,'guide')
+              if p in ['/assistant','/contact']:
+                  for base in (A,B):
+                      html=BeautifulSoup(get(base+p),'html.parser')
+                      controls=[(e.name,e.get('type'),e.get('name'),e.get('action')) for e in html.select('form,input,textarea,button,select')]
+                      if base==A: old=controls
+                      else: check(controls==old and controls,p,'controls')
+              
+              check(live[0]==first[0][0],p,'live mismatch',live[0][:4])
+          print('NEW LINKS',cases)
+          check(len(cases)==3,'cases',len(cases))
+          for p in cases:
+              assert p.startswith('/repair-cases/')
+              for ua in agents[:3]: get(L+p,ua)
+          check(get(A+'/robots.txt')==get(B+'/robots.txt'),'robots')
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch(executable_path=shutil.which('google-chrome'),args=['--no-sandbox'])
+              def visit(base,p,w,images=False):
+                  page=browser.new_page(viewport={'width':w,'height':844},is_mobile=True,has_touch=True)
+                  page.route('**/*',lambda r:r.continue_() if r.request.method=='GET' and (r.request.url.startswith(base+'/') or (base==L and r.request.resource_type=='image' and r.request.url.startswith('https://images.ismileagain.co.kr/'))) and '/api/' not in r.request.url else r.abort())
+                  page.add_init_script("""window.lcp=window.cls=0;
+                  new PerformanceObserver(l=>{for(let e of l.getEntries()) window.lcp=e.startTime}).observe({type:'largest-contentful-paint',buffered:true});
+                  new PerformanceObserver(l=>{for(let e of l.getEntries()) if(!e.hadRecentInput) window.cls+=e.value}).observe({type:'layout-shift',buffered:true});""")
+                  res=page.goto(base+p,wait_until='load')
+                  check(res.status==200,p,'mobile status')
+                  page.wait_for_timeout(850 if base==L else 650)
+                  metrics=page.evaluate('[window.lcp,window.cls,document.documentElement.scrollWidth-innerWidth]')
+                  check(metrics[2]<=1 and metrics[0]>0,p,base,w,metrics)
+                  if images:
+                      check(page.locator('h1').count()==1 and page.locator('h1').is_visible(),base,p,'heading')
+                      if p in ['/assistant',products[0]] and base==B:
+                          for title in page.locator('h2,h3').all():
+                              if title.inner_text().strip().endswith('?'): check(title.is_visible(),p,'visible question')
+                      bad=page.evaluate("""async()=>{let imgs=[...document.images]; await Promise.all(imgs.map(i=>{i.loading='eager';return i.decode().catch(()=>{})}));return [imgs.length,imgs.filter(i=>!i.naturalWidth).map(i=>i.getAttribute('src')?.split('?')[0])]}""")
+                      print('IMAGES',base,p,bad)
+                      check(not bad[1],p,base,'images')
+                  page.close()
+                  return metrics
+              for p in paths+sorted(cases):
+                  try: visit(L,p,375,True)
+                  except Exception as e: check(False,p,str(e)[:150])
+              for p in paths:
+                  results={A:[],B:[]}
+                  for base in [A,B]: visit(base,p,360,True)
+                  for i in range(5):
+                      for base in ([A,B] if i%2==0 else [B,A]): results[base].append(visit(base,p,390))
+                  x,y=[[statistics.median(z) for z in zip(*r)] for r in results.values()]
+                  print('MOBILE',p,x,y,results)
+                  check(y[0]<=x[0]+max(50,x[0]*.1) and y[1]<=x[1]+.005 and y[1]<=.1,p,'performance')
+              browser.close()
+          assert not errors, len(errors)
+          PY
