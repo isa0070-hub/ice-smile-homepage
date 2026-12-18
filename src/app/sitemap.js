@@ -207,6 +207,15 @@ export default async function sitemap() {
       changeFrequency: "monthly",
       priority: 0.9,
     },
+    // AI Desk is a public, model-free guide for customers and their
+    // authorized assistants. Its private tickets, admin paths and JSON API
+    // are intentionally excluded from search indexing.
+    {
+      url: `${baseUrl}/assistant`,
+      lastModified: new Date("2026-12-18T00:00:00+09:00"),
+      changeFrequency: "monthly",
+      priority: 0.7,
+    },
     {
       url: `${baseUrl}/contact`,
       changeFrequency: "monthly",
