@@ -231,13 +231,15 @@ export async function POST(request) {
     return publicResponse({ ok: true, inserted: false, duplicate: true });
   }
 
+  let telegramNotification = "unconfirmed";
   try {
     await sendTelegramInquiryAlert(
       validation.telegramConsent
-        ? { ...inquiry, reply_to_email: validation.replyEmail }
+        ? { ...inquiry, reply_to_email: validation.replyEmail, reply_to_sms: validation.replyChannel === "sms" }
         : null,
       insertion.id,
     );
+    telegramNotification = "sent";
   } catch (error) {
     console.error(
       "Online inquiry was saved, but Telegram notification failed:",
@@ -245,5 +247,5 @@ export async function POST(request) {
     );
   }
 
-  return publicResponse({ ok: true, inserted: true }, 201);
+  return publicResponse({ ok: true, inserted: true, telegramNotification }, 201);
 }

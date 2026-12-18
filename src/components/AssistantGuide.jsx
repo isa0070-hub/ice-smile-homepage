@@ -34,12 +34,19 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
     setMessages((previous) => [...previous.slice(-5), { question: text, ...answer }]);
     setResolved(false);
     if (!topicId) { setLastFreeQuestion(text); setQuestion(""); }
+    // Unknown or individualized questions open a local staff-review draft.
+    // No details are sent to Telegram before the separate form's consents.
+    if (!topicId && answer.needsConfirmation) {
+      setHandoff((existing) => existing || {
+        symptom: text, branchSlug: answer.branchSlug, actor, version: 1,
+      });
+    }
     void trackAssistantEvent(answer.match === "fallback" ? "assistant_fallback" : "assistant_topic", {
       actor, branch, topic: answer.id,
     });
   };
 
-  const startHandoff = () => {
+  const startHandoff = (selectedQuestion = "") => {
     if (handoff) {
       // Preserve entered details and any pending idempotent submission.
       // Reopening guidance must not remount the intake or replace its token.
@@ -47,11 +54,13 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
       handoffRef.current?.focus({ preventScroll: true });
       return;
     }
-    const latestQuestion = question.trim() || lastFreeQuestion;
+    const latestQuestion = (typeof selectedQuestion === "string" && selectedQuestion.trim()) || question.trim() || lastFreeQuestion;
+    const pendingQuestions = messages.filter((item) => item.needsConfirmation).map((item) => item.question);
+    const summary = [...new Set([...pendingQuestions, latestQuestion].filter(Boolean))].join("\n\n");
     const resolvedBranch = getAssistantAnswer({ question: latestQuestion, branchSlug: branch }).branchSlug;
     // Keep customer text in memory. Never put it in a URL or analytics event.
     setHandoff({
-      symptom: latestQuestion.slice(0, 500),
+      symptom: summary,
       branchSlug: resolvedBranch,
       actor,
       version: 1,
@@ -97,7 +106,10 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
               <div className={styles.reply}>
                 <p className={styles.replyLabel}>{message.match === "topic" ? "등록된 안내" : "질문과 관련된 공개 안내"}</p>
                 <p className={styles.answer}>{message.answer}</p>
-                {message.needsConfirmation && <p className={styles.confirmation}>개별 기기의 비용·재고·일정은 이 답변으로 확정되지 않습니다.</p>}
+                {message.needsConfirmation && <>
+                  <p className={styles.confirmation}>이 질문에는 매장 담당자의 확인이 필요할 수 있습니다. 동의 후 문의를 접수하면 텔레그램 업무 알림으로 전달하도록 요청합니다.</p>
+                  <button type="button" className={styles.secondary} onClick={() => startHandoff(message.question)}>담당자 확인 요청 및 회신 방법 선택</button>
+                </>}
                 <div className={styles.links}>{message.links.map((link) => <Link key={link.href} href={link.href}>{link.label}</Link>)}</div>
               </div>
             </article>
@@ -111,15 +123,15 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
         </form>
         <div className={styles.nextActions}>
           {messages.length > 0 && <button className={styles.secondary} type="button" disabled={resolved} onClick={() => { setResolved(true); void trackAssistantEvent("assistant_resolved", { actor, branch }); }}>{resolved ? "도움이 되었다니 다행이에요" : "안내로 해결했어요"}</button>}
-          <button className={styles.secondary} type="button" onClick={startHandoff}>추가 내용 문의하기</button>
+          <button className={styles.secondary} type="button" onClick={() => startHandoff()}>추가 내용 문의하기</button>
           <a href={ASSISTANT_EMAIL_HREF} className={styles.secondary} onClick={() => { void trackAssistantEvent("assistant_handoff", { actor, branch, handoff: "email" }); }}>이메일로 문의</a>
         </div>
-        <p className={styles.small}>자동 안내 질문은 이 화면에서만 처리됩니다. 문의를 제출한 경우에만 내용이 지점으로 전달됩니다.</p>
+        <p className={styles.small}>자동 안내 질문은 이 화면에서만 처리됩니다. 미확인 내용은 문의 초안으로 표시됩니다. 고객 동의 후 접수가 완료되어야 매장에 전달되며, 텔레그램 수신 여부는 별도입니다.</p>
       </section>
 
       {handoff && <section ref={handoffRef} tabIndex={-1} className={styles.handoff} id="assistant-inquiry" aria-labelledby="assistant-inquiry-title" data-assistant-interaction>
         <h2 id="assistant-inquiry-title">지점에 추가 내용 문의</h2>
-        <p className={styles.muted}>회신받을 이메일을 지정해 추가 질문을 남길 수 있습니다. 담당자 확인이 필요하며 자동 이메일 회신은 아직 연결되지 않았습니다. 접수만으로 방문 예약이나 수리 비용이 확정되지는 않습니다.</p>
+        <p className={styles.muted}>회신 희망 방식을 이메일 또는 문자(SMS)로 선택해 추가 질문을 남길 수 있습니다. 담당자 확인이 필요하며 자동 이메일 회신은 아직 연결되지 않았습니다. 접수만으로 방문 예약이나 수리 비용이 확정되지는 않습니다.</p>
         {handoff.actor === "customer_ai" && <p className={styles.scope}>고객의 연락처 제공과 문의 제출에 대한 동의를 확인한 뒤 작성해 주세요.</p>}
         <AgentInquiryForm
           key={handoff.version}
@@ -127,7 +139,7 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
           initialBranch={handoff.branchSlug}
           initialSymptom={handoff.symptom}
           reference={reference}
-          initialMemo={`Guidance follow-up. Requester (self-declared): ${handoff.actor || "unspecified"}. Email reply requested.`}
+          initialMemo={`Guidance follow-up. Requester (self-declared): ${handoff.actor || "unspecified"}. Staff reply requested.`}
         />
       </section>}
     </>

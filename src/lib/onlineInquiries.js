@@ -287,10 +287,23 @@ export function validateInquirySubmission(body) {
     return { error: "희망 지점을 다시 선택해 주세요." };
   }
 
+  // Keep ordinary online inquiries backwards-compatible. The explicit
+  // SMS-only path requires consent from the customer to use the phone.
+  if (body.reply_channel !== undefined && !["email", "sms"].includes(body.reply_channel)) {
+    return { error: "회신 방법을 다시 선택해 주세요." };
+  }
+  const smsReply = body.reply_channel === "sms";
+  if (smsReply && (body.reply_phone_confirmed !== true || body.reply_to_email)) {
+    return { error: "문자 회신에 사용할 고객 연락처와 동의 여부를 확인해 주세요." };
+  }
+  const staffMemo = smsReply
+    ? "Requested reply channel: SMS (manual shop staff reply)\nPhone use authorization: declared by submitter, not verified.\n\n" + memo
+    : memo;
   const reply = prepareInquiryReply({
     email: body.reply_to_email,
     confirmed: body.reply_to_confirmed,
-    memo,
+    memo: staffMemo,
+    required: body.reply_channel === "email",
   });
   if (reply.error) {
     const messages = {
@@ -310,6 +323,7 @@ export function validateInquirySubmission(body) {
   return {
     telegramConsent: body.telegram_consent === true,
     replyEmail: reply.email,
+    replyChannel: smsReply ? "sms" : reply.email ? "email" : "",
     reference,
     inquiry: {
       customer_name: customerName,

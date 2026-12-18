@@ -46,7 +46,8 @@ function keepFooterWithinLimit(body, footer) {
 export function buildTelegramInquiryMessage(inquiry, inquiryId) {
   // Reply requests may come from a person or an assistant. This label is a
   // workflow hint, not a verified agent identity or an owner-approval signal.
-  const replyRequested = Boolean(inquiry.reply_to_email);
+  const smsReply = inquiry.reply_to_sms === true;
+  const replyRequested = Boolean(inquiry.reply_to_email || smsReply);
   const preferredBranch = telegramSingleLine(inquiry.preferred_branch);
   const body = [
     replyRequested ? "🔔 수리 상담 · 확인 후 회신 요청" : "🔔 새 온라인 접수",
@@ -59,6 +60,7 @@ export function buildTelegramInquiryMessage(inquiry, inquiryId) {
     `성함: ${telegramSingleLine(inquiry.customer_name)}`,
     `연락처: ${telegramSingleLine(inquiry.phone)}`,
     ...(inquiry.reply_to_email ? [`요청 회신 이메일: ${telegramSingleLine(inquiry.reply_to_email)}`] : []),
+    ...(smsReply ? ["요청 회신 방식: 고객 연락처로 문자(SMS) 회신 · 자동문자 미연동"] : []),
     `기기: ${telegramSingleLine(inquiry.device)}`,
     `모델: ${telegramSingleLine(inquiry.model)}`,
     `연락가능시간: ${telegramSingleLine(inquiry.contact_time)}`,
@@ -74,7 +76,7 @@ export function buildTelegramInquiryMessage(inquiry, inquiryId) {
 
   return keepFooterWithinLimit(
     body,
-    `${replyRequested ? "담당자 확인 후 요청 회신 이메일 또는 연락처로 회신해 주세요.\n현재 이 알림의 답글은 고객 채팅으로 자동 전달되지 않습니다.\n" : ""}관리자 확인: ${TELEGRAM_ADMIN_URL}`,
+    `${replyRequested ? "담당자 확인 후 고객이 지정한 이메일 또는 문자(SMS)로 직접 회신해 주세요.\n현재 이 알림의 답글은 고객 채팅으로 자동 전달되지 않습니다.\n" : ""}관리자 확인: ${TELEGRAM_ADMIN_URL}`,
   );
 }
 

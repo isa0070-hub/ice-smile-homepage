@@ -401,3 +401,28 @@ test("the actual server validator remains compatible with legacy email-free requ
   }
   assert.equal(database.calls.length, 0);
 });
+
+test("AI Desk SMS-only follow-up requires phone authorization while legacy intake remains intact", async () => {
+  const { actual } = await loadLocalInquiryModule();
+  const base = inquiryFixture({
+    reply_channel: "sms",
+    reply_to_email: "",
+    reply_to_confirmed: false,
+    reply_phone_confirmed: true,
+    memo: "Confirm exact compatible part and estimated price.",
+  });
+  const accepted = actual.validateInquirySubmission(base);
+  assert.equal(accepted.error, undefined);
+  assert.equal(accepted.replyEmail, "");
+  assert.equal(accepted.replyChannel, "sms");
+  assert.match(accepted.inquiry.memo, /Requested reply channel: SMS/u);
+  assert.equal(Object.hasOwn(accepted.inquiry, "reply_channel"), false);
+  assert.match(buildTelegramInquiryMessage({
+    ...accepted.inquiry, reply_to_sms: true, reply_to_email: accepted.replyEmail,
+  }, "local-sms"), /요청 회신 방식: 고객 연락처로 문자\(SMS\)/u);
+  assert.ok(actual.validateInquirySubmission({ ...base, reply_phone_confirmed: false }).error);
+  assert.ok(actual.validateInquirySubmission({ ...base, reply_channel: "other" }).error);
+  assert.ok(actual.validateInquirySubmission({ ...base, reply_to_email: "unexpected@example.com" }).error);
+  assert.ok(actual.validateInquirySubmission({ ...base, telegram_consent: false }).error);
+  assert.ok(actual.validateInquirySubmission({ ...base, reply_channel: "email", reply_to_email: "", reply_phone_confirmed: false }).error);
+});

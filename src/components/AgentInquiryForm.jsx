@@ -19,7 +19,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
   const [form, setForm] = useState({
     customer_name: "", phone: "", device: "", model: "", symptom: initialSymptom,
     preferred_branch: branchSlugs.includes(initialBranch) ? branchSeo[initialBranch].shortName : "",
-    reply_to_email: "", reply_to_confirmed: false,
+    reply_channel: "email", reply_to_email: "", reply_to_confirmed: false, reply_phone_confirmed: false,
     privacy_consent: false, telegram_consent: false, website: "",
   });
   const [loading, setLoading] = useState(false);
@@ -54,6 +54,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
       ...previous,
       [name]: type === "checkbox" ? checked : value,
       ...(name === "reply_to_email" ? { reply_to_confirmed: false } : {}),
+      ...(name === "reply_channel" ? { reply_to_email: "", reply_to_confirmed: false, reply_phone_confirmed: false } : {}),
     }));
   };
   const showFeedback = (value) => {
@@ -99,11 +100,16 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
         showFeedback({ kind: "error", message: "The full draft is retained. Edit the summary to 2,000 characters or fewer before submitting; keep the questions that still need confirmation." });
         return;
       }
+      const smsReply = form.reply_channel === "sms";
       const reply = prepareInquiryReply({
-        email: form.reply_to_email, confirmed: form.reply_to_confirmed, required: true,
+        email: smsReply ? "" : form.reply_to_email,
+        confirmed: smsReply ? false : form.reply_to_confirmed,
+        required: !smsReply,
       });
-      if (reply.error) {
-        showFeedback({ kind: "error", message: "Enter one valid reply email and confirm that you may receive replies there." });
+      if (reply.error || (smsReply && !form.reply_phone_confirmed)) {
+        showFeedback({ kind: "error", message: smsReply
+          ? "Confirm that the customer authorized receiving a repair reply by SMS at the entered phone number."
+          : "Enter one valid reply email and confirm that you may receive replies there." });
         return;
       }
       if (!form.customer_name.trim() || !form.symptom.trim() || !/^[0-9+().\-\s]{7,30}$/.test(form.phone.trim())) {
@@ -122,7 +128,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
         uncertain: false,
         payload: {
           ...form, reply_to_email: reply.email,
-          memo: initialMemo || "Submitted through AI Desk. Email reply requested.",
+          memo: initialMemo || "Submitted through AI Desk. Staff reply requested.",
           ...(includeReference && reference ? { reference: { kind: reference.kind, slug: reference.slug } } : {}),
         },
       };
@@ -142,7 +148,9 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
           })),
         ]);
       }
-      showFeedback({ kind: "success", email: request.payload.reply_to_email, branch: request.payload.preferred_branch });
+      showFeedback({ kind: "success", email: request.payload.reply_to_email, phone: request.payload.phone,
+        replyChannel: request.payload.reply_channel, telegramNotification: result.telegramNotification || "unconfirmed",
+        branch: request.payload.preferred_branch });
       setRetryPending(false);
       if (reviewLink) void tryLinkReview();
     } catch (error) {
@@ -175,9 +183,14 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
       <span className={styles.deskStep}>RECEIPT CONFIRMED</span>
       <h3>Inquiry received.</h3>
       <p>Requested reply destination</p>
-      <strong className={styles.deskAddress}>{feedback.email}</strong>
+      <strong className={styles.deskAddress}>{feedback.replyChannel === "sms" ? feedback.phone : feedback.email}</strong>
       <p><strong>Preferred visit/intake branch:</strong> {feedback.branch}. This is a request, not a confirmed visit appointment.</p>
-      <p>The address is recorded with your inquiry. Staff review is pending; no email has been sent by this form.</p>
+      <p>{feedback.replyChannel === "sms"
+        ? "A staff SMS reply to the supplied phone number is requested. No SMS was sent automatically."
+        : "The email address is recorded with your inquiry. Staff review is pending; no email has been sent by this form."}</p>
+      <p>{feedback.telegramNotification === "sent"
+        ? "Telegram accepted the shop alert request; this is not proof staff read it."
+        : "The inquiry was saved, but Telegram delivery was not confirmed. Staff can review it in the administrator inbox."}</p>
       {reviewLink && <div role="status">
         <p>{linkStatus === "linked_notified"
           ? "This inquiry is linked to the private chat. Telegram accepted the owner notice request, but delivery and customer reading are separate checks. Check here for staff answers."
@@ -245,18 +258,28 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
       <p className={styles.deskHelp}>Do not include passwords, unlock codes or payment details.</p>
 
       <div className={styles.deskFieldHeading}><span className={styles.deskStep}>02 / REPLY DESTINATION</span></div>
-      <label htmlFor={replyId}><span>Reply-to email <span aria-hidden="true">*</span></span></label>
-      <input id={replyId} name="reply_to_email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} value={form.reply_to_email} onChange={change} maxLength={REPLY_EMAIL_MAX_LENGTH} aria-describedby={`${formId}-reply-help`} placeholder="customer@example.com" required />
-      <p id={`${formId}-reply-help`} className={styles.deskHelp}>Use the customer’s inbox or an authorized assistant’s inbox that can receive replies. It may differ from the sending address.</p>
+      <label htmlFor={`${formId}-reply-channel`}>Preferred reply method</label>
+      <select id={`${formId}-reply-channel`} name="reply_channel" value={form.reply_channel} onChange={change} required>
+        <option value="email">Email (manual staff reply)</option>
+        <option value="sms">Text message / SMS (manual staff reply)</option>
+      </select>
+      {form.reply_channel === "email" ? <>
+        <label htmlFor={replyId}><span>Reply-to email <span aria-hidden="true">*</span></span></label>
+        <input id={replyId} name="reply_to_email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} value={form.reply_to_email} onChange={change} maxLength={REPLY_EMAIL_MAX_LENGTH} aria-describedby={`${formId}-reply-help`} placeholder="customer@example.com" required />
+        <p id={`${formId}-reply-help`} className={styles.deskHelp}>Use the customer’s inbox or an authorized assistant’s inbox with permission to receive replies.</p>
+        <label className={styles.deskCheckbox}>
+          <input type="checkbox" name="reply_to_confirmed" checked={form.reply_to_confirmed} onChange={change} required />
+          <span>I checked this address and am authorized to receive the inquiry reply there.</span>
+        </label>
+      </> : <label className={styles.deskCheckbox}>
+        <input type="checkbox" name="reply_phone_confirmed" checked={form.reply_phone_confirmed} onChange={change} required />
+        <span>The customer authorized a staff SMS reply to the contact phone entered below. No automatic SMS is sent by this website.</span>
+      </label>}
       <div className={styles.deskReplyRoute}>
-        <div><span>REQUESTED REPLY TO</span><strong>{normalizeReplyEmail(form.reply_to_email) || "Enter a reply email above"}</strong></div>
+        <div><span>REQUESTED REPLY TO</span><strong>{form.reply_channel === "sms" ? (form.phone || "Enter a phone below") : (normalizeReplyEmail(form.reply_to_email) || "Enter a reply email above")}</strong></div>
         <div><span>SHOP CONTACT</span><strong>{ASSISTANT_EMAIL}</strong></div>
-        <p>Email reply requested · Staff review · No automatic email sent</p>
+        <p>Staff review · Manual {form.reply_channel === "sms" ? "SMS" : "email"} requested · No automatic message sent</p>
       </div>
-      <label className={styles.deskCheckbox}>
-        <input type="checkbox" name="reply_to_confirmed" checked={form.reply_to_confirmed} onChange={change} required />
-        <span>I checked this address and am authorized to receive the inquiry reply there.</span>
-      </label>
 
       <div className={styles.deskFieldHeading}><span className={styles.deskStep}>03 / CONTACT &amp; CONSENT</span></div>
       {reviewDraft && <p className={styles.deskHelp}>
@@ -279,7 +302,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
           <input name="phone" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={change} maxLength={30} required />
         </label>
       </div>
-      <p className={styles.deskHelp}>The web intake also requires a customer name and phone. For an email-only inquiry, use <a href="#email-inquiry">Email intake</a>.</p>
+      <p className={styles.deskHelp}>The web intake requires a name and phone for the selected follow-up method. For an email inquiry without a phone number, use <a href="#email-inquiry">Email intake</a>.</p>
       <div className={styles.deskHoneypot} aria-hidden="true">
         <label>Website<input name="website" value={form.website} onChange={change} autoComplete="off" tabIndex={-1} /></label>
       </div>
@@ -299,6 +322,6 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
       Decline contact sharing · Continue without follow-up
     </button>}
     <button className={styles.deskSubmit} type="submit" disabled={loading || symptomTooLong} aria-busy={loading}>{loading ? "Submitting…" : retryPending ? "Retry submission" : "Submit inquiry"}<span aria-hidden="true">↗</span></button>
-    <p className={styles.deskHelp}>Submission records the inquiry and requested reply address. It does not send an email or confirm a quote, parts availability or booking.</p>
+    <p className={styles.deskHelp}>Submission records the inquiry and selected reply method. The shop may manually reply by email or SMS; no automatic outgoing message, price, stock or booking is promised.</p>
   </form>;
 }
