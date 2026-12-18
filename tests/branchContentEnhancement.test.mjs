@@ -28,6 +28,7 @@ test("branch service cards match each branch's confirmed service scope", () => {
     "ipad",
     "macbook",
     "surface",
+    "lenovo",
     "notebookTablet",
   ])
   assert.deepEqual(branchServiceCardKeys.sindorim, [
@@ -53,7 +54,7 @@ test("service hubs only link to branches that offer the service", () => {
   assert.equal(branchOffersRepairService("seolleung", "macbook"), true)
   assert.equal(branchOffersRepairService("sindorim", "macbook"), false)
 
-  assert.equal(branchOffersRepairService("gangbyeon", "lenovo"), false)
+  assert.equal(branchOffersRepairService("gangbyeon", "lenovo"), true)
   assert.equal(branchOffersRepairService("seolleung", "lenovo"), true)
   assert.equal(branchOffersRepairService("sindorim", "lenovo"), false)
 

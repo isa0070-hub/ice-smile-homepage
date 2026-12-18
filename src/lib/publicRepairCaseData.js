@@ -3,6 +3,8 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { supabase } from "@/lib/supabase";
 import { applyRepairCasePublicPresentation } from "./repairCasePublicFacts.js";
+import { REPAIR_CASE_FAMILY_TERMS } from "./repairCaseRelations.js";
+import { REVIEWED_CASE_CORRECTION_SLUGS } from "./reviewedRepairCaseCorrections.js";
 
 export const PUBLIC_REPAIR_CASES_CACHE_TAG = "public-repair-cases";
 
@@ -84,12 +86,58 @@ const getCachedRelatedRepairCaseRows = unstable_cache(
   },
 );
 
+const getCachedFamilyRepairCaseRows = unstable_cache(
+  async (family, excludedId) => {
+    const terms = REPAIR_CASE_FAMILY_TERMS[family];
+    if (!terms) return [];
+    const filters = terms.flatMap((term) => [
+      `device.ilike.%${term}%`,
+      `model.ilike.%${term}%`,
+    ]).join(",");
+    const { data, error } = await supabase
+      .from("repair_cases")
+      .select("*")
+      .or(filters)
+      .neq("id", excludedId)
+      .order("created_at", { ascending: false })
+      .limit(12);
+    if (error) databaseError("related product family cases error", error);
+    return data || [];
+  },
+  ["public-related-product-family-cases"],
+  { revalidate: 3600, tags: [PUBLIC_REPAIR_CASES_CACHE_TAG] },
+);
+
+export async function getPublicFamilyRepairCaseRows(family, excludedId) {
+  if (!Object.hasOwn(REPAIR_CASE_FAMILY_TERMS, family || "")) return [];
+  const items = await getCachedFamilyRepairCaseRows(family, excludedId);
+  return items.map(applyRepairCasePublicPresentation);
+}
+
 export async function getPublicRepairCaseBySlug(slug) {
   const normalizedSlug = String(slug || "").trim();
 
   if (!normalizedSlug) return null;
   const item = await getCachedRepairCaseBySlug(normalizedSlug);
   return applyRepairCasePublicPresentation(item);
+}
+
+// Lists keep their small queries. Only the two observed corrections need the
+// supporting body; use the same cached record and guards as the detail page.
+export async function preparePublicRepairCaseCards(items) {
+  return Promise.all((items || []).map(async (item) => {
+    if (!REVIEWED_CASE_CORRECTION_SLUGS.includes(item?.slug)) return item;
+    if (Object.hasOwn(item, "repair_content") && Object.hasOwn(item, "content_sections")) {
+      return applyRepairCasePublicPresentation(item);
+    }
+    try {
+      const record = await getCachedRepairCaseBySlug(item.slug);
+      return record ? applyRepairCasePublicPresentation(record) : item;
+    } catch {
+      // A temporary detail-read failure must not remove a working list link.
+      return item;
+    }
+  }));
 }
 
 export async function getPublicRepairCaseImages(repairCaseId) {

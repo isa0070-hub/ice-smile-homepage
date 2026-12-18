@@ -90,6 +90,7 @@ const branchServiceCardKeys = Object.freeze({
     "ipad",
     "macbook",
     "surface",
+    "lenovo",
     "notebookTablet",
   ]),
   seolleung: Object.freeze([

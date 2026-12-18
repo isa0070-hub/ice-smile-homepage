@@ -199,6 +199,98 @@ test("legacy long SEO text falls back to the performed repair and uses the corre
   );
 });
 
+test("a recorded repair takes priority over the published iPhone 17 photo-scene label", () => {
+  const draft = {
+    branch: "강변점",
+    device: "아이폰",
+    model: "아이폰17프로",
+    symptom: "충격을 받은 뒤 화면이 파손되었습니다.",
+    repairLabel: "전면 패널을 열기 위해 기기를 분리 장비에 고정한 모습입니다",
+    repairAction: "파손된 액정을 교체했습니다.",
+    verification: "액정 교체와 조립 후 화면 출력이 정상입니다.",
+  };
+
+  assert.equal(buildRepairCaseActionLabel(draft), "액정 교체");
+  assert.match(buildRepairCaseTitle(draft), /액정 교체 수리사례$/u);
+  assert.match(buildRepairCaseSearchSummary(draft), /액정 교체 작업/u);
+  assert.doesNotMatch(
+    [buildRepairCaseTitle(draft), buildRepairCaseSearchSummary(draft)].join(" "),
+    /전면 패널을 열기 위해|분리 장비|모습/u,
+  );
+});
+
+test("photo scenes and an outcome alone cannot supply a performed repair", () => {
+  const scenes = [
+    "전면 패널을 열기 위해 기기를 분리 장비에 고정한 모습입니다.",
+    "배터리를 교체하는 모습입니다.",
+    "액정 교체 장면입니다.",
+    "메인보드 수리 사진입니다.",
+  ];
+
+  for (const repairAction of scenes) {
+    const draft = {
+      branch: "강변점",
+      device: "아이폰",
+      model: "아이폰17프로",
+      symptom: "충격을 받은 뒤 화면이 파손되었습니다.",
+      repairLabel: "액정 교체",
+      repairAction,
+      verification: "액정 교체와 조립 후 화면 출력이 정상입니다.",
+    };
+
+    assert.equal(buildRepairCaseActionLabel(draft), "", repairAction);
+    assert.equal(buildRepairCaseActionLabel({ repairLabel: repairAction }), "", repairAction);
+    assert.doesNotMatch(buildRepairCaseTitle(draft), /교체|분리 장비|장면|사진|모습/u);
+    assert.doesNotMatch(buildRepairCaseSearchSummary(draft), /교체 작업|분리 장비|장면|사진|모습/u);
+  }
+});
+
+test("an explicit empty or skipped repair cannot revive a stale service label", () => {
+  for (const repairAction of ["", "  ", "액정 교체는 하지 않았습니다."]) {
+    const draft = {
+      ...completeDraft,
+      repairLabel: "액정 교체",
+      seo_keyword: "액정 교체",
+      repairAction,
+      verification: "",
+    };
+
+    assert.equal(buildRepairCaseActionLabel(draft), "", repairAction);
+    assert.doesNotMatch(buildRepairCaseTitle(draft), /액정 교체/u);
+    assert.doesNotMatch(buildRepairCaseSearchSummary(draft), /액정 교체/u);
+  }
+
+  assert.equal(buildRepairCaseActionLabel({ repairLabel: "액정 교체" }), "액정 교체");
+});
+
+test("planned work does not become a completed action and a separate performed clause survives", () => {
+  for (const repairAction of [
+    "액정 교체가 필요합니다.",
+    "배터리 교체 예정입니다.",
+    "충전 단자 교체를 계획했습니다.",
+    "메인보드 점검을 권장했습니다.",
+  ]) {
+    const draft = { ...completeDraft, repairAction, verification: "" };
+    assert.equal(buildRepairCaseActionLabel(draft), "", repairAction);
+    assert.doesNotMatch(buildRepairCaseSearchSummary(draft), /작업을 진행/u);
+  }
+
+  assert.equal(
+    buildRepairCaseActionLabel({
+      repairAction: "배터리를 교체하는 모습입니다. 충전 커넥터를 재장착했습니다.",
+    }),
+    "커넥터 재장착",
+  );
+  assert.equal(
+    buildRepairCaseActionLabel({ repairAction: "부식이 보이는 커넥터를 교체했습니다." }),
+    "커넥터 수리",
+  );
+  assert.equal(
+    buildRepairCaseActionLabel({ repairAction: "사진에서 확인한 파손 액정을 교체했습니다." }),
+    "액정 교체",
+  );
+});
+
 test("negative verification never becomes a normal-operation claim", () => {
   const negativeResults = [
     "교체 후에도 터치가 정상 작동하지 않음",

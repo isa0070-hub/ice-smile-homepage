@@ -18,6 +18,7 @@ import {
 } from "@/lib/siteSeo";
 import { getLegacyRepairCaseTitle } from "@/lib/legacyRepairCasePresentation";
 import RecentInquiryList from "@/components/RecentInquiryList";
+import { preparePublicRepairCaseCards } from "@/lib/publicRepairCaseData";
 
 export const revalidate = 900;
 
@@ -114,9 +115,9 @@ export default async function Home() {
       console.error("homepage repair_cases error:", error);
       caseDataAvailable = false;
     } else {
-      latestCases = (data || []).filter((item) =>
+      latestCases = await preparePublicRepairCaseCards((data || []).filter((item) =>
         isPublicRepairCaseSlug(item?.slug),
-      );
+      ));
     }
   } catch (error) {
     console.error("homepage repair_cases exception:", error);

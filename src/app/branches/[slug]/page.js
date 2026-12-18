@@ -23,6 +23,7 @@ import {
 } from "@/lib/branchGalleryCases"
 import { getBranchServiceCards } from "@/lib/branchServiceCards"
 import { getLegacyRepairCaseTitle } from "@/lib/legacyRepairCasePresentation"
+import { preparePublicRepairCaseCards } from "@/lib/publicRepairCaseData"
 
 export const revalidate = 3600
 
@@ -101,9 +102,9 @@ async function getRecentBranchCases(seo) {
     return []
   }
 
-  return (data || [])
+  return preparePublicRepairCaseCards((data || [])
     .filter((item) => isPublicRepairCaseSlug(item?.slug))
-    .slice(0, 3)
+    .slice(0, 3))
 }
 
 async function getLatestBranchGalleryCase(seo, group) {
@@ -127,10 +128,11 @@ async function getLatestBranchGalleryCase(seo, group) {
     return null
   }
 
-  return selectLatestGalleryCase(data, {
+  const selectedCase = selectLatestGalleryCase(data, {
     branchNames: seo.dbNames,
     group,
   })
+  return selectedCase ? (await preparePublicRepairCaseCards([selectedCase]))[0] : null
 }
 
 function ServiceCardIcon({ type }) {
