@@ -86,12 +86,17 @@ test("case evidence query accepts only valid linked case slugs and handles Korea
   assert.deepEqual(getServiceEvidenceSlugs(service), [slug, "iphone-example"]);
 });
 
-test("all curated service links have public slugs; untouched Apple hub keeps its date", () => {
+test("curated service links stay public and only changed service hubs carry new dates", () => {
   for (const slug of getRepairServiceSlugs()) {
     const service = getRepairService(slug);
     assert.ok(getServiceEvidenceSlugs(service).every(isPublicRepairCaseSlug));
     if (slug !== "apple") assert.ok(getServiceEvidenceSlugs(service).length > 0, slug);
   }
-  assert.equal(getRepairService("apple").updatedAt, undefined);
+  for (const slug of ["ipad", "macbook", "apple", "notebook-tablet"]) {
+    assert.equal(getRepairService(slug).updatedAt, "2026-12-18", slug);
+  }
+  for (const slug of ["iphone", "surface", "lenovo"]) {
+    assert.equal(getRepairService(slug).updatedAt, "2026-12-03", slug);
+  }
   assert.equal(getRepairService("macbook").showRecentCases, false);
 });
