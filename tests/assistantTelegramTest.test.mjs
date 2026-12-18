@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  buildAssistantTelegramTestMessage, sendAssistantTelegramTest,
+  buildAssistantTelegramTestMessage, buildAssistantTelegramEmailTestMessage, sendAssistantTelegramTest,
 } from "../src/lib/assistantTelegramTest.js";
 
 const env = {
@@ -53,4 +53,33 @@ test("failed Telegram response never becomes a successful send", async () => {
     }),
     /telegram_send_failed/,
   );
+});
+
+test("iPhone screen repair test uses the real inquiry formatter with only shop-owned email", () => {
+  const text = buildAssistantTelegramEmailTestMessage(new Date("2026-12-18T02:00:00Z"));
+  assert.match(text, /AI Desk 액정수리 이메일 수신 테스트/);
+  assert.match(text, /실제 고객 상담 또는 접수가 아니므로/u);
+  assert.match(text, /아이폰 액정 파손/u);
+  assert.match(text, /요청 회신 이메일: ninja600cc@naver.com/u);
+  assert.match(text, /매장 내부 테스트/u);
+  assert.match(text, /테스트-실제접수아님/u);
+  assert.doesNotMatch(text, /010-\d{4}-\d{4}/u);
+});
+
+test("preview-only email test calls the legacy Telegram bot once and never stores customer data", async () => {
+  const sent = [];
+  const fakeFetch = async (url, options) => {
+    sent.push({url, options});
+    return {ok:true, json:async()=>({ok:true})};
+  };
+  assert.equal(await sendAssistantTelegramTest({env,kind:"iphone_email",fetchImpl:fakeFetch}),true);
+  assert.equal(sent.length,1);
+  assert.match(sent[0].url,/^https:\/\/api\.telegram\.org\/bot12345678:/);
+  const message=JSON.parse(sent[0].options.body);
+  assert.equal(message.chat_id,env.TELEGRAM_CHAT_ID);
+  assert.match(message.text,/요청 회신 이메일: ninja600cc@naver.com/u);
+  assert.equal(message.protect_content,true);
+  await assert.rejects(sendAssistantTelegramTest({env:{...env,VERCEL_ENV:"production"},kind:"iphone_email",fetchImpl:fakeFetch}),/preview_only/);
+  await assert.rejects(sendAssistantTelegramTest({env,kind:"unknown",fetchImpl:fakeFetch}),/invalid_test_kind/);
+  assert.equal(sent.length,1);
 });

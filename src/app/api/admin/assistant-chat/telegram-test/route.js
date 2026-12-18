@@ -17,9 +17,17 @@ export async function POST(request) {
     return adminErrorResponse("테스트 발송은 AI Desk 미리보기에서만 가능합니다.", 404);
   }
 
+  let body;
+  try { body = await request.json(); } catch { return adminErrorResponse("테스트 종류를 확인해 주세요.", 400); }
+  if (!body || typeof body !== "object" || Array.isArray(body) ||
+      Object.keys(body).some((key) => key !== "kind") ||
+      !["basic", "iphone_email"].includes(body.kind ?? "basic")) {
+    return adminErrorResponse("허용되지 않은 테스트 요청입니다.", 400);
+  }
+
   try {
-    await sendAssistantTelegramTest();
-    return adminSuccessResponse({ telegramAccepted: true });
+    await sendAssistantTelegramTest({ kind: body.kind ?? "basic" });
+    return adminSuccessResponse({ telegramAccepted: true, testKind: body.kind ?? "basic" });
   } catch {
     // Never leak bot token, chat ID, URL, request or Telegram error details.
     return adminErrorResponse(

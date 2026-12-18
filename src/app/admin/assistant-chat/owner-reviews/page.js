@@ -61,17 +61,22 @@ export default function OwnerReviewsPage() {
       setError(error?.message || "텔레그램 수신 설정을 확인하지 못했습니다.");
     } finally { setTelegramChecking(false); }
   }
-  async function sendTelegramTest() {
-    if (!window.confirm("기존 접수 알림 봇으로만 시험 메시지를 1건 보낼까? 새 AI Desk 전용 봇에는 전송되지 않으며, 고객 접수·연락처·DB 기록은 만들지 않아.")) return;
+  async function sendTelegramTest(kind = "basic") {
+    const isEmailTest = kind === "iphone_email";
+    if (!window.confirm(isEmailTest
+      ? "기존 텔레그램 업무방에 '아이폰 액정수리' 내부 테스트와 매장 회신 이메일이 표시되는지 실제 메시지 1건을 보낼까? 고객 접수/DB 기록은 만들지 않아."
+      : "기존 접수 알림 봇으로만 시험 메시지를 1건 보낼까? 새 AI Desk 전용 봇에는 전송되지 않으며, 고객 접수·연락처·DB 기록은 만들지 않아.")) return;
     setTelegramTestBusy(true); setTelegramTestResult(""); setError("");
     try {
       const response = await adminFetch("/api/admin/assistant-chat/telegram-test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: "{}",
+        body: JSON.stringify(isEmailTest ? { kind: "iphone_email" } : {}),
       });
       if (response.telegramAccepted !== true) throw new Error("텔레그램 발송 승인 결과를 확인하지 못했어.");
-      setTelegramTestResult("기존 접수 알림 봇으로 테스트 메시지 전송이 수락됐어. 새 AI Desk 전용 봇 시험은 해당 봇의 1:1 채팅에서 /test로 진행해.");
+      setTelegramTestResult(isEmailTest
+        ? "아이폰 액정수리 테스트 알림을 기존 텔레그램 업무방으로 보내는 요청이 Telegram API에 수락됐어. 톡방에서 '요청 회신 이메일' 항목을 직접 확인해 줘. 테스트 접수는 DB에 저장하지 않았어."
+        : "기존 접수 알림 봇으로 테스트 메시지 전송이 수락됐어. 새 AI Desk 전용 봇 시험은 해당 봇의 1:1 채팅에서 /test로 진행해.");
     } catch (error) {
       setError(error?.message || "텔레그램 테스트 문의를 보내지 못했어.");
     } finally {
@@ -144,7 +149,11 @@ export default function OwnerReviewsPage() {
           onClick={() => void sendTelegramTest()}>
           {telegramTestBusy ? "텔레그램 테스트 발송 중…" : "기존 접수 알림 봇 테스트 발송"}
         </button>
-        <p className={styles.caption}>이 버튼은 기존 접수 알림 봇 전용이야. 새 AI Desk 전용 봇에는 보내지 않아. 신규 봇 자체 왕복은 @ismileagain_aidesk_bot의 /test, 고객 상담 연결 시험은 동의한 AI Desk 문의 접수 후에 진행해.</p>
+        <button className={styles.primaryButton} type="button" disabled={telegramTestBusy||busy}
+          onClick={() => void sendTelegramTest("iphone_email")}>
+          {telegramTestBusy ? "전송 확인 중…" : "아이폰 액정수리 + 이메일 주소 테스트 전송"}
+        </button>
+        <p className={styles.caption}>두 버튼 모두 기존 접수 알림 봇 전용이며 미리보기 관리자에서만 동작해. 이메일 포함 테스트는 공개된 매장 이메일만 사용하고 실제 고객 정보/접수 DB를 사용하지 않아. 새 AI Desk 봇의 기존 왕복 기능은 그대로 유지해.</p>
       </div>}
       {telegramTestResult && <p role="status">{telegramTestResult}</p>}
     </aside>}
