@@ -127,7 +127,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
         token: createInquirySubmissionToken(),
         uncertain: false,
         payload: {
-          ...form, reply_to_email: reply.email,
+          ...form, intake_source: "ai_desk", reply_to_email: reply.email,
           memo: initialMemo || "Submitted through AI Desk. Staff reply requested.",
           ...(includeReference && reference ? { reference: { kind: reference.kind, slug: reference.slug } } : {}),
         },
@@ -150,6 +150,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
       }
       showFeedback({ kind: "success", email: request.payload.reply_to_email, phone: request.payload.phone,
         replyChannel: request.payload.reply_channel, telegramNotification: result.telegramNotification || "unconfirmed",
+        telegramDestination: result.telegramDestination || "unconfirmed",
         branch: request.payload.preferred_branch });
       setRetryPending(false);
       if (reviewLink) void tryLinkReview();
@@ -189,7 +190,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
         ? "A staff SMS reply to the supplied phone number is requested. No SMS was sent automatically."
         : "The email address is recorded with your inquiry. Staff review is pending; no email has been sent by this form."}</p>
       <p>{feedback.telegramNotification === "sent"
-        ? "Telegram accepted the shop alert request; this is not proof staff read it."
+        ? `Telegram accepted the shop alert request${feedback.telegramDestination === "ai_desk_owner_bot" ? " through the dedicated AI Desk owner bot" : ""}; this is not proof staff read it.`
         : "The inquiry was saved, but Telegram delivery was not confirmed. Staff can review it in the administrator inbox."}</p>
       {reviewLink && <div role="status">
         <p>{linkStatus === "linked_notified"

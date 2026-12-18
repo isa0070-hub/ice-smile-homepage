@@ -66,33 +66,32 @@ test("iPhone screen repair test uses the real inquiry formatter with only shop-o
   assert.doesNotMatch(text, /010-\d{4}-\d{4}/u);
 });
 
-test("preview-only email test calls the legacy Telegram bot once and never stores customer data", async () => {
-  const sent = [];
-  const fakeFetch = async (url, options) => {
-    sent.push({url, options});
-    return {ok:true, json:async()=>({ok:true})};
-  };
-  assert.equal(await sendAssistantTelegramTest({env,kind:"iphone_email",fetchImpl:fakeFetch}),true);
+
+test("preview-only email test uses the separate owner bot, never the legacy bot", async () => {
+  const sent=[];
+  const ready={...env,NEXT_PUBLIC_SUPABASE_URL:"https://lrgthpvydwpfjkczxwur.supabase.co",SUPABASE_SECRET_KEY:"sb_secret_"+"x".repeat(40)};
+  const mock=async (url,options)=>{sent.push({url,options});return {ok:true,json:async()=>({ok:true,status:"sent"})};};
+  assert.equal(await sendAssistantTelegramTest({env:ready,kind:"iphone_email",fetchImpl:mock}),true);
   assert.equal(sent.length,1);
-  assert.match(sent[0].url,/^https:\/\/api\.telegram\.org\/bot12345678:/);
-  const message=JSON.parse(sent[0].options.body);
-  assert.equal(message.chat_id,env.TELEGRAM_CHAT_ID);
-  assert.match(message.text,/요청 회신 이메일: ninja600cc@naver.com/u);
-  assert.equal(message.protect_content,true);
-  await assert.rejects(sendAssistantTelegramTest({env:{...env,VERCEL_ENV:"production"},kind:"iphone_email",fetchImpl:fakeFetch}),/preview_only/);
-  await assert.rejects(sendAssistantTelegramTest({env,kind:"unknown",fetchImpl:fakeFetch}),/invalid_test_kind/);
+  assert.equal(sent[0].url,"https://lrgthpvydwpfjkczxwur.supabase.co/functions/v1/aidesk-owner-bot");
+  assert.equal(sent[0].options.headers["x-ismile-owner-bot-internal-key"],ready.SUPABASE_SECRET_KEY);
+  const payload=JSON.parse(sent[0].options.body);
+  assert.equal(payload.kind,"intake");
+  assert.ok(payload.text.startsWith("🔔 AI Desk 신규 문의\n"));
+  assert.match(payload.text,/요청 회신 이메일: ninja600cc@naver.com/);
+  await assert.rejects(sendAssistantTelegramTest({env:{...ready,VERCEL_ENV:"production"},kind:"iphone_email",fetchImpl:mock}),/preview_only/);
+  await assert.rejects(sendAssistantTelegramTest({env:ready,kind:"unknown",fetchImpl:mock}),/invalid_test_kind/);
   assert.equal(sent.length,1);
 });
 
-test("model-free Preview still permits the administrator's email transport test, never paid AI", async () => {
-  const freeEnv = {...env,ASSISTANT_CHAT_ENABLED:"false"};
+test("model-free preview accepts the owner bot email test without any chat model", async()=>{
+  const ready={...env,ASSISTANT_CHAT_ENABLED:"false",
+    NEXT_PUBLIC_SUPABASE_URL:"https://lrgthpvydwpfjkczxwur.supabase.co",
+    SUPABASE_SECRET_KEY:"sb_secret_"+"x".repeat(40)};
   let calls=0;
-  const fakeFetch=async (_url,_opts)=>{
-    calls++;
-    return {ok:true,json:async()=>({ok:true})};
-  };
-  assert.equal(await sendAssistantTelegramTest({env:freeEnv,kind:"iphone_email",fetchImpl:fakeFetch}),true);
+  const mock=async()=>{calls++;return {ok:true,json:async()=>({ok:true,status:"sent"})};};
+  assert.equal(await sendAssistantTelegramTest({env:ready,kind:"iphone_email",fetchImpl:mock}),true);
   assert.equal(calls,1);
-  await assert.rejects(sendAssistantTelegramTest({env:freeEnv,kind:"basic",fetchImpl:fakeFetch}),/preview_only/);
+  await assert.rejects(sendAssistantTelegramTest({env:ready,kind:"basic",fetchImpl:mock}),/preview_only/);
   assert.equal(calls,1);
 });

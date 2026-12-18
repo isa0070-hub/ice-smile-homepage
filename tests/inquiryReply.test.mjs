@@ -426,3 +426,12 @@ test("AI Desk SMS-only follow-up requires phone authorization while legacy intak
   assert.ok(actual.validateInquirySubmission({ ...base, telegram_consent: false }).error);
   assert.ok(actual.validateInquirySubmission({ ...base, reply_channel: "email", reply_to_email: "", reply_phone_confirmed: false }).error);
 });
+
+test("AI Desk requires a consented routing marker while legacy form stays unchanged",async()=>{
+  const {actual}=await loadLocalInquiryModule();
+  const base=inquiryFixture({reply_to_email:REPLY_EMAIL,reply_to_confirmed:true});
+  assert.equal(actual.validateInquirySubmission({...base,intake_source:"ai_desk"}).aiDeskIntake,true);
+  assert.equal(actual.validateInquirySubmission(base).aiDeskIntake,false);
+  assert.ok(actual.validateInquirySubmission({...base,intake_source:"ai_desk",telegram_consent:false}).error);
+  assert.ok(actual.validateInquirySubmission({...base,intake_source:"forged_bot"}).error);
+});

@@ -1,5 +1,6 @@
 import { ASSISTANT_EMAIL } from "./assistantContact.js";
 import { buildTelegramInquiryMessage } from "./telegramInquiryMessage.js";
+import { sendDedicatedBotNotice } from "./assistantDedicatedIntake.js";
 
 const BOT_TOKEN = /^[0-9]{5,20}:[A-Za-z0-9_-]{20,}$/;
 const CHAT_ID = /^-?[1-9][0-9]{0,19}$/;
@@ -41,7 +42,7 @@ export function buildAssistantTelegramEmailTestMessage(now = new Date()) {
     "※ 매장 자체 테스트이며 접수 DB에 저장하지 않습니다.",
     "※ 고객의 이메일이나 개인정보가 아닌 매장 공개 이메일을 사용합니다.",
     buildTelegramInquiryMessage(syntheticInquiry, "테스트-실제접수아님"),
-    "이 메시지는 기존 접수 알림 봇의 실제 전송 경로와 이메일 표시 형식만 확인합니다.",
+    "이 메시지는 새 AI Desk 전용 봇의 이메일 표시 형식만 확인합니다.",
     "고객에게 이메일이나 문자를 자동 전송하지 않습니다.",
   ].join("\n\n");
 }
@@ -54,6 +55,10 @@ export async function sendAssistantTelegramTest({
   if (env.VERCEL_ENV !== "preview" ||
       (kind === "basic" && env.ASSISTANT_CHAT_ENABLED !== "true")) {
     throw new Error("preview_only");
+  }
+  if (kind === "iphone_email") {
+    await sendDedicatedBotNotice("🔔 AI Desk 신규 문의\n" + buildAssistantTelegramEmailTestMessage(now), {env,fetchImpl});
+    return true;
   }
   if (!BOT_TOKEN.test(env.TELEGRAM_BOT_TOKEN || "") ||
       !CHAT_ID.test(env.TELEGRAM_CHAT_ID || "")) {

@@ -85,6 +85,18 @@ export function makeOwnerBotBridge({env,fetchImpl=fetch}){
   }
   return {
     authenticate(key) { return matchServiceKey(key,env); },
+    // Model-free AI Desk intake, separate from the old business inquiry bot.
+    // Only the authenticated server may invoke this. No staff-review reply
+    // mapping is created: staff contacts customers by the consented channel.
+    async notifyIntake({text,cfg}) {
+      if(!cfg?.ownerId || !CHAT.test(cfg.ownerId) || typeof text!=="string" ||
+        !text.startsWith("🔔 AI Desk 신규 문의\n") ||
+        text.length<30 || text.length>3900) return {ok:false,code:"invalid_intake"};
+      const result=await send(cfg.botToken,cfg.ownerId,text);
+      if(!Number.isSafeInteger(result?.message_id)||result.message_id<=0)
+        return {ok:false,code:"delivery_unconfirmed"};
+      return {ok:true,status:"sent"};
+    },
     async notifyDigest({jobId,cfg,apiKey}){
       if(!ID.test(jobId||"")||!cfg.ownerId||!CHAT.test(cfg.ownerId))
         return {ok:false,code:"invalid_request"};

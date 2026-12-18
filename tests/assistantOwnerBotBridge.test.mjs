@@ -138,3 +138,28 @@ test("PII redaction does not remove the repair question",()=>{
   assert.equal(redactContact("아이폰13, 010-1234-5678, a@b.com"),"아이폰13, [연락처 비공개], [이메일 비공개]");
   assert.ok(buildOwnerReviewNotice({inquiryId:321,question:"액정 가격?"}).includes("액정 가격?"));
 });
+
+test("new AI Desk consented intake dispatches only to the dedicated owner 1:1 bot", async () => {
+  const outgoing=[];
+  const bridge=makeOwnerBotBridge({env,fetchImpl:async(url,opts)=>{
+    outgoing.push({url,body:JSON.parse(opts.body)});
+    return {ok:true,json:async()=>({ok:true,result:{message_id:312}})};
+  }});
+  const handler=createOwnerBotHandler({env,bridge});
+  const testText="🔔 AI Desk 신규 문의\n테스트: 아이폰 액정 파손\n요청 회신 이메일: shop@example.com";
+  for(const invalid of [
+    {kind:"intake",text:testText, extra:1},
+    {kind:"intake",text:"가짜 알림"},
+    {kind:"intake",text:testText+"\u0000"},
+  ]) assert.equal((await handler(internal(invalid))).status,400);
+  assert.equal((await handler(internal({kind:"intake",text:testText},"wrong-key"))).status,403);
+  assert.equal(outgoing.length,0);
+  const response=await handler(internal({kind:"intake",text:testText}));
+  assert.deepEqual(await response.json(),{ok:true,status:"sent"});
+  assert.equal(outgoing.length,1);
+  assert.match(outgoing[0].url,/^https:\/\/api\.telegram\.org\/bot12345678:/);
+  assert.equal(outgoing[0].body.chat_id,"7253123");
+  assert.equal(outgoing[0].body.text,testText);
+  assert.equal(outgoing[0].body.protect_content,true);
+  assert.equal(outgoing[0].body.reply_parameters,undefined);
+});

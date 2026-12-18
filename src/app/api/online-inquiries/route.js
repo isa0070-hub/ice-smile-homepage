@@ -17,6 +17,7 @@ import {
   validateSubmissionToken,
 } from "@/lib/onlineInquiries";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { sendDedicatedIntakeNotice } from "@/lib/assistantDedicatedIntake";
 import { appendAssistantReferenceMemo, resolveAssistantReference } from "@/lib/assistantDiscovery";
 import { getPublicRepairCaseBySlug } from "@/lib/publicRepairCaseData";
 
@@ -231,21 +232,29 @@ export async function POST(request) {
     return publicResponse({ ok: true, inserted: false, duplicate: true });
   }
 
+  // AI Desk owns the new dedicated bot. Legacy online inquiries retain
+  // their existing Telegram bot, chat and intake behavior unchanged.
+  const telegramDestination = validation.aiDeskIntake
+    ? "ai_desk_owner_bot" : "legacy_inquiry_chat";
   let telegramNotification = "unconfirmed";
   try {
-    await sendTelegramInquiryAlert(
-      validation.telegramConsent
-        ? { ...inquiry, reply_to_email: validation.replyEmail, reply_to_sms: validation.replyChannel === "sms" }
-        : null,
-      insertion.id,
-    );
+    const notification = {
+      ...inquiry,
+      reply_to_email: validation.replyEmail,
+      reply_to_sms: validation.replyChannel === "sms",
+    };
+    if (validation.aiDeskIntake) {
+      await sendDedicatedIntakeNotice(notification, insertion.id);
+    } else {
+      await sendTelegramInquiryAlert(validation.telegramConsent ? notification : null, insertion.id);
+    }
     telegramNotification = "sent";
   } catch (error) {
     console.error(
-      "Online inquiry was saved, but Telegram notification failed:",
+      "Online inquiry saved; its chosen Telegram destination was unconfirmed:",
       error?.name || "unknown",
     );
   }
 
-  return publicResponse({ ok: true, inserted: true, telegramNotification }, 201);
+  return publicResponse({ ok: true, inserted: true, telegramNotification, telegramDestination }, 201);
 }

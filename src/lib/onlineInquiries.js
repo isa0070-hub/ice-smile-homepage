@@ -253,6 +253,13 @@ export function validateInquirySubmission(body) {
     };
   }
 
+  if (body.intake_source !== undefined && body.intake_source !== "ai_desk") {
+    return { error: "접수 경로가 올바르지 않습니다." };
+  }
+  if (body.intake_source === "ai_desk" && body.telegram_consent !== true) {
+    return { error: "AI Desk 담당자 알림에 대한 별도 동의가 필요합니다." };
+  }
+
   const customerName = normalizeSingleLine(body.customer_name, 40);
   const phone = normalizeSingleLine(body.phone, 30);
   const device = normalizeSingleLine(body.device ?? "", 80);
@@ -324,6 +331,7 @@ export function validateInquirySubmission(body) {
     telegramConsent: body.telegram_consent === true,
     replyEmail: reply.email,
     replyChannel: smsReply ? "sms" : reply.email ? "email" : "",
+    aiDeskIntake: body.intake_source === "ai_desk",
     reference,
     inquiry: {
       customer_name: customerName,

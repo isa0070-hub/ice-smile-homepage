@@ -158,11 +158,21 @@ export function createOwnerBotHandler({env,fetchImpl=fetch,bridge=null}) {
       const isDigest=payload.kind==='chat_digest' &&
         Object.keys(payload).sort().join(',')==='jobId,kind' &&
         typeof payload.jobId==='string';
-      if(!isReview&&!isDigest)return json(400,{ok:false});
+      // Intake notifications are distinct from linked owner-review replies.
+      // The authenticated web server sends only consented, saved inquiries.
+      const isIntake=payload.kind==='intake' &&
+        Object.keys(payload).sort().join(',')==='kind,text' &&
+        typeof payload.text==='string' &&
+        payload.text.startsWith('🔔 AI Desk 신규 문의\n') &&
+        payload.text.length>=30 && payload.text.length<=3900 &&
+        !/[\u0000-\u0009\u000b-\u001f\u007f]/.test(payload.text);
+      if(!isReview&&!isDigest&&!isIntake)return json(400,{ok:false});
       try{
         const dispatched=isReview
           ? await bridge.notify({reviewId:payload.reviewId,cfg,apiKey:serviceKey})
-          : await bridge.notifyDigest?.({jobId:payload.jobId,cfg,apiKey:serviceKey});
+          : isDigest
+            ? await bridge.notifyDigest?.({jobId:payload.jobId,cfg,apiKey:serviceKey})
+            : await bridge.notifyIntake?.({text:payload.text,cfg,apiKey:serviceKey});
         if(dispatched?.ok===true)return json(200,{ok:true,status:dispatched.status});
         return json(503,{ok:false,code:'notification_unconfirmed'});
       }catch{return json(503,{ok:false,code:'notification_unconfirmed'});}

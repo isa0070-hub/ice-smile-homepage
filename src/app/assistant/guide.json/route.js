@@ -87,6 +87,8 @@ export async function GET(request) {
     },
     inquiry: {
       url: "https://www.ismileagain.co.kr/assistant#staff-inquiry",
+      intake_source: "ai_desk",
+      telegram_destination: "dedicated_owner_bot_after_explicit_consent",
       interface: "browser_form",
       requires_javascript: true,
       required_fields: ["customer_name", "phone", "preferred_branch", "symptom", "reply_channel", "privacy_consent", "telegram_consent"],

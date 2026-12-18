@@ -72,7 +72,7 @@ export default function OwnerReviewsPage() {
   async function sendTelegramTest(kind = "basic") {
     const isEmailTest = kind === "iphone_email";
     if (!window.confirm(isEmailTest
-      ? "기존 텔레그램 업무방에 '아이폰 액정수리' 내부 테스트와 매장 회신 이메일이 표시되는지 실제 메시지 1건을 보낼까? 고객 접수/DB 기록은 만들지 않아."
+      ? "새로 만든 AI Desk 전용 봇(@ismileagain_aidesk_bot) 1:1 대화로 아이폰 액정수리·매장 이메일 테스트를 1건 보낼까? 기존 접수 알림방에는 보내지 않아."
       : "기존 접수 알림 봇으로만 시험 메시지를 1건 보낼까? 새 AI Desk 전용 봇에는 전송되지 않으며, 고객 접수·연락처·DB 기록은 만들지 않아.")) return;
     setTelegramTestBusy(true); setTelegramTestResult(""); setError("");
     try {
@@ -83,7 +83,7 @@ export default function OwnerReviewsPage() {
       });
       if (response.telegramAccepted !== true) throw new Error("텔레그램 발송 승인 결과를 확인하지 못했어.");
       setTelegramTestResult(isEmailTest
-        ? "아이폰 액정수리 테스트 알림을 기존 텔레그램 업무방으로 보내는 요청이 Telegram API에 수락됐어. 톡방에서 '요청 회신 이메일' 항목을 직접 확인해 줘. 테스트 접수는 DB에 저장하지 않았어."
+        ? "새 AI Desk 전용 봇(@ismileagain_aidesk_bot)에 테스트 전송이 수락됐어. 전용 봇의 1:1 대화에서 '요청 회신 이메일'을 확인해 줘. 고객 DB에는 테스트 접수를 저장하지 않았어."
         : "기존 접수 알림 봇으로 테스트 메시지 전송이 수락됐어. 새 AI Desk 전용 봇 시험은 해당 봇의 1:1 채팅에서 /test로 진행해.");
     } catch (error) {
       setError(error?.message || "텔레그램 테스트 문의를 보내지 못했어.");
@@ -98,7 +98,7 @@ export default function OwnerReviewsPage() {
       const approved=window.confirm(
         "실제 온라인 문의 API를 사용해서 '아이폰 액정수리' 내부 테스트 1건을 접수할까? " +
         "매장의 공개 전화번호/회신 이메일만 사용하고 실제 문의 DB에 테스트 접수 1건이 남아. " +
-        "고객에게 연락하거나 예약하지 않아. 접수 알림은 기존 텔레그램 업무방으로 전달돼."
+        "고객에게 연락하거나 예약하지 않아. 접수 알림은 새 AI Desk 전용 봇 1:1 대화로 전달돼."
       );
       if (!approved) return;
       realTestRequest.current = {
@@ -115,7 +115,7 @@ export default function OwnerReviewsPage() {
       setRealTestComplete(true);
       setRealTestUncertain(false);
       setRealTestResult(accepted
-        ? "✅ 실제 접수 DB 저장 및 Telegram API 수락 확인. 기존 텔레그램 업무방에서 '[AI Desk 내부 실접수 테스트]'와 '요청 회신 이메일'을 확인해 줘. 직원 열람은 별도 확인해야 해."
+        ? "✅ 실제 접수 DB 저장 및 Telegram API 수락 확인. 새 AI Desk 전용 봇(@ismileagain_aidesk_bot)에서 '[AI Desk 내부 실접수 테스트]'와 '요청 회신 이메일'을 확인해 줘. 직원 열람은 별도 확인해야 해."
         : response.duplicate
           ? "⚠️ 이전 요청이 DB에 저장된 사실은 확인했지만, 당시 텔레그램 전송 결과는 확인할 수 없어. 중복 발송을 방지하기 위해 재전송하지 않았어."
           : "⚠️ 실제 접수는 DB에 저장됐지만 텔레그램 전송이 확인되지 않았어. 온라인 접수 관리자에서 동일한 테스트 항목을 확인해 줘.");
@@ -197,10 +197,10 @@ export default function OwnerReviewsPage() {
           onClick={() => void sendTelegramTest("iphone_email")}>
           {telegramTestBusy ? "전송 확인 중…" : "아이폰 액정수리 + 이메일 주소 테스트 전송"}
         </button>
-        <p className={styles.caption}>위 두 버튼은 기존 텔레그램 봇으로만 메시지를 보내는 형식 검사이며 DB 접수는 만들지 않아.</p>
+        <p className={styles.caption}>첫 버튼은 기존 접수 알림 봇, 두 번째 이메일 테스트 버튼은 새 AI Desk 전용 봇으로 보내며 DB 접수는 만들지 않아.</p>
         <div style={{marginTop:14,padding:"14px 0",borderTop:"1px solid #dbe5ef"}}>
           <strong>실제 접수 경로 검증</strong>
-          <p className={styles.caption}>아래 버튼은 실제 온라인 문의 API → DB 저장 → 기존 텔레그램 전송을 시험해. 가상 아이폰 액정수리 문의와 매장 연락처만 사용하며 실제 접수 목록에 테스트 1건이 남아. 인증된 관리자 확인 후에만 실행해.</p>
+          <p className={styles.caption}>아래 버튼은 실제 온라인 문의 API → DB 저장 → 새 AI Desk 전용 봇 전송을 시험해. 가상 아이폰 액정수리 문의와 매장 연락처만 사용하며 실제 접수 목록에 테스트 1건이 남아. 인증된 관리자 확인 후에만 실행해.</p>
           <button className={styles.primaryButton} type="button"
             disabled={realTestBusy||realTestComplete||busy}
             onClick={()=>void sendRealIphoneInquiryTest()}>
