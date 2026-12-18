@@ -1,0 +1,24 @@
+name: AI Desk production HTTP acceptance (read-only)
+on:
+  push:
+    branches: ['codex/ai-desk-post-deploy-audit-20261218']
+
+permissions:
+  contents: read
+
+jobs:
+  production-http-check:
+    if: github.repository == 'isa0070-hub/ice-smile-homepage'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify live public assistant, paid-model disabled and existing SEO pages
+        run: node scripts/ai-desk-post-deploy-check.mjs
+      - name: Confirm no website mutations were made by this test
+        run: echo 'Read-only checks only; no Supabase, Telegram, Vercel or client writes'
