@@ -1,0 +1,49 @@
+name: AI Desk free commercial hosting readiness (NO DEPLOY)
+on:
+  push:
+    branches: ['codex/ai-desk-free-commercial-host-eval-20261218']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.repository == 'isa0070-hub/ice-smile-homepage'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321'
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'build-test-only-key'
+      SUPABASE_SECRET_KEY: 'build-test-only-key'
+      ASSISTANT_CHAT_ENABLED: 'false'
+      ASSISTANT_PAID_MODEL_USAGE_APPROVED: 'false'
+      ASSISTANT_AI_DESK_PRODUCTION_ENABLED: 'false'
+      ASSISTANT_OWNER_REVIEW_ENABLED: 'false'
+      ASSISTANT_TELEGRAM_OWNER_REPLY_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - name: Install existing locked dependencies (no Netlify login or billing)
+        run: npm ci --no-audit --no-fund
+      - name: Verify Netlify Free runtime safety and old Vercel launch behavior
+        run: |
+          node --test \
+            tests/assistantFreeCommercialHostingSafety.test.mjs \
+            tests/assistantNoPaidModelMode.test.mjs \
+            tests/assistantDedicatedIntake.test.mjs \
+            tests/seolleungHoursConsistency.test.mjs \
+            tests/assistantAsyncProtocol.test.mjs
+      - name: Static cross-platform risk audit, no network or writes
+        run: node scripts/assistant-netlify-readiness.mjs
+      - name: Verify Next 16 production build with dummy credentials
+        run: npm run build
+      - name: Confirm no actual hosting credentials or DNS switch are required
+        run: |
+          echo 'CI only: no Netlify project, no Pro tier, no DNS, no Production deploy'
+          test ! -f .netlify/state.json

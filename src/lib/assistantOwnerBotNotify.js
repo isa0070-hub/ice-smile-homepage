@@ -6,6 +6,9 @@ const REVIEW = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 const EDGE_URL = "https://lrgthpvydwpfjkczxwur.supabase.co/functions/v1/aidesk-owner-bot";
 
 export function assistantLaunchAllowed(env=process.env) {
+  // Netlify Free evaluation always requires cost-specific owner approval, even
+  // when a stale Vercel Preview flag has been copied into deployment settings.
+  if ((env.NETLIFY === "true" || (env.SITE_ID && env.URL?.startsWith("https://"))) && !paidModelUseApproved(env)) return false;
   if (env.VERCEL_ENV === "preview") return true;
   return env.VERCEL_ENV === "production"
     && paidModelUseApproved(env)

@@ -170,6 +170,18 @@ function addVercelOrigin(allowedOrigins, hostname) {
   }
 }
 
+// Netlify controls these absolute URLs server-side. Never derive an allowed
+// origin from Host/Forwarded or from an untrusted request header.
+function addNetlifyOrigin(allowedOrigins, originValue) {
+  if(typeof originValue !== "string" || originValue.length > 200) return;
+  try {
+    const parsed=new URL(originValue);
+    if(parsed.protocol!=="https:" || parsed.username || parsed.password ||
+       parsed.port || parsed.search || parsed.hash || parsed.pathname!=="/")return;
+    allowedOrigins.add(parsed.origin);
+  }catch{/* Ignore malformed deployment metadata. */}
+}
+
 function isEquivalentDevelopmentOrigin(originUrl, requestUrl) {
   return (
     process.env.NODE_ENV !== "production" &&
@@ -196,6 +208,21 @@ export function isSameOriginRequest(request) {
     addVercelOrigin(allowedOrigins, process.env.VERCEL_URL);
     addVercelOrigin(allowedOrigins, process.env.VERCEL_BRANCH_URL);
     addVercelOrigin(allowedOrigins, process.env.VERCEL_PROJECT_PRODUCTION_URL);
+    // Netlify Functions expose URL, SITE_ID and SITE_NAME at runtime. The
+    // NETLIFY build-only flag is not sufficient for this check.
+    if ((process.env.NETLIFY === "true" || process.env.SITE_ID) &&
+        typeof process.env.SITE_NAME === "string" &&
+        /^[a-z0-9-]{1,63}$/i.test(process.env.SITE_NAME)) {
+      addNetlifyOrigin(allowedOrigins, process.env.URL);
+      const primary = process.env.SITE_NAME.toLowerCase() + ".netlify.app";
+      const host = originUrl.hostname.toLowerCase();
+      const isSitePreview = host.endsWith("--" + primary) &&
+        /^[a-z0-9-]+--[a-z0-9-]+\.netlify\.app$/.test(host);
+      if (originUrl.protocol === "https:" && !originUrl.port &&
+          (host === primary || isSitePreview)) {
+        allowedOrigins.add(originUrl.origin);
+      }
+    }
 
     if (isEquivalentDevelopmentOrigin(originUrl, requestUrl)) {
       return true;

@@ -1,0 +1,17 @@
+# AI Desk 2026-12-18 zero-new-charge commercial hosting evaluation ONLY.
+# This file is isolated from production main and does not deploy a website.
+# Netlify's OpenNext adapter handles Next.js 16 automatically: do not pin it.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
+
+# WARNING: Runtime Functions do not inherit values written to netlify.toml.
+# Real runtime environment variables and secrets MUST be configured separately
+# in the Netlify project UI in the Build and Functions scope. No keys here.
+# Mandatory fail-closed business policy: do NOT enable any model-usage flags.
+# Never connect the real www.ismileagain.co.kr domain until Preview fully
+# reproduces all old site pages, AI Desk inquiries, SEO and admin workflows.

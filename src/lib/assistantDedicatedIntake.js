@@ -8,9 +8,9 @@ const EXPECTED_SUPABASE = "https://lrgthpvydwpfjkczxwur.supabase.co";
 const PREFIX = "🔔 AI Desk 신규 문의\n";
 
 export function dedicatedIntakeReady(env = process.env) {
-  return ["preview", "production"].includes(env.VERCEL_ENV) &&
+  return Boolean((["preview", "production"].includes(env.VERCEL_ENV) || env.NETLIFY === "true" || (env.SITE_ID && env.URL?.startsWith("https://"))) &&
     env.NEXT_PUBLIC_SUPABASE_URL?.replace(/[/]$/, "") === EXPECTED_SUPABASE &&
-    typeof env.SUPABASE_SECRET_KEY === "string" && env.SUPABASE_SECRET_KEY.length >= 32;
+    typeof env.SUPABASE_SECRET_KEY === "string" && env.SUPABASE_SECRET_KEY.length >= 32);
 }
 
 export function buildDedicatedIntakeMessage(inquiry, inquiryId) {
