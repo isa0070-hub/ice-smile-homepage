@@ -51,7 +51,8 @@ export async function sendAssistantTelegramTest({
 } = {}) {
   // Never allow a synthetic test notification from the Production site.
   if (!["basic", "iphone_email"].includes(kind)) throw new Error("invalid_test_kind");
-  if (env.VERCEL_ENV !== "preview" || env.ASSISTANT_CHAT_ENABLED !== "true") {
+  if (env.VERCEL_ENV !== "preview" ||
+      (kind === "basic" && env.ASSISTANT_CHAT_ENABLED !== "true")) {
     throw new Error("preview_only");
   }
   if (!BOT_TOKEN.test(env.TELEGRAM_BOT_TOKEN || "") ||

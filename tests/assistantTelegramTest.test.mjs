@@ -83,3 +83,16 @@ test("preview-only email test calls the legacy Telegram bot once and never store
   await assert.rejects(sendAssistantTelegramTest({env,kind:"unknown",fetchImpl:fakeFetch}),/invalid_test_kind/);
   assert.equal(sent.length,1);
 });
+
+test("model-free Preview still permits the administrator's email transport test, never paid AI", async () => {
+  const freeEnv = {...env,ASSISTANT_CHAT_ENABLED:"false"};
+  let calls=0;
+  const fakeFetch=async (_url,_opts)=>{
+    calls++;
+    return {ok:true,json:async()=>({ok:true})};
+  };
+  assert.equal(await sendAssistantTelegramTest({env:freeEnv,kind:"iphone_email",fetchImpl:fakeFetch}),true);
+  assert.equal(calls,1);
+  await assert.rejects(sendAssistantTelegramTest({env:freeEnv,kind:"basic",fetchImpl:fakeFetch}),/preview_only/);
+  assert.equal(calls,1);
+});

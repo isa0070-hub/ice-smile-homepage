@@ -12,8 +12,7 @@ export async function POST(request) {
   const denied = requireAdminRequest(request, { requireSameOrigin: true });
   if (denied) return denied;
 
-  if (process.env.VERCEL_ENV !== "preview" ||
-      process.env.ASSISTANT_CHAT_ENABLED !== "true") {
+  if (process.env.VERCEL_ENV !== "preview") {
     return adminErrorResponse("테스트 발송은 AI Desk 미리보기에서만 가능합니다.", 404);
   }
 
