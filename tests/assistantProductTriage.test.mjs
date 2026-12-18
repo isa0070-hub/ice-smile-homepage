@@ -23,7 +23,7 @@ test("every supported category gets relevant product-specific advice and one foc
   const triage=getAssistantProductTriage(question);
   assert.ok(triage,question);
   assert.equal(triage.id,id,question);
-  assert.ok(triage.model.length>15);
+  assert.ok(typeof triage.guidance === "string" && triage.guidance.length > 70);
   const result=getAssistantAnswer({question,branchSlug:"seolleung"});
   assert.equal(result.match,"related",question);
   assert.equal(result.needsConfirmation,true);
