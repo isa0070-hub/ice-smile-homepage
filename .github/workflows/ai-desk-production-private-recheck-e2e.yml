@@ -1,0 +1,20 @@
+name: PRODUCTION one-off AI Desk private-recheck ticket test (shop-only)
+on:
+  push:
+    branches: ['codex/ai-desk-production-recheck-e2e-20261218']
+permissions:
+  contents: read
+jobs:
+  private-recheck:
+    if: github.repository == 'isa0070-hub/ice-smile-homepage'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Real production ticket POST and authenticated + denied private read
+        run: node scripts/ai-desk-production-private-recheck-e2e.mjs
