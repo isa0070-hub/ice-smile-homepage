@@ -40,6 +40,7 @@ jobs:
             tests/assistantTelegramTest.test.mjs \
             tests/assistantDedicatedIntake.test.mjs \
             tests/assistantAsyncProtocol.test.mjs \
+            tests/assistantProductTriage.test.mjs \
             tests/assistantAsyncBot.test.mjs \
             tests/assistantInternalIphoneInquiryTest.test.mjs \
             tests/aideskOwnerBot.test.mjs \
@@ -59,6 +60,7 @@ jobs:
             tests/branchLinking.test.mjs \
             tests/inquiryClient.test.mjs \
             tests/inquiryReply.test.mjs \
+            tests/assistantGuide.test.mjs \
             tests/telegramInquiryMessage.test.mjs \
             tests/repairCasePresentation.test.mjs \
             tests/repairServiceCases.test.mjs \
