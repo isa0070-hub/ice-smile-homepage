@@ -1,0 +1,22 @@
+name: One-time production AI Desk store-owned test inquiry
+on:
+  push:
+    branches: ['codex/ai-desk-production-intake-e2e-20261218']
+
+permissions:
+  contents: read
+
+jobs:
+  owner-approved-single-production-inquiry:
+    if: github.repository == 'isa0070-hub/ice-smile-homepage'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Send one labeled business-owned intake to official production, report DB/Telegram status
+        run: node scripts/ai-desk-production-one-time-intake.mjs
