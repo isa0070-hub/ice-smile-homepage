@@ -1,0 +1,67 @@
+name: AI Desk one-shot email to Telegram test
+on:
+  push:
+    branches: [codex/ai-assistant-intake-20261214]
+    paths:
+      - .github/workflows/ai-desk-one-shot-email-telegram-test.yml
+
+permissions:
+  contents: read
+
+jobs:
+  test-telegram-email:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Verify preview access and submit one clearly marked internal repair inquiry
+        env:
+          TEST_URL: https://ice-smile-homepage-git-codex-ai-assista-a5a45a-hwany-s-projects.vercel.app
+        run: |
+          node --input-type=module <<'EOF'
+          import { randomUUID } from 'node:crypto';
+          const base = process.env.TEST_URL;
+          const page = await fetch(base + '/assistant?trial_mode=public_guide', {redirect:'manual',signal:AbortSignal.timeout(17000)});
+          console.log('Preview public-guide response:', page.status);
+          if (page.status !== 200) {
+            console.log('TEST_BLOCKED: preview does not permit external public requests, no inquiry submitted.');
+            process.exitCode = 2;
+          } else {
+            const marker = 'AI-DESK-IPHONE-LCD-E2E-20261218-' + randomUUID().slice(0,8);
+            const body = {
+              customer_name: '아이스마일어게인 내부 테스트',
+              phone: '02-3424-5295',
+              preferred_branch: '강변점',
+              device: 'iPhone',
+              model: '미확인',
+              symptom: '['+marker+'] 실제 고객 문의가 아닌 매장 자체 테스트입니다. 아이폰 액정 파손 수리 가능 여부, 예상 비용과 소요 시간을 확인하고 싶습니다.',
+              memo: '관리자 시험입니다. 영업상담 처리나 고객에게 회신하지 마세요. 기존 업무 텔레그램에 회신용 이메일이 표시되는지 검증.',
+              reply_channel: 'email',
+              reply_to_email: 'ninja600cc@naver.com',
+              reply_to_confirmed: true,
+              reply_phone_confirmed: false,
+              privacy_consent: true,
+              telegram_consent: true,
+              website: ''
+            };
+            const result = await fetch(base+'/api/online-inquiries',{
+              method:'POST',redirect:'manual',signal:AbortSignal.timeout(22000),
+              headers: {'Content-Type':'application/json','Accept':'application/json',
+                        'Origin':base,'Sec-Fetch-Site':'same-origin',
+                        'Idempotency-Key':randomUUID()},
+              body:JSON.stringify(body)
+            });
+            const data = await result.json().catch(()=>null);
+            // Do not log submitted name, contact, email, token, or raw request.
+            console.log('TEST_MARKER:', marker);
+            console.log('POST_HTTP_STATUS:', result.status);
+            console.log('INQUIRY_INSERTED:', data?.inserted===true);
+            console.log('TELEGRAM_API_ACCEPTED:', data?.telegramNotification==='sent');
+            console.log('ERROR_CODE:', data?.code||'-');
+            if (result.status !== 201 || data?.inserted!==true || data?.telegramNotification!=='sent') {
+              console.log('TEST_INCOMPLETE: check backend status; do not assume Telegram delivery.');
+              process.exitCode = 3;
+            } else {
+              console.log('TEST_ACCEPTED: Telegram API accepted the test inquiry; owner must verify displayed email in chat.');
+            }
+          }
+          EOF
