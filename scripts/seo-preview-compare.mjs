@@ -18,15 +18,15 @@ function tags(html, element) {
   return [...html.matchAll(new RegExp("<" + element + "\\b[^>]*>", "gi"))].map(x => x[0]);
 }
 function attr(tag, name) {
-  const escaped = name.replace(/[.*+?^\${}()|[\]\\]/g, "\\$&");
-  return tag.match(new RegExp("\\b" + escaped + '\\s*=\\s*["\\\']([^"\\\']*)["\\\']', "i"))?.[1] || "";
+  const attributes = [...tag.matchAll(/([a-zA-Z-]+)\s*=\s*["']([^"']*)["']/g)];
+  return attributes.find(x => x[1].toLowerCase() === name.toLowerCase())?.[2] || "";
 }
 function metadata(html) {
-  const title = html.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] || "";
-  const h1 = html.match(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/i)?.[1] || "";
+  const title = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "";
+  const h1 = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || "";
   return {
     title: title.replace(/<[^>]*>/g, "").trim(),
-    h1: h1.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim(),
+    h1: h1.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(),
     canonical: attr(tags(html, "link").find(tag => attr(tag, "rel") === "canonical") || "", "href"),
     description: attr(tags(html, "meta").find(tag => attr(tag, "name") === "description") || "", "content"),
     robots: attr(tags(html, "meta").find(tag => attr(tag, "name") === "robots") || "", "content"),
@@ -83,7 +83,7 @@ for (const path of paths) {
   }
   if (path === "/assistant") {
     const scripts = [...pick("preview", "visitor").html.matchAll(
-      /<script\\b[^>]*type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi
+      /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi
     )];
     const objects = scripts.flatMap(x => { try { return [JSON.parse(x[1])]; } catch { return []; } });
     const faq = objects.find(o => o["@type"] === "FAQPage" && o["@id"] === production + "/assistant#faq-guide");
