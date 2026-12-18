@@ -111,7 +111,7 @@ export default async function AssistantPage({ searchParams }) {
         <details className={styles.staffFallback} id="staff-inquiry">
           <summary><span>Staff inquiry</span><small>Optional · Contact details required · Staff review</small></summary>
           <div className={styles.staffFallbackBody}>
-            <p className={styles.staffFallbackIntro}>Use this separate form if you want the shop’s staff to review an inquiry. It asks for contact details and a reply email. Submitting it does not start a chat or send an automatic email.</p>
+            <p className={styles.staffFallbackIntro}>Use this separate form if you want the shop’s staff to review an inquiry. It asks for a name and phone, then lets the customer choose either an authorized reply email or a staff SMS reply. Submitting does not start a chat or send an automatic email or SMS.</p>
             <AgentInquiryForm idPrefix="agent-staff-inquiry" initialBranch={initialBranch} reference={reference} />
           </div>
         </details>

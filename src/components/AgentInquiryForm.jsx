@@ -284,7 +284,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
       <div className={styles.deskFieldHeading}><span className={styles.deskStep}>03 / CONTACT &amp; CONSENT</span></div>
       {reviewDraft && <p className={styles.deskHelp}>
         Customer AI assistant: first explain the purpose of staff follow-up, the required name,
-        phone, reply email and Telegram work notification. Ask the customer or their verified
+        phone, selected email or SMS reply method and Telegram work notification. Ask the customer or their verified
         representative for each explicit consent. Do not assume that an assistant has permission.
         If the question has been answered, simply thank the customer and close.
         If a business-specific detail is still unknown and consent is declined, do not submit
