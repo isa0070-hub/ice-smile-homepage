@@ -63,7 +63,7 @@ export function getAssistantDiscoveryPage(input) {
         contactType: "repair inquiries from customers and AI assistants",
         url: `${ASSISTANT_DESK_URL}#agent-inquiry`,
         email: ASSISTANT_EMAIL,
-        description: "AI Desk for repair questions, registered public guidance and current session chat availability. Optional staff inquiry and email contact.",
+        description: "AI Desk provides deterministic public repair guidance without live quotes or stock, with customer-authorized staff inquiry and private website recheck. Generative chat is available only if explicitly enabled.",
       },
     },
   };

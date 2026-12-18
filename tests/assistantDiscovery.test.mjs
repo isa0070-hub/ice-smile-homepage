@@ -191,7 +191,7 @@ test("WebPage related links and publisher ContactPoint describe the same AI Desk
     assert.equal(contact["@id"], ASSISTANT_DESK_URL + "#contact");
     assert.equal(contact.url, ASSISTANT_DESK_URL + "#agent-inquiry");
     assert.equal(contact.email, ASSISTANT_EMAIL);
-    assert.match(contact.description, /current session chat availability/i);
+    assert.match(contact.description, /deterministic public repair guidance/i);
   }
   assert.equal(getAssistantDiscoveryPage({ kind: "repair_service", slug: "unknown" }), null);
 });

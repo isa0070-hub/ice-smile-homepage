@@ -1,0 +1,47 @@
+name: AI Desk external customer AI read-only user-agent compatibility
+on:
+  push:
+    branches: ['codex/ai-desk-external-ai-discovery-20261218']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'isa0070-hub/ice-smile-homepage'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321'
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'build-test-only-key'
+      SUPABASE_SECRET_KEY: 'build-test-only-key'
+      ASSISTANT_CHAT_ENABLED: 'false'
+      ASSISTANT_PAID_MODEL_USAGE_APPROVED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - name: Install pinned dependencies
+        run: npm ci --no-audit --no-fund
+      - name: New AI customer discovery and existing public contract tests
+        run: |
+          node --test \
+            tests/assistantExternalAgentDiscovery.test.mjs \
+            tests/assistantCustomerStatus.test.mjs \
+            tests/assistantDiscovery.test.mjs \
+            tests/assistantNoPaidModelMode.test.mjs \
+            tests/assistantGuide.test.mjs \
+            tests/branchLinking.test.mjs \
+            tests/seolleungHoursConsistency.test.mjs \
+            tests/assistantAsyncProtocol.test.mjs
+      - name: Lint changed client/server AI discovery files
+        run: npx eslint src/components/AssistantDiscovery.jsx src/components/AssistantGuide.jsx src/app/assistant/page.js src/app/assistant/guide.json/route.js src/lib/assistantDiscovery.js src/lib/assistantCustomerStatus.js
+      - name: Build offline with harmless fixtures
+        run: npm run build
+      - name: Existing production AI agent user-agent baseline (read-only)
+        env:
+          AI_AGENT_AUDIT_PHASE: before
+        run: node scripts/audit-external-customer-assistants.mjs
