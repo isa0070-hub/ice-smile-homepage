@@ -36,7 +36,10 @@ function WebsiteRecheck({initialBranch="",initialQuestion="",actor=""}) {
         cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",
         headers:{"Content-Type":"application/json"},body:JSON.stringify(held)});
       const data=await response.json().catch(()=>null);
-      if(!response.ok||data?.ok!==true||!UUID.test(data.id))throw Error(data?.error||"접수 상태를 확인할 수 없습니다.");
+      if(!response.ok||data?.ok!==true||!UUID.test(data.id)){
+        if(response.status>=400&&response.status<500&&response.status!==429)setSameRequest(null);
+        throw Error(data?.error||"접수 상태를 확인할 수 없습니다.");
+      }
       const credentials={id:data.id,token:held.accessToken,expiresAt:data.expiresAt,notification:data.notification};
       setSaved(credentials);setLookup({id:credentials.id,token:credentials.token});
       setSameRequest(null);

@@ -38,3 +38,13 @@ test("web-only inquiry does not request a contact method and uses bearer secret 
  assert.match(gui,/requestId:crypto\.randomUUID\(\)/);
  assert.doesNotMatch(gui,/fetch\(.*\?token|window\.location\.search.*token/);
 });
+
+test("customers and authorized AIs can discover private recheck without contact form interaction",()=>{
+ const page=readFileSync(new URL("../src/app/assistant/page.js",import.meta.url),"utf8");
+ assert.match(page,/AssistantRecheckLookup/);
+ assert.match(page,/href="#website-recheck"/);
+ const guide=readFileSync(new URL("../src/app/assistant/guide.json/route.js",import.meta.url),"utf8");
+ assert.match(guide,/website_recheck:/);
+ assert.match(guide,/model_free_owner_answer_lookup/);
+ assert.match(guide,/browser_url:"\/assistant#website-recheck"/);
+});

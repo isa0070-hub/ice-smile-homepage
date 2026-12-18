@@ -4,6 +4,7 @@ import AgentChat from "@/components/AgentChat";
 import { productionPublicGuideOnly } from "@/lib/assistantBillingMode";
 import AgentInquiryForm from "@/components/AgentInquiryForm";
 import AssistantReference from "@/components/AssistantReference";
+import AssistantRecheckLookup from "@/components/AssistantRecheckLookup";
 import { assistantTopics } from "@/lib/assistantGuide";
 import { ASSISTANT_EMAIL, ASSISTANT_EMAIL_HREF } from "@/lib/assistantContact";
 import { branchSeo, branchSlugs } from "@/lib/branchSeo";
@@ -56,6 +57,7 @@ export default async function AssistantPage({ searchParams }) {
               <a href={guideOnly ? "#guide-chat" : "#agent-inquiry"} className={styles.deskPrimaryLink}>{guideOnly ? "Open public guidance" : "Open repair chat"} <span aria-hidden="true">↗</span></a>
               <a href="/assistant/guide.json" className={styles.deskTextLink}>Read JSON <span aria-hidden="true">↗</span></a>
               <a href="#email-inquiry" className={styles.deskTextLink}>Email</a>
+              <a href="#website-recheck" className={styles.deskTextLink}>기존 문의 답변 조회</a>
             </nav>
           </div>
           <aside className={styles.deskStatus} aria-label="Service availability">
@@ -115,6 +117,8 @@ export default async function AssistantPage({ searchParams }) {
             <AgentInquiryForm idPrefix="agent-staff-inquiry" initialBranch={initialBranch} reference={reference} />
           </div>
         </details>
+
+        <AssistantRecheckLookup />
 
         <section className={styles.emailCard} id="email-inquiry" aria-labelledby="email-inquiry-title">
           <p className={styles.deskStep}>EMAIL INTAKE</p>

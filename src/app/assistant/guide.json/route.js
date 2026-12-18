@@ -85,6 +85,7 @@ export async function GET(request) {
         required_fields:["requestId:UUIDv4","accessToken:64_lowercase_hex_random_secret","branch:gangbyeon|seolleung|sindorim","device","model (or 미확인)","question","actor:self|customer_ai","privacyConsent:true","telegramConsent:true"],
         response_fields:["id","createdAt","expiresAt","notification"]},
       read: {method:"GET",url_template:"/api/assistant-followups/{id}",
+        browser_url:"/assistant#website-recheck",
         authentication:"Authorization: Bearer <64-character accessToken>",
         returns:["pending|answered","approved_owner_answer","expiresAt"],
         no_contact_details_required:true,token_never_in_url:true,token_kept_by_customer_or_authorized_assistant:true,
