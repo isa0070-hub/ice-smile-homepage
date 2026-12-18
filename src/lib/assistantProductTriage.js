@@ -37,7 +37,7 @@ const PRODUCTS = [
 ];
 const UNSUPPORTED = /닌텐도|nintendo|스위치\s*조이콘|joy-?con|플레이스테이션|playstation|ps5|엑스박스|xbox/iu;
 
-function problemGuidance(text) {
+function problemGuidance(text, productId) {
   const hot=/연기|타는\s*냄새|과열|너무\s*뜨겁|본체가\s*뜨겁|발화|열이\s*심/iu.test(text);
   const swelling=/부풀|팽창|스웰링|배터리.{0,12}들뜨|액정.{0,12}들뜨/iu.test(text);
   const liquid=/침수|커피|물\s*유입|물에\s*빠|음료|쏟|액체\s*유입|liquid\s*damage/iu.test(text);
@@ -49,6 +49,12 @@ function problemGuidance(text) {
   }
   if(/힌지|경첩|프레임.{0,8}벌어|상판.{0,8}벌어/iu.test(text)){
     return "파손 확대 방지: 힌지나 프레임이 벌어졌다면 화면을 반복해서 여닫지 마세요. 액정·케이블·하우징 손상 여부는 점검 전 확정할 수 없습니다.";
+  }
+  if(/후면\s*유리|뒷판|후면유리/iu.test(text) && /카메라|흔들|떨림/iu.test(text)) {
+    return "복합 파손 확인: 후면 유리와 카메라 흔들림은 서로 다른 부품 또는 원인일 수 있습니다. 렌즈 유리·카메라 모듈·후면 파손 범위를 각각 점검해야 하며, 한 가지 부품만 바꾸면 모두 해결된다고 단정할 수 없습니다.";
+  }
+  if(productId === "imac" && /팬\s*소음|팬\s*소리|발열|온도|전원이\s*꺼|과열/iu.test(text)) {
+    return "아이맥 발열·전원 확인: 팬 소음, 냉각·통풍 상태 및 전원 계통을 구분해 점검해야 합니다. 과열로 전원이 꺼진다면 반복적으로 켜지 말고 안전하게 전원을 분리해 담당자 확인을 받아 주세요.";
   }
   if(/(?:액정|화면|유리|디스플레이|터치|패널|모니터).{0,28}(?:깨|금|검정|검은|까맣|줄|선이\s*생|터치|안\s*나|나오지|파손|얼룩)|검은\s*화면|화면.{0,15}안\s*켜|화면.{0,15}보이지/iu.test(text)){
     return "화면 상태 확인: 외관 유리 파손과 실제 화면 표시·터치 불량을 구분해야 합니다. 소리만 나고 화면이 검은 경우도 액정만의 문제라고 단정할 수 없고, 전면 유리만 단독 교체할 수 있는지는 모델·접착 구조 확인이 필요합니다.";
@@ -83,7 +89,7 @@ export function getAssistantProductTriage(question) {
   if(!product) return null;
   return {id:product.id,service:product.service,name:product.name,supported:true,
     guidance:["문의 제품군: "+product.name+". 아래는 기기 점검 전의 대략적인 안내입니다.",
-      problemGuidance(text),
+      problemGuidance(text, product.id),
       product.model,
       "해당 제품군의 수리 안내가 있어도 개별 모델의 수리 가능 여부·적용 자재·가격·재고·완료 시간·보증 범위를 현재 확정할 수는 없습니다. 고객이 원하면 희망 지점을 선택하고, 고객이 동의한 회신 방식으로 담당자 확인을 요청할 수 있습니다.",
     ].join("\n\n"),
