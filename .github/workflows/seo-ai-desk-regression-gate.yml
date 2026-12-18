@@ -25,13 +25,14 @@ jobs:
       NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321'
       NEXT_PUBLIC_SUPABASE_ANON_KEY: 'build-test-only-key'
       SUPABASE_SECRET_KEY: 'build-test-only-key'
-      ASSISTANT_CHAT_ENABLED: 'false'
+      VERCEL_ENV: production
       ASSISTANT_PAID_MODEL_USAGE_APPROVED: 'false'
       ASSISTANT_OWNER_REVIEW_ENABLED: 'false'
       ASSISTANT_TELEGRAM_OWNER_REPLY_ENABLED: 'false'
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -73,11 +74,106 @@ jobs:
           NODE
       - name: Lint changed source
         run: npx eslint src/app/assistant/page.js src/lib/repairServices.js
-      - name: Build site with local-only placeholders
-        run: npm run build
-      - name: Compare public production Googlebot/Yeti/mobile baseline without changes
+      - name: Public read-only audit
         run: node scripts/assistant-public-http-audit.mjs
-      - name: Read-only Preview vs Production SEO metadata gate (protected Preview blocks release)
-        env:
-          PREVIEW_BASE: https://ice-smile-homepage-git-codex-seo-produc-72facc-hwany-s-projects.vercel.app
-        run: node scripts/seo-preview-compare.mjs
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - name: Isolate both builds
+        run: |
+          mv baseline "$RUNNER_TEMP/before"
+          (cd "$RUNNER_TEMP/before" && npm ci --no-fund --no-audit && npm run build)
+          npm run build
+          python -m venv "$RUNNER_TEMP/qa"
+          "$RUNNER_TEMP/qa/bin/pip" install -q playwright beautifulsoup4
+      - name: Compare main and proposed pages without Vercel credentials
+        run: |
+          (cd "$RUNNER_TEMP/before" && node_modules/.bin/next start -H 127.0.0.1 -p 3091) > /tmp/before.log 2>&1 &
+          node_modules/.bin/next start -H 127.0.0.1 -p 3092 > /tmp/after.log 2>&1 &
+          for port in 3091 3092; do
+            curl -fsS --retry 10 --retry-connrefused "http://127.0.0.1:$port/assistant" >/dev/null
+          done
+          "$RUNNER_TEMP/qa/bin/python" -u <<'PY'
+          from bs4 import BeautifulSoup
+          from urllib.request import Request,urlopen
+          import json,statistics,shutil,re
+          from playwright.sync_api import sync_playwright
+          A,B,L='http://127.0.0.1:3091','http://127.0.0.1:3092','https://www.ismileagain.co.kr'
+          products=['/repair-services/'+x for x in 'ipad macbook apple notebook-tablet iphone surface lenovo'.split()]
+          paths=['/','/assistant',*products,'/branches/seolleung','/branches/gangbyeon','/contact']
+          agents=['Mozilla/5.0 Chrome/130.0 Safari/537.36','Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)','Mozilla/5.0 (compatible; Yeti/1.1; +https://naver.me/spd)','Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148']
+          errors=[]
+          def check(ok,*msg):
+              if not ok: errors.append(msg); print('FAIL',*msg)
+          def get(url,ua=agents[0]):
+              with urlopen(Request(url,headers={'User-Agent':ua}),timeout=25) as r:
+                  check(r.status==200 and r.url==url and 'noindex' not in r.headers.get('X-Robots-Tag',''),url,r.status,r.url)
+                  return r.read()
+          def norm(x): return re.sub(r'\s+','',x)
+          def seo(base,p,ua):
+              s=BeautifulSoup(get(base+p,ua),'html.parser')
+              def values(q,k=None): return [e.get(k) if k else e.get_text(strip=True) for e in s.select(q)]
+              m=[values('title'),values('h1'),values('link[rel=canonical]','href'),values('meta[name=robots]','content'),values('meta[name=description]','content')]
+              data=[json.loads(e.string) for e in s.select('script[type="application/ld+json"]')]
+              faq=[q for d in data if isinstance(d,dict) and d.get('@type')=='FAQPage' for q in d['mainEntity']]
+              body=norm(s.body.get_text())
+              for q in faq:
+                  check(norm(q['name']) in body and norm(q['acceptedAnswer']['text']) in body,p,'FAQ',q['name'])
+              return m,data,len(faq),set(values('a[href]','href'))
+          cases=set()
+          for p in paths:
+              for i,ua in enumerate(agents):
+                  a,b=seo(A,p,ua),seo(B,p,ua)
+                  if not i:
+                      first=(a,b)
+                      print('SEO',p,a[0][:4],len(str(a[0][4])),len(str(b[0][4])),'FAQ',a[2],b[2])
+                      if p==products[0]: cases=b[3]-a[3]
+                  check(a[0][:4]==b[0][:4] and all(b[0][j] for j in (0,1,2,4)) and 'noindex' not in str(b[0][3]),p,i,'metadata')
+                  check((a[0][4]!=b[0][4])==(p in products[:4]),p,'description')
+                  check((a[0],b[0])==(first[0][0],first[1][0]),p,i,'agent')
+                  check(a[3]<=b[3],p,'lost links',a[3]-b[3])
+                  if p=='/assistant': check(b[2]==8,p,'FAQ count')
+                  if p not in products[:4]+['/assistant']: check(a[1]==b[1],p,'JSON-LD')
+              live=seo(L,p,agents[0])
+              check(live[0]==first[0][0],p,'live mismatch',live[0][:4])
+          print('NEW LINKS',cases)
+          check(len(cases)==3,'cases',len(cases))
+          for p in cases:
+              assert p.startswith('/repair-cases/')
+              for ua in agents[:3]: get(L+p,ua)
+          check(get(A+'/robots.txt')==get(B+'/robots.txt'),'robots')
+          with sync_playwright() as pw:
+              browser=pw.chromium.launch(executable_path=shutil.which('google-chrome'),args=['--no-sandbox'])
+              def visit(base,p,w,images=False):
+                  page=browser.new_page(viewport={'width':w,'height':844},is_mobile=True,has_touch=True)
+                  page.route('**/*',lambda r:r.continue_() if r.request.method=='GET' and r.request.url.startswith(base+'/') and '/api/' not in r.request.url else r.abort())
+                  page.add_init_script("""window.lcp=window.cls=0;
+                  new PerformanceObserver(l=>{for(let e of l.getEntries()) window.lcp=e.startTime}).observe({type:'largest-contentful-paint',buffered:true});
+                  new PerformanceObserver(l=>{for(let e of l.getEntries()) if(!e.hadRecentInput) window.cls+=e.value}).observe({type:'layout-shift',buffered:true});""")
+                  res=page.goto(base+p,wait_until='load')
+                  check(res.status==200,p,'mobile status')
+                  page.wait_for_timeout(750)
+                  metrics=page.evaluate('[window.lcp,window.cls,document.documentElement.scrollWidth-innerWidth]')
+                  check(metrics[2]<=1 and metrics[0]>0,p,base,w,metrics)
+                  if images:
+                      bad=page.evaluate("""async()=>{let imgs=[...document.images]; await Promise.all(imgs.map(i=>{i.loading='eager';return i.decode().catch(()=>{})}));return [imgs.length,imgs.filter(i=>!i.naturalWidth).map(i=>i.getAttribute('src')?.split('?')[0])]}""")
+                      print('IMAGES',base,p,bad)
+                      check(not bad[1],p,base,'images')
+                  page.close()
+                  return metrics
+              for p in paths+sorted(cases):
+                  try: visit(L,p,375,True)
+                  except Exception as e: check(False,p,str(e)[:150])
+              for p in paths:
+                  results={A:[],B:[]}
+                  for base in [A,B]: visit(base,p,360,True)
+                  for i in range(5):
+                      for base in ([A,B] if i%2==0 else [B,A]): results[base].append(visit(base,p,390))
+                  x,y=[[statistics.median(z) for z in zip(*r)] for r in results.values()]
+                  print('MOBILE',p,x,y,results)
+                  check(y[0]<=x[0]+max(50,x[0]*.1) and y[1]<=x[1]+.005 and y[1]<=.1,p,'performance')
+              browser.close()
+          assert not errors, len(errors)
+          PY
