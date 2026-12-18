@@ -76,3 +76,5 @@ jobs:
         run: node --check scripts/assistant-connect-owner-telegram-webhook.cjs
       - name: Build website with offline fixture credentials
         run: npm run build
+      - name: Read-only live production Googlebot, Yeti and mobile SEO baseline
+        run: node scripts/assistant-public-http-audit.mjs
