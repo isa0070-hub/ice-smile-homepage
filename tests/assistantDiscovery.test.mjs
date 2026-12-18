@@ -191,7 +191,7 @@ test("WebPage related links and publisher ContactPoint describe the same AI Desk
     assert.equal(contact["@id"], ASSISTANT_DESK_URL + "#contact");
     assert.equal(contact.url, ASSISTANT_DESK_URL + "#agent-inquiry");
     assert.equal(contact.email, ASSISTANT_EMAIL);
-    assert.match(contact.description, /current session chat availability/i);
+    assert.match(contact.description, /deterministic public repair guidance/i);
   }
   assert.equal(getAssistantDiscoveryPage({ kind: "repair_service", slug: "unknown" }), null);
 });
@@ -449,6 +449,7 @@ async function loadPostFixture({
     ["@/lib/inquiryReply", fileUrl("../src/lib/inquiryReply.js")],
     ["@/lib/assistantDiscovery", fileUrl("../src/lib/assistantDiscovery.js")],
     ["@/lib/telegramInquiryMessage", fileUrl("../src/lib/telegramInquiryMessage.js")],
+    ["@/lib/assistantProductTriage", fileUrl("../src/lib/assistantProductTriage.js")],
   ]));
   const onlineUrl = moduleUrl(isolation + "\n" + onlineSource);
   const alertUrl = moduleUrl([
@@ -476,6 +477,7 @@ async function loadPostFixture({
   const sessionUrl = moduleUrl(
     "export const isSameOriginRequest = (request) => request.headers.get('origin') === new URL(request.url).origin;",
   );
+  const dedicatedUrl = moduleUrl("export const sendDedicatedIntakeNotice = () => { throw Error('No dedicated bot in ordinary inquiry fixture'); };");
   const routeSource = replaceLocalImports(sourceFile("../src/app/api/online-inquiries/route.js"), new Map([
     ["@/lib/adminApi", adminUrl],
     ["@/lib/adminSession", sessionUrl],
@@ -483,6 +485,7 @@ async function loadPostFixture({
     ["@/lib/supabaseAdmin", databaseUrl],
     ["@/lib/assistantDiscovery", fileUrl("../src/lib/assistantDiscovery.js")],
     ["@/lib/publicRepairCaseData", caseUrl],
+    ["@/lib/assistantDedicatedIntake", dedicatedUrl],
   ]));
 
   const route = await import(moduleUrl(isolation + "\n" + routeSource));
@@ -534,7 +537,7 @@ test("the actual POST route saves the resolved reference memo and forwards that 
   const response = await fixture.POST(localRequest(body));
 
   assert.equal(response.status, 201);
-  assert.deepEqual(await response.json(), { ok: true, inserted: true });
+  assert.deepEqual(await response.json(), { ok: true, inserted: true, telegramNotification: "sent", telegramDestination: "legacy_inquiry_chat" });
   assert.equal(response.headers.get("cache-control"), "no-store, max-age=0");
   assert.deepEqual(fixture.reader.lookups, [CASE_SLUG]);
   assert.equal(fixture.database.writes.length, 1);
