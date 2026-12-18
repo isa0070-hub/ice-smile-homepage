@@ -36,7 +36,7 @@ const PRODUCTS = [
 // The owner explicitly excludes every Galaxy-branded device, including
 // Galaxy Book, Tab, phone, Fold, Flip and Buds. The check runs before generic
 // laptop/tablet matching so a Galaxy Book never inherits notebook coverage.
-const EXCLUDED_GALAXY = /갤럭시|galaxy|삼성\s*(?:휴대폰|핸드폰|스마트폰|[sz]\s*\d{1,2}|(?:z\s*)?(?:폴드|플립|fold|flip))|sm-[stfg]\d{2,}/iu;
+const EXCLUDED_GALAXY = /갤럭시|galaxy|(?:삼성|samsung)\s*(?:휴대폰|핸드폰|스마트폰|smartphone|phone|[sazfm]\s*\d{1,2}|note\s*\d{1,2}|(?:z\s*)?(?:폴드|플립|fold|flip))|sm-[stfgamn]\d{2,}/iu;
 export function isExcludedGalaxyProduct(value) {
   return typeof value === "string" && EXCLUDED_GALAXY.test(value.normalize("NFKC"));
 }
