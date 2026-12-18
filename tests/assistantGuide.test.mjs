@@ -71,7 +71,7 @@ test("branch query accepts only exact known slugs and never carries arbitrary da
 test("explicit and inferred branches are separated; conflicting branches require selection", () => {
   const inferred = getAssistantAnswer({ question: "선릉점 영업시간 알려주세요" });
   assert.equal(inferred.branchSlug, "seolleung");
-  assert.match(inferred.answer, /10:30~19:00/u);
+  assert.ok(inferred.answer.includes(branchSeo.seolleung.businessHours.weekdays));
   assert.doesNotMatch(inferred.answer, /강변점:/u);
 
   const conflict = getAssistantAnswer({ branchSlug: "gangbyeon", question: "선릉점 영업시간" });
