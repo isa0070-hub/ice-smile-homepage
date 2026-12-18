@@ -1,5 +1,6 @@
 import { branchSeo, branchSlugs } from "./branchSeo.js";
 import { repairServices } from "./repairServices.js";
+import { getAssistantProductTriage } from "./assistantProductTriage.js";
 
 // This shared module only returns public guidance. It does not submit inquiries,
 // retrieve customer records, call a model, or execute instructions in a question.
@@ -258,22 +259,37 @@ export function getAssistantAnswer(options = {}) {
     return fallbackAnswer(branch.branchSlug, "개별 접수 내용, 수리 진행 상태, 예약이나 배송 현황은 이 안내에서 조회할 수 없습니다. 접수한 지점에 확인해 주세요. 이 화면에서 접수·예약을 변경하거나 취소하지 않습니다.");
   }
 
+  const triage = getAssistantProductTriage(normalizedQuestion);
+  if (triage && !triage.supported) {
+    // An unlisted device must not inherit service coverage from the
+    // customer's wording or the general branch-service list.
+    const unavailable = fallbackAnswer(branch.branchSlug, triage.guidance);
+    return { ...unavailable, id: "unsupported_product" };
+  }
   const matchedIds = topicPatterns
     .filter(([, pattern]) => pattern.test(normalizedQuestion))
     .map(([id]) => id);
   if (topicId && !matchedIds.includes(topicId)) matchedIds.unshift(topicId);
-  if (!matchedIds.length && devicePattern.test(normalizedQuestion)) matchedIds.push("services");
+  if (!matchedIds.length && (devicePattern.test(normalizedQuestion) || triage)) matchedIds.push("services");
   if (!matchedIds.length) return fallbackAnswer(branch.branchSlug);
 
   const topics = matchedIds.map((id) => renderTopic(id, branch.branchSlug));
+  const focusedLinks = triage
+    ? uniqueLinks([
+      { href: "/repair-services/" + triage.service, label: triage.name + " 공개 수리 안내" },
+      ...branchLinks(branch.branchSlug),
+      contactLink(branch.branchSlug),
+    ])
+    : uniqueLinks(topics.flatMap((topic) => topic.links));
   return {
     id: topics.length === 1 ? topics[0].id : "related",
     label: "질문과 관련된 공개 안내",
     answer: [
+      ...(triage ? [triage.guidance] : []),
       "아래는 질문에 포함된 표현과 관련된 기본 안내입니다. 질문 전체에 대한 답변이나 현재 상태를 확인한 결과는 아니므로, 추가 조건과 개별 기기 상태는 담당자 확인이 필요합니다.",
       ...topics.map((topic) => `${topic.label}\n${topic.answer}`),
     ].join("\n\n"),
-    links: uniqueLinks(topics.flatMap((topic) => topic.links)),
+    links: focusedLinks,
     branchSlug: branch.branchSlug,
     matchedTopicIds: matchedIds,
     needsConfirmation: true,
