@@ -1,4 +1,5 @@
 import { assistantTopics } from "@/lib/assistantGuide";
+import { buildCustomerAssistantStatus } from "@/lib/assistantCustomerStatus";
 import { productionPublicGuideOnly } from "@/lib/assistantBillingMode";
 import { branchSeo, branchSlugs } from "@/lib/branchSeo";
 import { ASSISTANT_EMAIL } from "@/lib/assistantContact";
@@ -17,7 +18,8 @@ export async function GET(request) {
   const dedicatedBotDispatchEnabled=ownerBotNotificationReady();
   const operationalDigestEnabled=chatDigestReady();
   return Response.json({
-    version: "2026-12-17.3",
+    version: "2026-12-18.4",
+    customer_assistant_status: buildCustomerAssistantStatus({modelFree:guideOnly,modelChatAvailable:available}),
     organization: "아이스마일어게인",
     language: "ko",
     url: "https://www.ismileagain.co.kr/assistant",
@@ -122,11 +124,12 @@ export async function GET(request) {
       conditional_reply_requirements: {
         email: ["reply_to_email", "reply_to_confirmed"],
         sms: ["reply_phone_confirmed"],
+        call: ["reply_phone_confirmed"],
       },
       sms_automatic_delivery: false,
       telegram_notification: "Attempt after a consented saved inquiry; Telegram acceptance is not proof of staff reading.",
       optional_fields: ["device", "model"],
-      requested_reply_channel: "email_or_sms_manual_staff_response",
+      requested_reply_channel: "email_sms_or_phone_call_manual_staff_response",
       reply_destination: "reply_to_email_or_customer_phone",
       reply_address_authorization: "customer_or_authorized_assistant; declared by submitter, not verified",
       reply_address_delivery_verified: false,

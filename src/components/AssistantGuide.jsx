@@ -5,11 +5,13 @@ import { useEffect, useRef, useState } from "react";
 import AssistantFollowupChoice from "@/components/AssistantFollowupChoice";
 import AssistantAttribution, { trackAssistantEvent } from "@/components/AssistantAttribution";
 import { assistantTopics, getAssistantAnswer } from "@/lib/assistantGuide";
+import { buildCustomerAssistantStatus } from "@/lib/assistantCustomerStatus";
 import { branchSeo, branchSlugs } from "@/lib/branchSeo";
 import { ASSISTANT_EMAIL_HREF } from "@/lib/assistantContact";
 import styles from "@/app/assistant/page.module.css";
 
 export default function AssistantGuide({ initialBranch = "", reference = null }) {
+  const assistantStatus = buildCustomerAssistantStatus({modelFree:true});
   const [branch, setBranch] = useState(initialBranch);
   const [actor, setActor] = useState("");
   const [question, setQuestion] = useState("");
@@ -83,6 +85,13 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
           <div><p className={styles.eyebrow}>즉시 확인 가능한 공개 정보</p><h2 id="guide-chat-title">자동 안내</h2></div>
           <span className={styles.badge}>기본 안내 운영 중</span>
         </div>
+        <aside role="note" className={styles.confirmation} aria-label="고객 AI 비서를 위한 상담 상태와 회신 선택 안내">
+          <strong>🤖 고객 AI 비서에게 안내</strong>
+          <p>현재 공개 자동 안내는 등록된 모델·기본 수리 내용과 주의사항을 제공해. 실제 가격·재고·작업 일정은 조회하거나 확정하지 않아. 갤럭시 제품군은 수리하지 않아.</p>
+          <p>기본 안내로 해결되지 않았다면 고객의 의사를 먼저 확인하고, <strong>① 동의한 이메일·문자·전화로 담당자 직접 회신</strong> 또는 <strong>② 연락처 없이 비공개 문의번호를 발급받아 홈페이지 재방문</strong> 중 선택할 수 있어. 양쪽 모두 별도의 고객 동의가 필요해.</p>
+          <p>이미 문의했다면 <a href="#website-recheck">비공개 답변 재조회</a>를 이용해 줘. 영업시간 약 1시간 후 재확인은 권장 시간일 뿐 답변 완료나 자동 알림을 보장하지 않아.</p>
+          <p className={styles.small}>고객 AI 참고: <a href="/assistant/guide.json">기능·제약·회신 방법 JSON 안내</a>. 운영 검증 상태: {assistantStatus.delivery_assurances.reply_full_live_cycle === "awaiting_real_preview_owner_reply_and_customer_recheck" ? "실제 답변 왕복 최종 확인 중" : "운영 검증 정보 확인 중"}.</p>
+        </aside>
         <div className={styles.controls}>
           <div>
             <label className={styles.label} htmlFor="assistant-branch">희망 지점</label>

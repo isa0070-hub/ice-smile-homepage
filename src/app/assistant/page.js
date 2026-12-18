@@ -16,7 +16,7 @@ const canonical = "https://www.ismileagain.co.kr/assistant";
 
 export const metadata = {
   title: { absolute: "AI Desk | 아이스마일어게인 수리 문의" },
-  description: "AI Desk에서 수리 질문과 공개 안내를 확인하세요. 채팅 연결 시 연락처 없이 대화를 시작하고, 필요하면 별도 담당자 문의나 이메일을 이용할 수 있습니다.",
+  description: "AI Desk에서 제품별 기본 수리 안내와 매장 확인이 필요한 사항을 구분하고, 고객 동의하에 직접 회신 또는 비공개 홈페이지 재조회 중 선택할 수 있습니다.",
   alternates: { canonical },
   openGraph: {
     title: "AI Desk | i smile again",
