@@ -241,7 +241,7 @@ export async function POST(request) {
     const notification = {
       ...inquiry,
       reply_to_email: validation.replyEmail,
-      reply_to_sms: validation.replyChannel === "sms",
+      reply_to_sms: validation.replyChannel === "sms", reply_to_call: validation.replyChannel === "call",
     };
     if (validation.aiDeskIntake) {
       await sendDedicatedIntakeNotice(notification, insertion.id);

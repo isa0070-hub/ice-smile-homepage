@@ -435,3 +435,17 @@ test("AI Desk requires a consented routing marker while legacy form stays unchan
   assert.ok(actual.validateInquirySubmission({...base,intake_source:"ai_desk",telegram_consent:false}).error);
   assert.ok(actual.validateInquirySubmission({...base,intake_source:"forged_bot"}).error);
 });
+
+test("AI Desk phone call is separately authorized without pretending to place calls", async () => {
+  const {actual}=await loadLocalInquiryModule();
+  const input=inquiryFixture({
+    reply_channel:"call",reply_phone_confirmed:true,
+    reply_to_email:"",reply_to_confirmed:false,
+  });
+  const valid=actual.validateInquirySubmission(input);
+  assert.equal(valid.error,undefined);
+  assert.equal(valid.replyChannel,"call");
+  assert.match(valid.inquiry.memo,/Requested reply channel: PHONE CALL/);
+  assert.match(buildTelegramInquiryMessage({...valid.inquiry,reply_to_call:true},"555"),/연락처로 직접 전화/);
+  assert.ok(actual.validateInquirySubmission({...input,reply_phone_confirmed:false}).error);
+});
