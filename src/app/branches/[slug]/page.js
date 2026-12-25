@@ -677,6 +677,38 @@ export default async function BranchDetailPage({ params }) {
             ))}
           </nav>
 
+          {seo.slug === "seolleung" && (
+            <section style={{ marginTop: "24px" }}>
+              <h3 style={styles.areaTitle}>강남에서 아이폰 수리를 맡기기 전</h3>
+              <p style={styles.areaText}>
+                <strong>액정 파손</strong>은 유리만 깨졌는지, 화면에 줄이 생기거나
+                터치가 안 되는 곳이 있는지 알려 주세요.
+              </p>
+              <p style={styles.areaText}>
+                <strong>배터리·충전 문제</strong>는 충전 후 금방 꺼지는지,
+                케이블을 꽂아도 충전 표시가 뜨지 않는지 구분해 주세요.
+              </p>
+              <p style={styles.areaText}>
+                선릉점에 모델명과 증상을 보내 주시면 방문 전 부품 재고와
+                예상 비용, 작업 시간을 확인해 드립니다.
+              </p>
+              <div style={styles.buttons}>
+                <Link
+                  href="/contact?branch=seolleung&device=iphone"
+                  style={styles.primaryButton}
+                >
+                  선릉점 아이폰 수리 문의
+                </Link>
+                <Link
+                  href="/repair-cases/iphone-15-screen-water-damage-no-display-repair"
+                  style={styles.secondaryButton}
+                >
+                  아이폰 15 침수 후 화면 불량 수리사례
+                </Link>
+              </div>
+            </section>
+          )}
+
           <p style={styles.independentNotice}>
             아이스마일어게인은 제조사가 직접 운영하거나 공인한 공식 서비스센터가
             아닌 독립 스마트기기 전문 수리센터입니다.
@@ -690,7 +722,17 @@ export default async function BranchDetailPage({ params }) {
         >
           <h2 style={styles.sectionTitle}>인근 지역 방문 안내</h2>
           {seo.googleDirections && (
-            <p style={styles.paragraph}>
+            <p style={{ ...styles.buttons, marginTop: 0, marginBottom: "16px" }}>
+              {seo.googleMap && (
+                <a
+                  href={seo.googleMap}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={styles.serviceHubLink}
+                >
+                  구글 지도에서 선릉점 보기
+                </a>
+              )}
               <a
                 href={seo.googleDirections}
                 target="_blank"
