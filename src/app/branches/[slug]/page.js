@@ -26,6 +26,28 @@ import { getLegacyRepairCaseTitle } from "@/lib/legacyRepairCasePresentation"
 
 export const revalidate = 3600
 
+// The shops share their buildings with other businesses. Route to the shop
+// itself and keep the street address as a fallback for Maps clients.
+const googlePlaces = {
+  seolleung: { placeId: "ChIJp9U36A-kfDUR5jN9UX4fyzo" },
+  gangbyeon: {
+    placeId: "ChIJa0Re5TylfDURDlyUy8006mg",
+    map: "https://www.google.com/maps?cid=7559912982983236622",
+  },
+}
+
+function getGoogleDirections(seo) {
+  const place = googlePlaces[seo.slug]
+  if (!place) return null
+
+  const query = new URLSearchParams({
+    api: "1",
+    destination: `${seo.name}, ${seo.address1} ${seo.address2}`,
+    destination_place_id: place.placeId,
+  })
+  return `https://www.google.com/maps/dir/?${query}`
+}
+
 const branchGalleries = {
   seolleung: [
     {
@@ -282,6 +304,12 @@ export default async function BranchDetailPage({ params }) {
   )
   const latestGalleryCases = Object.fromEntries(galleryCaseEntries)
   const contactHref = `/contact?branch=${encodeURIComponent(seo.slug)}`
+  const iphoneContactHref =
+    seo.slug === "seolleung" || seo.slug === "gangbyeon"
+      ? `${contactHref}&device=iphone`
+      : null
+  const googleMap = seo.googleMap || googlePlaces[seo.slug]?.map
+  const googleDirections = getGoogleDirections(seo)
   const quickMenuItems = [
     {
       key: "services",
@@ -310,7 +338,7 @@ export default async function BranchDetailPage({ params }) {
       href: contactHref,
       eyebrow: "빠른 상담",
       title: "온라인 문의",
-      description: "모델·증상 사진으로 문의",
+      description: seo.talkUrl ? "모델명과 증상 입력하기" : "모델·증상 사진으로 문의",
     },
   ]
   const seolleungIpadContactHref =
@@ -507,12 +535,12 @@ export default async function BranchDetailPage({ params }) {
                   rel="noreferrer"
                   style={styles.secondaryButton}
                 >
-                  {seo.shortName} 네이버톡톡
+                  네이버톡톡 사진 문의
                 </a>
               )}
 
-              <Link href={contactHref} style={styles.secondaryButton}>
-                온라인 문의
+              <Link href={iphoneContactHref || contactHref} style={styles.secondaryButton}>
+                {iphoneContactHref ? "아이폰 수리 문의" : "온라인 문의"}
               </Link>
 
               {seolleungIpadContactHref && (
@@ -679,10 +707,10 @@ export default async function BranchDetailPage({ params }) {
 
           {seo.slug === "seolleung" && (
             <section style={{ marginTop: "24px" }}>
-              <h3 style={styles.areaTitle}>강남에서 아이폰 수리를 맡기기 전</h3>
+              <h3 style={styles.areaTitle}>강남 아이폰 수리 상담 전 확인할 점</h3>
               <p style={styles.areaText}>
-                <strong>액정 파손</strong>은 유리만 깨졌는지, 화면에 줄이 생기거나
-                터치가 안 되는 곳이 있는지 알려 주세요.
+                <strong>아이폰 17 프로 액정 수리</strong>를 문의하실 때는 유리만
+                깨졌는지, 화면에 줄이 생기거나 터치가 안 되는 곳이 있는지 알려 주세요.
               </p>
               <p style={styles.areaText}>
                 <strong>배터리·충전 문제</strong>는 충전 후 금방 꺼지는지,
@@ -694,16 +722,47 @@ export default async function BranchDetailPage({ params }) {
               </p>
               <div style={styles.buttons}>
                 <Link
-                  href="/contact?branch=seolleung&device=iphone"
+                  href={iphoneContactHref}
                   style={styles.primaryButton}
                 >
-                  선릉점 아이폰 수리 문의
+                  {seo.shortName} 아이폰 수리 문의
                 </Link>
                 <Link
                   href="/repair-cases/iphone-15-screen-water-damage-no-display-repair"
                   style={styles.secondaryButton}
                 >
                   아이폰 15 침수 후 화면 불량 수리사례
+                </Link>
+              </div>
+            </section>
+          )}
+
+          {seo.slug === "gangbyeon" && (
+            <section style={{ marginTop: "24px" }}>
+              <h3 style={styles.areaTitle}>광진구 아이폰 수리 사례와 강변점 방문 안내</h3>
+              <p style={styles.areaText}>
+                배터리가 부풀고 전원이 켜지지 않을 때는 증상이 나타난 순서를 알려 주세요.{" "}
+                <Link
+                  href="/repair-cases/iphone-13-battery-swelling-boot-issue-repair"
+                  style={styles.inlineLink}
+                >
+                  아이폰 13 배터리 팽창 후 부팅 불가 사례
+                </Link>
+                에서 강변점의 점검 과정을 확인할 수 있습니다.
+              </p>
+              <p style={{ ...styles.areaText, marginTop: "8px" }}>
+                구의동에서 방문하실 때는 강변역 1번 출구 쪽 {branch.address2}로 오세요.{" "}
+                <a
+                  href="https://ismileagain-gangbyeon.co.kr/repair-cases/iphone-16-display-touch-2/"
+                  style={styles.inlineLink}
+                >
+                  구의동 고객의 아이폰 16 액정·터치 불량 수리 사례
+                </a>
+                도 참고해 보세요.
+              </p>
+              <div style={styles.buttons}>
+                <Link href={iphoneContactHref} style={styles.primaryButton}>
+                  {seo.shortName} 아이폰 수리 문의
                 </Link>
               </div>
             </section>
@@ -721,26 +780,36 @@ export default async function BranchDetailPage({ params }) {
           style={styles.textCard}
         >
           <h2 style={styles.sectionTitle}>인근 지역 방문 안내</h2>
-          {seo.googleDirections && (
+          {googleDirections && (
             <p style={{ ...styles.buttons, marginTop: 0, marginBottom: "16px" }}>
-              {seo.googleMap && (
+              {googleMap && (
                 <a
-                  href={seo.googleMap}
+                  href={googleMap}
                   target="_blank"
                   rel="noreferrer"
                   style={styles.serviceHubLink}
                 >
-                  구글 지도에서 선릉점 보기
+                  구글 지도에서 {seo.shortName} 보기
                 </a>
               )}
               <a
-                href={seo.googleDirections}
+                href={googleDirections}
                 target="_blank"
                 rel="noreferrer"
                 style={styles.serviceHubLink}
               >
-                구글 지도로 샹제리제센터 길찾기
+                {seo.shortName} 길찾기
               </a>
+              {seo.googleDirections && (
+                <a
+                  href={seo.googleDirections}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={styles.serviceHubLink}
+                >
+                  샹제리제센터 건물 길찾기
+                </a>
+              )}
             </p>
           )}
 
@@ -846,8 +915,20 @@ export default async function BranchDetailPage({ params }) {
             <section style={styles.checkItem}>
               <h3 style={styles.checkTitle}>2. 증상과 파손 사진</h3>
               <p style={styles.checkText}>
-                화면, 배터리, 충전, 전원 등 불편한 증상과 파손 사진을 함께
-                보내주시면 필요한 점검 범위를 정하는 데 도움이 됩니다.
+                {seo.talkUrl ? (
+                  <>
+                    온라인 문의에는 모델명과 증상을 적어 주세요. 파손 사진은{" "}
+                    <a href={seo.talkUrl} target="_blank" rel="noreferrer" style={styles.inlineLink}>
+                      네이버톡톡
+                    </a>
+                    으로 방문할 지점명({seo.shortName})과 함께 보내 주세요.
+                  </>
+                ) : (
+                  <>
+                    화면, 배터리, 충전, 전원 등 불편한 증상과 파손 사진을 함께
+                    보내주시면 필요한 점검 범위를 정하는 데 도움이 됩니다.
+                  </>
+                )}
               </p>
             </section>
 
@@ -865,7 +946,7 @@ export default async function BranchDetailPage({ params }) {
               {seo.shortName} 전화 상담
             </a>
             <Link href={contactHref} style={styles.secondaryButton}>
-              사진·증상 온라인 문의
+              {seo.talkUrl ? "온라인 증상 문의" : "사진·증상 온라인 문의"}
             </Link>
             <Link href={`/assistant?entry=branch&branch=${seo.slug}#agent-inquiry`} style={styles.secondaryButton}>
               AI Desk 기본 수리 안내
@@ -1082,6 +1163,12 @@ const styles = {
     flexWrap: "wrap",
     gap: "10px",
     marginTop: "24px",
+  },
+
+  inlineLink: {
+    color: "#1d4ed8",
+    textDecoration: "underline",
+    textUnderlineOffset: "3px",
   },
 
   serviceHubLink: {

@@ -24,8 +24,11 @@ const SEO_RELEASE_LAST_MODIFIED = new Date("2026-09-09T00:00:00+09:00");
 // modification time.
 const BRANCH_CONTENT_LAST_MODIFIED = new Date("2026-11-04T00:00:00+09:00");
 
-// Seolleung only, including the iPhone visit guide and Google Maps listing.
-const SEOLLEUNG_HOURS_LAST_MODIFIED = new Date("2026-12-25T00:00:00+09:00");
+// Only these locations received the iPhone visit guides and new map links.
+const BRANCH_PAGE_UPDATES = {
+  seolleung: new Date("2026-12-25T00:00:00+09:00"),
+  gangbyeon: new Date("2026-12-25T00:00:00+09:00"),
+};
 
 function toValidDate(value) {
   if (!value) {
@@ -249,7 +252,7 @@ export default async function sitemap() {
 
   const branchPages = activeBranchSlugs.map((slug) => ({
     url: `${baseUrl}/branches/${slug}`,
-    lastModified: slug === "seolleung" ? SEOLLEUNG_HOURS_LAST_MODIFIED : BRANCH_CONTENT_LAST_MODIFIED,
+    lastModified: BRANCH_PAGE_UPDATES[slug] ?? BRANCH_CONTENT_LAST_MODIFIED,
     changeFrequency: "monthly",
     priority: 0.85,
   }));
