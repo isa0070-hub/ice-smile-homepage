@@ -24,6 +24,7 @@ export function matchesServiceCase(item, service) {
   const deviceText = normalize([item?.device, item?.model].filter(Boolean).join(" "));
   const widerText = normalize([item?.title, item?.symptom].filter(Boolean).join(" "));
   if (appleFamilies[service?.slug]) {
+    if (service.slug === "iphone" && /애플\s*워치|apple\s*watch/.test(deviceText)) return false;
     const primary = getAppleFamilies(deviceText);
     const families = primary.length ? primary : getAppleFamilies(widerText);
     return families.length === 1 && families[0] === service.slug;
@@ -94,4 +95,25 @@ export function getServiceEvidenceSlugs(service) {
       }
     }),
   )));
+}
+
+// Native details panels keep historical cases available in the server HTML.
+// Do not infer the device from a URL: older Apple Watch URLs can start with iphone-.
+export function getIphoneModelGroups(items, service) {
+  if (service?.slug !== "iphone") return [];
+  const groups = new Map();
+  const seen = new Set();
+  for (const item of items || []) {
+    if (!isPublicRepairCaseSlug(item?.slug) || !item.title?.trim() ||
+        seen.has(item.slug) || !matchesServiceCase(item, service)) continue;
+    const model = normalize(item.model).replace(/\s+/gu, "");
+    const series = model.match(/^(?:(?:애플|apple))?(?:아이폰|iphone)?(\d{1,2}|se|x)/)?.[1];
+    const key = series === "se" ? -1 : series === "x" ? 10 : Number(series || 0);
+    const label = key === -1 ? "아이폰 SE" : key === 10 ? "아이폰 X·XS·XR" :
+      key ? `아이폰 ${key} 시리즈` : "그 밖의 아이폰";
+    if (!groups.has(key)) groups.set(key, { key, label, cases: [] });
+    groups.get(key).cases.push(item);
+    seen.add(item.slug);
+  }
+  return [...groups.values()].sort((a, b) => b.key - a.key);
 }

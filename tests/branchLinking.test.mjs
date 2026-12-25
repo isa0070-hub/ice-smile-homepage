@@ -9,9 +9,11 @@ import {
   getBranchLocalBusinessJsonLd,
 } from "../src/lib/branchSeo.js";
 
-test("Gangbyeon core search identity is preserved", () => {
+test("Gangbyeon adds the district to search results and preserves the local branch identity", () => {
   const branch = branchSeo.gangbyeon;
-  assert.equal(branch.title, "강변아이폰수리·강변아이패드수리 | 아이스마일어게인 강변점");
+  assert.equal(branch.title, "광진구 아이폰 수리·아이패드 수리 | 아이스마일어게인 강변점");
+  assert.match(branch.description, /광진구 강변역 1번 출구에서 도보 약 3분/);
+  assert.ok(branch.description.includes(branch.address2));
   assert.equal(branch.h1, "강변아이폰수리·강변아이패드수리");
   assert.equal(branch.name, "아이스마일어게인 강변점");
   assert.equal(branch.phone, "02-3424-5295");
@@ -56,7 +58,7 @@ test("Seolleung description and parking use confirmed operating conditions", () 
   );
 });
 
-test("Seolleung hours and map identity stay consistent without changing other branches", () => {
+test("Branch map identities point to each verified shop and preserve building directions", () => {
   const branch = branchSeo.seolleung;
   const local = getBranchLocalBusinessJsonLd(branch);
   const [schedule] = local.openingHoursSpecification;
@@ -70,10 +72,14 @@ test("Seolleung hours and map identity stay consistent without changing other br
   assert.equal(local.hasMap, branch.naverMap);
   const route = new URL(branch.googleDirections);
   assert.equal(route.searchParams.get("destination"), `${branch.address1} 샹제리제센터`);
-  for (const other of [branchSeo.gangbyeon, branchSeo.sindorim]) {
-    assert.deepEqual(getBranchLocalBusinessJsonLd(other).sameAs, [other.naverMap]);
-    assert.equal(other.googleDirections, undefined);
-  }
+  const { gangbyeon, sindorim } = branchSeo;
+  assert.deepEqual(getBranchLocalBusinessJsonLd(gangbyeon).sameAs, [
+    gangbyeon.naverMap,
+    "https://www.google.com/maps?cid=7559912982983236622",
+  ]);
+  assert.deepEqual(getBranchLocalBusinessJsonLd(sindorim).sameAs, [sindorim.naverMap]);
+  assert.equal(gangbyeon.googleDirections, undefined);
+  assert.equal(sindorim.googleDirections, undefined);
   assert.equal(branchSeo.sindorim.openingHoursSpecification.at(-1).closes, "19:00");
   for (const device of ["iphone", "ipad", "surface"]) {
     const path = new URL(`../src/app/landing/seolleung/${device}/page.js`, import.meta.url);

@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   getComputerCaseKind,
   getServiceCaseGroups,
+  getIphoneModelGroups,
   getServiceEvidenceSlugs,
   matchesServiceCase,
 } from "../src/lib/repairServiceCases.js";
@@ -95,7 +96,8 @@ test("curated service links stay public and only changed service hubs carry new 
   for (const slug of ["ipad", "macbook", "apple", "notebook-tablet"]) {
     assert.equal(getRepairService(slug).updatedAt, "2026-12-18", slug);
   }
-  for (const slug of ["iphone", "surface", "lenovo"]) {
+  assert.equal(getRepairService("iphone").updatedAt, "2026-12-25");
+  for (const slug of ["surface", "lenovo"]) {
     assert.equal(getRepairService(slug).updatedAt, "2026-12-03", slug);
   }
   assert.equal(getRepairService("macbook").showRecentCases, false);
@@ -122,4 +124,28 @@ test("iPad service FAQ only uses verified device evidence and safe guidance", ()
   assert.match(service.notice, /점검 후/);
   assert.match(faq.map(({ description }) => description).join(" "), /담당자 확인/);
   assert.equal(service.title, "아이패드 액정·유리·배터리 수리 | 아이스마일어게인");
+});
+
+test("iPhone directory includes older repairs, not Apple Watch or conflicting devices", () => {
+  const service = getRepairService("iphone");
+  const base = { device: "애플", model: "아이폰13미니", title: "화면 점검" };
+  const items = Array.from({ length: 28 }, (_, i) => ({ ...base, slug: "iphone-case-" + i }));
+  const rows = [
+    ...items, items[0],
+    { ...base, slug: "../private" },
+    { ...base, slug: "iphone-se-2", model: "애플워치 SE", symptom: "아이폰 연결" },
+    { ...base, slug: "iphone-wrong", model: "아이패드" },
+    { ...base, slug: "iphone-17", model: "iPhone 17 Pro" },
+    { ...base, slug: "아이폰-배터리", model: "14 프로", device: "아이폰" },
+    { ...base, slug: "iphone-xs", model: "아이폰 Xs" },
+    { ...base, slug: "iphone-se", model: "아이폰se3" },
+  ];
+  assert.deepEqual(getIphoneModelGroups(rows, getRepairService("ipad")), []);
+  const groups = getIphoneModelGroups(rows, service);
+  assert.deepEqual(groups.map(g => [g.key, g.cases.length]), [[17,1],[14,1],[13,28],[10,1],[-1,1]]);
+  assert.deepEqual(groups[2].cases, items);
+  assert.equal(getServiceCaseGroups(rows, service)[0].cases.length, 6);
+  assert.ok(service.models.some(m => m.includes("17 프로")));
+  assert.ok(getServiceEvidenceSlugs(service).includes("iphone-17-pro-screen-damage-repair"));
+  assert.ok(getServiceEvidenceSlugs(service).includes("iphone-15-pro-screen-touch-issue-replacement"));
 });

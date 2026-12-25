@@ -76,7 +76,7 @@ export function makeRepairCaseRssDescription(item) {
     .filter(Boolean)
     .filter((value, index, values) => values.indexOf(value) === index);
   const symptom = cleanRssText(publicItem.symptom);
-  const repairContent = cleanRssText(presentation.repairContent);
+  const repairContent = cleanRssText(facts?.replaceIntro ? facts.description : presentation.repairContent);
   const sectionTexts = getRepairCaseContentSectionTexts(
     presentation.contentSections,
   );

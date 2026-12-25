@@ -30,10 +30,7 @@ export const revalidate = 3600
 // itself and keep the street address as a fallback for Maps clients.
 const googlePlaces = {
   seolleung: { placeId: "ChIJp9U36A-kfDUR5jN9UX4fyzo" },
-  gangbyeon: {
-    placeId: "ChIJa0Re5TylfDURDlyUy8006mg",
-    map: "https://www.google.com/maps?cid=7559912982983236622",
-  },
+  gangbyeon: { placeId: "ChIJa0Re5TylfDURDlyUy8006mg" },
 }
 
 function getGoogleDirections(seo) {
@@ -85,6 +82,10 @@ export function generateStaticParams() {
 
 function getBranchFaqs(seo) {
   return [
+    ...(seo.slug === "gangbyeon" ? [{
+      question: "강변역에서 아이폰 수리를 맡기려면 테크노마트 어디로 가면 되나요?",
+      answer: `강변역 1번 출구 쪽 강변테크노마트로 들어오세요. 5층에서 B구역 표지판을 따라 20호를 찾으시면 됩니다. ${seo.businessHours.closed}이므로 방문 전에 영업일을 확인해 주세요.`,
+    }] : []),
     ...(seo.slug === "seolleung" ? [{
       question: "강남에서 아이폰 액정 수리를 문의하려면 어디로 방문하면 되나요?",
       answer: `아이스마일어게인 선릉점은 선릉역 1번 출구에서 약 1분 거리인 ${seo.address1} ${seo.address2}에 있습니다. ${seo.businessHours.weekdays} 운영하며, 정확한 모델명과 액정 파손·터치·화면 표시 증상을 확인해 주세요. 수리비·부품 재고·작업 시간은 담당자 확인 후 안내합니다.`,
@@ -308,7 +309,7 @@ export default async function BranchDetailPage({ params }) {
     seo.slug === "seolleung" || seo.slug === "gangbyeon"
       ? `${contactHref}&device=iphone`
       : null
-  const googleMap = seo.googleMap || googlePlaces[seo.slug]?.map
+  const googleMap = seo.googleMap
   const googleDirections = getGoogleDirections(seo)
   const quickMenuItems = [
     {
@@ -451,6 +452,24 @@ export default async function BranchDetailPage({ params }) {
   <span className="seo-mobile-title-line">{seo.shortName}</span>
 </h1>
         <p style={styles.subtitle}>{seo.description}</p>
+        {googleDirections && iphoneContactHref && (
+          <nav
+            aria-label={`${seo.shortName} 길찾기와 아이폰 수리 사례`}
+            style={{ ...styles.buttons, justifyContent: "center" }}
+          >
+            <a
+              href={googleDirections}
+              target="_blank"
+              rel="noreferrer"
+              style={styles.serviceHubLink}
+            >
+              {seo.shortName} 길찾기
+            </a>
+            <a href="#branch-iphone-cases" style={styles.serviceHubLink}>
+              아이폰 수리 사례
+            </a>
+          </nav>
+        )}
       </section>
 
       <section style={styles.content}>
@@ -494,6 +513,14 @@ export default async function BranchDetailPage({ params }) {
             <div style={styles.infoRow}>
               <strong>방문안내</strong>
               <p>{branch.visit_info}</p>
+              {seo.slug === "seolleung" && (
+                <a href="#branch-gallery" style={styles.inlineLink}>
+                  샹제리제센터 A동 4층 406호 출입구 사진 보기
+                </a>
+              )}
+              {seo.slug === "gangbyeon" && (
+                <p>5층에서 B구역 표지판을 따라 20호로 오세요.</p>
+              )}
             </div>
 
             {branch.business_hours && (
@@ -555,6 +582,98 @@ export default async function BranchDetailPage({ params }) {
           </div>
         </article>
 
+        {iphoneContactHref && (
+          <article
+            id="branch-iphone-cases"
+            className={branchStyles.anchorSection}
+            style={styles.textCard}
+          >
+            {seo.slug === "seolleung" ? (
+              <>
+                <h2 style={styles.sectionTitle}>강남 아이폰 수리 상담 전 확인할 점</h2>
+                <p style={styles.areaText}>
+                  <strong>아이폰 17 프로 액정 수리</strong>를 문의하실 때는 유리만
+                  깨졌는지, 화면에 줄이 생기거나 터치가 안 되는 곳이 있는지 알려 주세요.
+                  배터리·충전 문제는 충전 후 금방 꺼지는지, 충전 표시가 뜨지 않는지
+                  구분해 주세요.
+                </p>
+                <h3 style={{ ...styles.areaTitle, marginTop: "20px" }}>
+                  선릉점 아이폰 액정 수리와 침수 점검 사례
+                </h3>
+                <ul style={styles.serviceList}>
+                  <li>
+                    <Link
+                      href="/repair-cases/iphone-15-pro-screen-damage-replacement-2"
+                      style={styles.inlineLink}
+                    >
+                      아이폰 15 프로 유리가 깨진 뒤 화면이 나오지 않아 액정 교체
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/repair-cases/iphone-15-pro-screen-touch-issue-replacement"
+                      style={styles.inlineLink}
+                    >
+                      아이폰 15 프로 화면 떨림과 터치 불량으로 액정 교체
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/repair-cases/iphone-15-screen-water-damage-no-display-repair"
+                      style={styles.inlineLink}
+                    >
+                      아이폰 15 침수 후 화면 불량 점검
+                    </Link>
+                  </li>
+                </ul>
+              </>
+            ) : (
+              <>
+                <h2 style={styles.sectionTitle}>광진구 아이폰 수리 사례와 강변점 상담 안내</h2>
+                <p style={styles.areaText}>
+                  화면이 깨졌을 때는 줄이 보이는지, 터치가 되지 않는지 알려 주세요.
+                  배터리가 부풀고 전원이 켜지지 않을 때는 증상이 나타난 순서를 알려 주세요.
+                </p>
+                <ul style={styles.serviceList}>
+                  <li>
+                    <a
+                      href="https://ismileagain-gangbyeon.co.kr/repair-cases/iphone-16-display-touch-2/"
+                      style={styles.inlineLink}
+                    >
+                      구의동 고객의 아이폰 16 액정·터치 불량 수리
+                    </a>
+                  </li>
+                  <li>
+                    <Link
+                      href="/repair-cases/iphone-16-pro-screen-damage-replacement-2"
+                      style={styles.inlineLink}
+                    >
+                      아이폰 16 프로 액정 파손 후 화면에 세로줄이 생겨 액정 교체
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/repair-cases/iphone-13-battery-swelling-boot-issue-repair"
+                      style={styles.inlineLink}
+                    >
+                      아이폰 13 배터리 팽창 후 부팅 불가 점검
+                    </Link>
+                  </li>
+                </ul>
+              </>
+            )}
+            <p style={styles.areaNotice}>
+              {seo.shortName}에 모델명과 증상을 보내 주시면 방문 전 부품 재고와
+              예상 비용, 작업 시간을 확인해 드립니다.
+            </p>
+            <div style={styles.buttons}>
+              <Link href={iphoneContactHref} style={styles.primaryButton}>
+                {seo.shortName} 아이폰 수리 문의
+              </Link>
+            </div>
+          </article>
+        )}
+
         <article
           className={branchStyles.quickMenuSection}
           style={styles.textCard}
@@ -605,7 +724,11 @@ export default async function BranchDetailPage({ params }) {
         </article>
 
         {branchGallery.length > 0 && (
-          <article style={styles.textCard}>
+          <article
+            id="branch-gallery"
+            className={branchStyles.anchorSection}
+            style={styles.textCard}
+          >
             <h2 style={styles.sectionTitle}>{seo.shortName} 매장·수리 현장</h2>
             <p style={styles.paragraph}>
               실제 방문 위치와 매장에서 진행하는 기기 분해·점검 환경을
@@ -705,69 +828,6 @@ export default async function BranchDetailPage({ params }) {
             ))}
           </nav>
 
-          {seo.slug === "seolleung" && (
-            <section style={{ marginTop: "24px" }}>
-              <h3 style={styles.areaTitle}>강남 아이폰 수리 상담 전 확인할 점</h3>
-              <p style={styles.areaText}>
-                <strong>아이폰 17 프로 액정 수리</strong>를 문의하실 때는 유리만
-                깨졌는지, 화면에 줄이 생기거나 터치가 안 되는 곳이 있는지 알려 주세요.
-              </p>
-              <p style={styles.areaText}>
-                <strong>배터리·충전 문제</strong>는 충전 후 금방 꺼지는지,
-                케이블을 꽂아도 충전 표시가 뜨지 않는지 구분해 주세요.
-              </p>
-              <p style={styles.areaText}>
-                선릉점에 모델명과 증상을 보내 주시면 방문 전 부품 재고와
-                예상 비용, 작업 시간을 확인해 드립니다.
-              </p>
-              <div style={styles.buttons}>
-                <Link
-                  href={iphoneContactHref}
-                  style={styles.primaryButton}
-                >
-                  {seo.shortName} 아이폰 수리 문의
-                </Link>
-                <Link
-                  href="/repair-cases/iphone-15-screen-water-damage-no-display-repair"
-                  style={styles.secondaryButton}
-                >
-                  아이폰 15 침수 후 화면 불량 수리사례
-                </Link>
-              </div>
-            </section>
-          )}
-
-          {seo.slug === "gangbyeon" && (
-            <section style={{ marginTop: "24px" }}>
-              <h3 style={styles.areaTitle}>광진구 아이폰 수리 사례와 강변점 방문 안내</h3>
-              <p style={styles.areaText}>
-                배터리가 부풀고 전원이 켜지지 않을 때는 증상이 나타난 순서를 알려 주세요.{" "}
-                <Link
-                  href="/repair-cases/iphone-13-battery-swelling-boot-issue-repair"
-                  style={styles.inlineLink}
-                >
-                  아이폰 13 배터리 팽창 후 부팅 불가 사례
-                </Link>
-                에서 강변점의 점검 과정을 확인할 수 있습니다.
-              </p>
-              <p style={{ ...styles.areaText, marginTop: "8px" }}>
-                구의동에서 방문하실 때는 강변역 1번 출구 쪽 {branch.address2}로 오세요.{" "}
-                <a
-                  href="https://ismileagain-gangbyeon.co.kr/repair-cases/iphone-16-display-touch-2/"
-                  style={styles.inlineLink}
-                >
-                  구의동 고객의 아이폰 16 액정·터치 불량 수리 사례
-                </a>
-                도 참고해 보세요.
-              </p>
-              <div style={styles.buttons}>
-                <Link href={iphoneContactHref} style={styles.primaryButton}>
-                  {seo.shortName} 아이폰 수리 문의
-                </Link>
-              </div>
-            </section>
-          )}
-
           <p style={styles.independentNotice}>
             아이스마일어게인은 제조사가 직접 운영하거나 공인한 공식 서비스센터가
             아닌 독립 스마트기기 전문 수리센터입니다.
@@ -792,14 +852,6 @@ export default async function BranchDetailPage({ params }) {
                   구글 지도에서 {seo.shortName} 보기
                 </a>
               )}
-              <a
-                href={googleDirections}
-                target="_blank"
-                rel="noreferrer"
-                style={styles.serviceHubLink}
-              >
-                {seo.shortName} 길찾기
-              </a>
               {seo.googleDirections && (
                 <a
                   href={seo.googleDirections}
@@ -1146,10 +1198,13 @@ const styles = {
   },
 
   serviceList: {
-    margin: "24px 0 0",
+    margin: "16px 0 0",
     paddingLeft: "22px",
     display: "grid",
     gap: "12px",
+    lineHeight: 1.65,
+    wordBreak: "keep-all",
+    overflowWrap: "anywhere",
   },
 
   serviceItem: {

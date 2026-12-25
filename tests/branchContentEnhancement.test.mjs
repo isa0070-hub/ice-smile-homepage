@@ -230,7 +230,8 @@ test("Seolleung and Gangbyeon iPhone guides link to the shop, cases and the righ
   assert.ok(page.includes("https://ismileagain-gangbyeon.co.kr/repair-cases/iphone-16-display-touch-2/"))
   assert.match(page, /seolleung:\s*\{\s*placeId: "ChIJp9U36A-kfDUR5jN9UX4fyzo"/)
   assert.match(page, /gangbyeon:\s*\{\s*placeId: "ChIJa0Re5TylfDURDlyUy8006mg"/)
-  assert.ok(page.includes("https://www.google.com/maps?cid=7559912982983236622"))
+  assert.match(page, /const googleMap = seo\.googleMap/)
+  assert.match(page, /href=\{googleMap\}/)
   assert.match(page, /destination_place_id: place\.placeId/)
   assert.match(page, /href=\{branch\.naver_map\}/)
   assert.match(page, /href=\{seo\.googleDirections\}/)
@@ -240,6 +241,32 @@ test("Seolleung and Gangbyeon iPhone guides link to the shop, cases and the righ
   assert.match(form, /iphone: "아이폰"/)
   assert.match(form, /seolleung: "선릉점"/)
   assert.match(form, /gangbyeon: "강변점"/)
+})
+
+test("verified branch examples and directions are reachable before the device catalog", () => {
+  const page = readFileSync(
+    new URL("../src/app/branches/[slug]/page.js", import.meta.url),
+    "utf8",
+  )
+  const hero = page.slice(page.indexOf("<h1"), page.indexOf('<section style={styles.content}'))
+  assert.match(hero, /href=\{googleDirections\}/)
+  assert.match(hero, /href="#branch-iphone-cases"/)
+  assert.match(page, /href="#branch-gallery"/)
+  assert.match(page, /id="branch-gallery"/)
+  const selected = page.slice(page.indexOf('id="branch-iphone-cases"'), page.indexOf('id="branch-services"'))
+  const [seolleung, gangbyeon] = selected.split(") : (")
+  for (const [section, slug] of [
+    [seolleung, "iphone-15-pro-screen-damage-replacement-2"],
+    [seolleung, "iphone-15-pro-screen-touch-issue-replacement"],
+    [seolleung, "iphone-15-screen-water-damage-no-display-repair"],
+    [gangbyeon, "iphone-16-pro-screen-damage-replacement-2"],
+    [gangbyeon, "iphone-13-battery-swelling-boot-issue-repair"],
+    [gangbyeon, "iphone-16-display-touch-2/"],
+  ]) {
+    const link = `/repair-cases/${slug}"`
+    assert.ok(section.includes(link), slug)
+    assert.equal(page.split(link).length - 1, 1, slug)
+  }
 })
 
 test("only the two updated branches get a new sitemap modification date", () => {
