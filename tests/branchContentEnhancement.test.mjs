@@ -217,7 +217,32 @@ test("branch quick menu links to real sections with a recent-case fallback", () 
   assert.match(cssSource, /scroll-margin-top: 110px/)
 })
 
-test("branch sitemap modification date matches the branch content release", () => {
+test("Seolleung and Gangbyeon iPhone guides link to the shop, cases and the right contact channel", () => {
+  const page = readFileSync(
+    new URL("../src/app/branches/[slug]/page.js", import.meta.url),
+    "utf8",
+  )
+  const form = readFileSync(new URL("../src/app/contact/page.js", import.meta.url), "utf8")
+  assert.match(page, /강남 아이폰 수리 상담/)
+  assert.match(page, /광진구 아이폰 수리 사례/)
+  assert.match(page, /\/repair-cases\/iphone-15-screen-water-damage-no-display-repair/)
+  assert.match(page, /\/repair-cases\/iphone-13-battery-swelling-boot-issue-repair/)
+  assert.ok(page.includes("https://ismileagain-gangbyeon.co.kr/repair-cases/iphone-16-display-touch-2/"))
+  assert.match(page, /seolleung:\s*\{\s*placeId: "ChIJp9U36A-kfDUR5jN9UX4fyzo"/)
+  assert.match(page, /gangbyeon:\s*\{\s*placeId: "ChIJa0Re5TylfDURDlyUy8006mg"/)
+  assert.ok(page.includes("https://www.google.com/maps?cid=7559912982983236622"))
+  assert.match(page, /destination_place_id: place\.placeId/)
+  assert.match(page, /href=\{branch\.naver_map\}/)
+  assert.match(page, /href=\{seo\.googleDirections\}/)
+  assert.match(page, /href=\{seo\.talkUrl\}[^>]*>\s*네이버톡톡 사진 문의/)
+  assert.match(page, /href=\{iphoneContactHref \|\| contactHref\}/)
+  assert.ok(page.includes("${contactHref}&device=iphone"))
+  assert.match(form, /iphone: "아이폰"/)
+  assert.match(form, /seolleung: "선릉점"/)
+  assert.match(form, /gangbyeon: "강변점"/)
+})
+
+test("only the two updated branches get a new sitemap modification date", () => {
   const sitemapSource = readFileSync(
     new URL("../src/app/sitemap.js", import.meta.url),
     "utf8",
@@ -227,5 +252,11 @@ test("branch sitemap modification date matches the branch content release", () =
     sitemapSource,
     /BRANCH_CONTENT_LAST_MODIFIED = new Date\("2026-11-04T00:00:00\+09:00"\)/,
   )
-  assert.match(sitemapSource, /lastModified: slug === "seolleung" \? SEOLLEUNG_HOURS_LAST_MODIFIED : BRANCH_CONTENT_LAST_MODIFIED/)
+  const overrides = sitemapSource.match(/const BRANCH_PAGE_UPDATES = \{([^}]+)\}/)?.[1]
+  assert.ok(overrides)
+  for (const slug of ["seolleung", "gangbyeon"]) {
+    assert.ok(overrides.includes(`${slug}: new Date("2026-12-25T00:00:00+09:00")`))
+  }
+  assert.doesNotMatch(overrides, /sindorim/)
+  assert.match(sitemapSource, /lastModified: BRANCH_PAGE_UPDATES\[slug\] \?\? BRANCH_CONTENT_LAST_MODIFIED/)
 })
