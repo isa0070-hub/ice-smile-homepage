@@ -259,6 +259,9 @@ test("verified branch examples and directions are reachable before the device ca
     [seolleung, "iphone-15-pro-screen-damage-replacement-2"],
     [seolleung, "iphone-15-pro-screen-touch-issue-replacement"],
     [seolleung, "iphone-15-screen-water-damage-no-display-repair"],
+    [seolleung, "iphone-12-mini-battery-replacement"],
+    [seolleung, "iphone-15-pro-back-glass-damage-replacement-2"],
+    [seolleung, "iphone-13-pro-camera-lens"],
     [gangbyeon, "iphone-16-pro-screen-damage-replacement-2"],
     [gangbyeon, "iphone-13-battery-swelling-boot-issue-repair"],
     [gangbyeon, "iphone-16-display-touch-2/"],
@@ -267,6 +270,16 @@ test("verified branch examples and directions are reachable before the device ca
     assert.ok(section.includes(link), slug)
     assert.equal(page.split(link).length - 1, 1, slug)
   }
+})
+
+test("the legacy Cafe link points directly to Seolleung without rerouting other stores", async () => {
+  const { default: config } = await import("../next.config.mjs")
+  const redirects = await config.redirects()
+  assert.deepEqual(redirects.filter((r) => r.source === "/store/store_5.asp"), [
+    { source: "/store/store_5.asp", destination: "/branches/seolleung", statusCode: 301 },
+  ])
+  assert.equal(redirects.find((r) => r.source === "/store/store_gb.asp")?.destination, "/branches/gangbyeon")
+  assert.equal(redirects.filter((r) => r.destination === "/branches/seolleung").length, 1)
 })
 
 test("only the two updated branches get a new sitemap modification date", () => {
@@ -281,9 +294,8 @@ test("only the two updated branches get a new sitemap modification date", () => 
   )
   const overrides = sitemapSource.match(/const BRANCH_PAGE_UPDATES = \{([^}]+)\}/)?.[1]
   assert.ok(overrides)
-  for (const slug of ["seolleung", "gangbyeon"]) {
-    assert.ok(overrides.includes(`${slug}: new Date("2026-12-25T00:00:00+09:00")`))
-  }
+  assert.ok(overrides.includes('seolleung: new Date("2026-12-25T22:48:00+09:00")'))
+  assert.ok(overrides.includes('gangbyeon: new Date("2026-12-25T00:00:00+09:00")'))
   assert.doesNotMatch(overrides, /sindorim/)
   assert.match(sitemapSource, /lastModified: BRANCH_PAGE_UPDATES\[slug\] \?\? BRANCH_CONTENT_LAST_MODIFIED/)
 })

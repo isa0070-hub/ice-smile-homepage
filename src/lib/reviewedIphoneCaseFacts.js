@@ -5,6 +5,7 @@ import { parseRepairCaseContentSections } from "./repairCaseAuthoring.js";
 // change to any editorial field (including a cleared fact) retires the copy.
 // No customer or database row identifiers are included in these snapshots.
 const REVIEWED_AT = "2026-12-25T05:05:00Z";
+const SEOLLEUNG_REVIEWED_AT = "2026-12-25T13:47:00Z";
 
 function fingerprint(item) {
   const fields = [
@@ -25,6 +26,15 @@ const cases = Object.freeze({
     repairAction: "액정과 배터리 교체",
     verification: "터치 반응과 배터리 인식 상태를 확인했습니다.",
     description: "자양동에서 맡겨 주신 아이폰 11 프로는 화면 오른쪽 아래가 깨지고 터치가 되지 않았습니다. 강변점에서 액정과 성능 최대치가 68%였던 배터리를 함께 교체했습니다.",
+  },
+  "iphone-12-mini-battery-replacement": {
+    digest: "eeaf5c800a9aecc1d10d0bf42ffcb1a1f107d2b67e0d94a142f27378d6e4a532",
+    reviewedAtIso: SEOLLEUNG_REVIEWED_AT,
+    model: "아이폰 12 미니",
+    symptom: "배터리 잔량이 남아 있는데도 전원이 꺼지고 작동이 느려짐",
+    repairAction: "배터리 교체와 내부 세척",
+    verification: "충전 상태와 화면 터치, 카메라, Face ID 작동을 점검했습니다.",
+    description: "배터리 잔량이 40%일 때 전원이 꺼진 아이폰 12 미니를 선릉점에서 점검했습니다. 배터리를 교체하고 내부를 세척한 뒤 충전과 터치 반응을 확인했습니다.",
   },
   "iphone-12-pro-max-battery": {
     digest: "cb3e8a50c1572ddffcaec6f304733bac4d24c4ea1c042f4186931a23506b7004",
@@ -92,6 +102,15 @@ const cases = Object.freeze({
     description: "포천에서 강변점까지 방문하신 고객님의 아이폰 13 프로는 전면 유리에 여러 갈래의 금이 가 있었습니다. 액정과 성능 최대치가 73%로 떨어진 배터리를 함께 교체했습니다.",
     completionOnly: true,
   },
+  "iphone-13-pro-camera-lens": {
+    digest: "84cbf805820e26d16d0a5738cbd6244f49a4adbf49f50c7da6cc65eb97e457cc",
+    reviewedAtIso: SEOLLEUNG_REVIEWED_AT,
+    model: "아이폰 13 프로",
+    symptom: "낙하 충격으로 후면 카메라의 위쪽 렌즈 유리 파손",
+    repairAction: "유리 파편 제거와 카메라 렌즈 유리 교체",
+    verification: "초점과 광학 줌, 인물 사진 모드, 접사 모드, 플래시 작동을 확인했습니다.",
+    description: "아이폰 13 프로의 후면 카메라 유리가 깨져 선릉점에서 센서 상태를 점검했습니다. 유리 파편을 제거하고 위쪽 렌즈 유리를 교체한 뒤 초점과 광학 줌을 확인했습니다.",
+  },
   "iphone-13-pro-camera-lens-damage-replacement": {
     digest: "3b667bd2c7811de9e4c7bb4a305748616a6736d7e1c7193fcf04438edda23242",
     model: "아이폰 13 프로",
@@ -158,6 +177,15 @@ const cases = Object.freeze({
     repairAction: "후면 유리 교체",
     verification: "카메라와 무선 충전, 버튼 작동 및 후면 유리의 단차를 확인했습니다.",
     description: "모서리 충격으로 아이폰 15 프로의 뒷면 유리가 깨졌습니다. 강변점에서 내부 기능을 확인한 뒤 후면 유리만 교체하고 카메라와 무선 충전을 점검했습니다.",
+  },
+  "iphone-15-pro-back-glass-damage-replacement-2": {
+    digest: "64fee0471bc5337c737b0b44019ef463a25f456bb4d817ddac53e2ba59507c7a",
+    reviewedAtIso: SEOLLEUNG_REVIEWED_AT,
+    model: "아이폰 15 프로",
+    symptom: "떨어뜨린 뒤 후면 유리가 깨지고 유리 조각이 떨어짐",
+    repairAction: "후면 유리 교체",
+    verification: "무선 충전 인식과 카메라 주변 테이프 마감, 버튼 반응을 확인했습니다.",
+    description: "강남역 근처에서 떨어뜨린 아이폰 15 프로의 뒷유리가 깨져 선릉점에 접수됐습니다. 후면 유리를 교체한 뒤 무선 충전 인식과 버튼 반응을 확인했습니다.",
   },
   "iphone-15-pro-battery-damage-replacement-2": {
     digest: "35d86afb70a0f9fcf7d68c739e2d1f364de17be9785917e863a7d1e77edbc104",
@@ -268,16 +296,16 @@ export const REVIEWED_IPHONE_SLUGS = Object.freeze(Object.keys(cases));
 
 export function getReviewedIphoneFacts(item) {
   if (!Object.hasOwn(cases, item?.slug)) return null;
-  const { digest, replaceIntro, ...facts } = cases[item.slug];
+  const { digest, replaceIntro, reviewedAtIso = REVIEWED_AT, ...facts } = cases[item.slug];
   const modified = Date.parse(item.updated_at || item.created_at);
-  if (!Number.isFinite(modified) || modified > Date.parse(REVIEWED_AT)) return null;
+  if (!Number.isFinite(modified) || modified > Date.parse(reviewedAtIso)) return null;
   if (fingerprint(item) !== digest) return null;
   return {
     ...facts,
     source: "reviewed",
     reviewed: true,
-    reviewedAt: REVIEWED_AT.slice(0, 10),
-    reviewedAtIso: REVIEWED_AT,
+    reviewedAt: reviewedAtIso.slice(0, 10),
+    reviewedAtIso,
     replaceIntro,
   };
 }

@@ -45,6 +45,7 @@ test("the reviewed summary matches only unchanged public case text", () => {
   const facts = getRepairCasePublicFacts(applyRepairCasePublicPresentation(row));
   assert.ok(facts.reviewed);
   assert.equal(facts.reviewedAt, "2026-12-25");
+  assert.equal(facts.reviewedAtIso, "2026-12-25T05:05:00Z");
   assert.equal(facts.repairAction, "후면 유리 교체");
   assert.notEqual(facts.symptom, facts.repairAction);
   assert.match(facts.description, /아이폰 16 프로/);
@@ -63,6 +64,8 @@ test("no revised action or completion claim survives a later editorial edit", ()
   for (const change of [
     { content_sections: edited },
     { content_sections: [] },
+    // Adding the later Seolleung batch must not extend an older review window.
+    { updated_at: "2026-12-25T05:05:01Z" },
     { updated_at: "2026-12-26T00:00:00Z" },
     { title: "새 제목" },
     { branch: "선릉점" },
@@ -77,7 +80,15 @@ test("no revised action or completion claim survives a later editorial edit", ()
 });
 
 test("review candidates are in the sitemap check but slugs alone supply no facts", () => {
-  assert.equal(REVIEWED_IPHONE_SLUGS.length, 29);
+  assert.equal(REVIEWED_IPHONE_SLUGS.length, 32);
+  for (const slug of [
+    "iphone-12-mini-battery-replacement",
+    "iphone-13-pro-camera-lens",
+    "iphone-15-pro-back-glass-damage-replacement-2",
+  ]) {
+    assert.ok(REVIEWED_IPHONE_SLUGS.includes(slug));
+    assert.equal(getRepairCasePublicFacts({ ...example, slug, branch: "선릉점" }), null);
+  }
   for (const slug of REVIEWED_IPHONE_SLUGS) {
     assert.ok(REVIEWED_REPAIR_CASE_SLUGS.includes(slug));
     assert.equal(getRepairCasePublicFacts({ slug }), null);

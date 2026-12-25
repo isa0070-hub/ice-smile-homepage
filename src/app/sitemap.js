@@ -26,7 +26,7 @@ const BRANCH_CONTENT_LAST_MODIFIED = new Date("2026-11-04T00:00:00+09:00");
 
 // Only these locations received the iPhone visit guides and new map links.
 const BRANCH_PAGE_UPDATES = {
-  seolleung: new Date("2026-12-25T00:00:00+09:00"),
+  seolleung: new Date("2026-12-25T22:48:00+09:00"),
   gangbyeon: new Date("2026-12-25T00:00:00+09:00"),
 };
 
