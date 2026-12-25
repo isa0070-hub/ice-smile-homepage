@@ -598,34 +598,74 @@ export default async function BranchDetailPage({ params }) {
                   구분해 주세요.
                 </p>
                 <h3 style={{ ...styles.areaTitle, marginTop: "20px" }}>
-                  선릉점 아이폰 액정 수리와 침수 점검 사례
+                  선릉점 아이폰 수리 사례
                 </h3>
-                <ul style={styles.serviceList}>
+                <ul className={branchStyles.iphoneExamples}>
                   <li>
                     <Link
                       href="/repair-cases/iphone-15-pro-screen-damage-replacement-2"
-                      style={styles.inlineLink}
+                      prefetch={false}
+                      className={branchStyles.caseLink}
                     >
-                      아이폰 15 프로 유리가 깨진 뒤 화면이 나오지 않아 액정 교체
+                      <strong>액정 파손 · 아이폰 15 프로</strong>
+                      <span>유리가 깨진 뒤 화면이 켜지지 않아 액정을 교체했습니다.</span>
                     </Link>
                   </li>
                   <li>
                     <Link
                       href="/repair-cases/iphone-15-pro-screen-touch-issue-replacement"
-                      style={styles.inlineLink}
+                      prefetch={false}
+                      className={branchStyles.caseLink}
                     >
-                      아이폰 15 프로 화면 떨림과 터치 불량으로 액정 교체
+                      <strong>터치 불량 · 아이폰 15 프로</strong>
+                      <span>화면이 떨리고 터치가 끊겨 액정을 교체했습니다.</span>
                     </Link>
                   </li>
                   <li>
                     <Link
                       href="/repair-cases/iphone-15-screen-water-damage-no-display-repair"
-                      style={styles.inlineLink}
+                      prefetch={false}
+                      className={branchStyles.caseLink}
                     >
-                      아이폰 15 침수 후 화면 불량 점검
+                      <strong>침수 · 아이폰 15</strong>
+                      <span>세척·건조 후 액정을 교체하고 커넥터를 보수했습니다.</span>
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/repair-cases/iphone-12-mini-battery-replacement"
+                      prefetch={false}
+                      className={branchStyles.caseLink}
+                    >
+                      <strong>배터리 · 아이폰 12 미니</strong>
+                      <span>충전 잔량이 남아 있는데도 전원이 꺼져 배터리를 교체했습니다.</span>
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/repair-cases/iphone-15-pro-back-glass-damage-replacement-2"
+                      prefetch={false}
+                      className={branchStyles.caseLink}
+                    >
+                      <strong>후면 유리 · 아이폰 15 프로</strong>
+                      <span>떨어뜨려 깨진 뒷유리를 교체하고 무선 충전을 확인했습니다.</span>
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/repair-cases/iphone-13-pro-camera-lens"
+                      prefetch={false}
+                      className={branchStyles.caseLink}
+                    >
+                      <strong>카메라 · 아이폰 13 프로</strong>
+                      <span>후면 카메라의 깨진 렌즈 유리를 교체하고 초점과 줌을 확인했습니다.</span>
                     </Link>
                   </li>
                 </ul>
+                <p style={styles.areaNotice}>
+                  위 아이폰 15 침수 수리는 화면과 터치, 충전 검사까지 약 90분이
+                  걸렸습니다. 침수 범위와 손상된 부품에 따라 작업 시간은 달라집니다.
+                </p>
               </>
             ) : (
               <>
@@ -663,8 +703,9 @@ export default async function BranchDetailPage({ params }) {
               </>
             )}
             <p style={styles.areaNotice}>
-              {seo.shortName}에 모델명과 증상을 보내 주시면 방문 전 부품 재고와
-              예상 비용, 작업 시간을 확인해 드립니다.
+              {seo.slug === "seolleung"
+                ? "모델명과 증상을 알려 주세요. 파손 사진이 있으면 함께 보내 주세요. 방문 전에 부품 재고와 예상 비용, 당일 수리 가능 여부를 안내해 드립니다. 수리 후 보증 범위와 기간은 작업 항목별로 문의해 주세요."
+                : `${seo.shortName}에 모델명과 증상을 보내 주시면 방문 전 부품 재고와 예상 비용, 작업 시간을 확인해 드립니다.`}
             </p>
             <div style={styles.buttons}>
               <Link href={iphoneContactHref} style={styles.primaryButton}>

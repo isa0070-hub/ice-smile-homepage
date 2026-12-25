@@ -50,6 +50,12 @@ const nextConfig = {
         statusCode: 301,
       },
       {
+        // The Seolleung location menu in the original Naver Cafe uses this URL.
+        source: "/store/store_5.asp",
+        destination: "/branches/seolleung",
+        statusCode: 301,
+      },
+      {
         source: "/store/store_gb.asp",
         destination: "/branches/gangbyeon",
         statusCode: 301,
