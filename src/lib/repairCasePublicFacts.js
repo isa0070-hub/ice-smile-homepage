@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { getReviewedIphoneFacts, REVIEWED_IPHONE_SLUGS } from "./reviewedIphoneCaseFacts.js";
 import { REVIEWED_MACBOOK_13_PHOTO_TEXT } from "./reviewedMacbook13PhotoText.js";
 import {
   buildRepairCaseActionLabel,
@@ -221,7 +222,10 @@ const REVIEWED_CASES = Object.freeze({
   },
 });
 
-export const REVIEWED_REPAIR_CASE_SLUGS = Object.freeze(Object.keys(REVIEWED_CASES));
+export const REVIEWED_REPAIR_CASE_SLUGS = Object.freeze([
+  ...Object.keys(REVIEWED_CASES),
+  ...REVIEWED_IPHONE_SLUGS,
+]);
 
 const SECTION_ROLES = Object.freeze({
   접수증상과기기상태: "symptom",
@@ -393,7 +397,7 @@ function withDescription(item, facts) {
  * Unreviewed cases stay on the existing rendering path.
  */
 export function getRepairCasePublicFacts(item) {
-  if (!item || !REVIEWED_CASES[item.slug]) return null;
+  if (!item || !REVIEWED_CASES[item.slug]) return getReviewedIphoneFacts(item);
   const authored = authoredFacts(item);
   if (authored) return withDescription(item, authored);
 
@@ -501,6 +505,9 @@ function replaceSectionText(value, replacements, depth = 0) {
  * A row without its supporting body is deliberately left unchanged.
  */
 export function applyRepairCasePublicPresentation(item) {
+  // Keep the iPhone source fields intact for the exact editorial snapshot.
+  // Its display values are supplied by getRepairCasePublicFacts at render time.
+  if (!item || !REVIEWED_CASES[item.slug]) return item;
   const profile = reviewedProfile(item);
   if (!profile && !getRepairCasePublicFacts(item)) return item;
   const replacements = profile?.replacements || [];

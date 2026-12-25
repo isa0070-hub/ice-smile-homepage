@@ -1,4 +1,8 @@
 const LEGACY_REPAIR_CASE_TITLES = Object.freeze({
+  "iphone-15-pro-screen-replacement":
+    "강변점 아이폰 15 프로 화면이 나오지 않아 액정을 교체한 사례",
+  "iphone-17-pro-repair":
+    "강변점 아이폰 17 프로 충격 후 화면 표시 불량과 액정 교체 사례",
   "레노버노트북-액정파손교체수리":
     "선릉점 레노버싱크 액정 파손 교체 수리 사례",
   "macbook-power-issue-water-damage-repair":
@@ -20,6 +24,10 @@ const LEGACY_REPAIR_CASE_TITLES = Object.freeze({
 });
 
 const CONDITIONAL_REVIEWED_TITLE_SOURCES = Object.freeze({
+  "iphone-15-pro-screen-replacement":
+    "강변점 아이폰15프로 15 프로의 화면이 나오지 않는 액정 교체 수리사례",
+  "iphone-17-pro-repair":
+    "강변점 아이폰17프로 충격을 받은 뒤 화면 전면 패널을 열기 위해 수리사례",
   "iphone-15-pro-screen-touch-issue-replacement":
     "선릉점 아이폰15프로 터치 불량 정품액정 교체를 원하셨고 정품과 수리사례",
   "iphone-16-pro-screen-replacement":

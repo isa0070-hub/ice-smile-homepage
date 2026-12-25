@@ -673,7 +673,9 @@ function makeFaqItems(item, phoneNumber, talkUrl = "") {
 
   if (publicFacts?.verification) {
     caseQuestions.push({
-      question: `이 ${deviceModel} 사례의 작업 후 확인 결과는 무엇인가요?`,
+      question: publicFacts.completionOnly
+        ? `이 ${deviceModel} 수리는 어떻게 마무리했나요?`
+        : `이 ${deviceModel} 사례의 작업 후 확인 결과는 무엇인가요?`,
       answer: publicFacts.verification,
     });
   }
@@ -682,7 +684,7 @@ function makeFaqItems(item, phoneNumber, talkUrl = "") {
     ...caseQuestions,
     {
       question: `${deviceModel} ${keyword} 가능 여부는 어떻게 확인하나요?`,
-      answer: `${branch} 방문 전 ${contactMethod}로 모델명과 증상 사진을 보내주시면 ${keyword} 가능 여부와 예상 비용, 소요 시간을 확인해드립니다.`,
+      answer: `${branch} 방문 전 ${contactMethod}로 모델명과 증상을 알려 주세요.${talkUrl ? " 사진은 네이버 톡톡으로 보내 주세요." : ""} 수리 가능 여부와 예상 비용, 소요 시간을 안내해 드립니다.`,
     },
     {
       question: `${deviceModel} 수리 시간과 데이터 유지 여부는 어떻게 확인하나요?`,
@@ -1295,7 +1297,9 @@ export default async function RepairCaseDetailPage({ params }) {
             </div>
 
             <div style={summaryItemStyle}>
-              <span style={summaryLabelStyle}>수리 후 확인</span>
+              <span style={summaryLabelStyle}>
+                {publicFacts?.completionOnly ? "작업 마무리" : "수리 후 확인"}
+              </span>
               <strong style={summaryValueStyle}>
                 {summaryVerification || "확인 내용은 본문 참고"}
               </strong>
@@ -1376,7 +1380,9 @@ export default async function RepairCaseDetailPage({ params }) {
       <AssistantDiscovery kind="repair_case" slug={item.slug} branchSlug={branchInfo?.seo?.slug} />
 
       {legacyPresentation.repairContent && (
-        <section style={contentStyle}>{legacyPresentation.repairContent}</section>
+        <section style={contentStyle}>
+          {publicFacts?.replaceIntro ? publicFacts.description : legacyPresentation.repairContent}
+        </section>
       )}
 
       {!hasStructuredContent && item.blog_url && (
@@ -1642,9 +1648,8 @@ export default async function RepairCaseDetailPage({ params }) {
           <div style={conversionCardStyle}>
             <h4 style={conversionCardTitleStyle}>1. 방문 전 준비</h4>
             <p style={conversionCardTextStyle}>
-              기기 모델명, 고장 증상, 파손 사진, 침수 여부를 알려주시면 상담이
-              빨라집니다. 모델명을 모르는 경우 기기 사진만 보내주셔도 확인을
-              도와드립니다.
+              기기 모델명과 고장 증상, 침수 여부를 알려 주세요.
+              {talkUrl && " 모델명을 모르시거나 파손 부위를 보여 주시려면 네이버 톡톡으로 사진을 보내 주세요."}
             </p>
           </div>
 

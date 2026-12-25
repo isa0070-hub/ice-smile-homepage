@@ -18,6 +18,7 @@ import { getLegacyRepairCaseTitle } from "@/lib/legacyRepairCasePresentation";
 import { branchOffersRepairService } from "@/lib/branchServiceCards";
 import {
   getServiceCaseGroups,
+  getIphoneModelGroups,
   getServiceEvidenceSlugs,
   matchesServiceCase,
 } from "@/lib/repairServiceCases";
@@ -106,14 +107,17 @@ function getBranchContactHref(branchSlug, serviceSlug) {
 async function getRecentServiceCases(service) {
   if (service.showRecentCases === false) return { rows: [], available: true };
   try {
-    const { data, error } = await supabase
+    const query = supabase
       .from("repair_cases")
       .select("id, slug, title, image_url, alt_text, branch, device, model, symptom, created_at")
       .eq("category", service.category)
       .not("slug", "is", null)
       .neq("slug", "")
-      .order("created_at", { ascending: false })
-      .limit(120);
+      .order("created_at", { ascending: false });
+    // Filter before limiting so new iPad and Mac posts cannot hide older iPhones.
+    const { data, error } = await (service.slug === "iphone"
+      ? query.or("model.ilike.*아이폰*,model.ilike.*iphone*,device.ilike.*아이폰*,device.ilike.*iphone*,slug.like.iphone-*").limit(1000)
+      : query.limit(120));
     if (error) throw error;
     return { rows: data || [], available: true };
   } catch (error) {
@@ -315,6 +319,7 @@ export default async function RepairServicePage({ params }) {
   const caseGroups = getServiceCaseGroups(
     recentCases.rows.map((item) => evidenceBySlug.get(item.slug) || item), service,
   );
+  const modelGroups = getIphoneModelGroups(recentCases.rows, service);
   const hasRecentCases = caseGroups.some((group) => group.cases.length > 0);
   const caseArchiveHref =
     service.caseArchive?.href ||
@@ -572,6 +577,29 @@ export default async function RepairServicePage({ params }) {
         </section>
         )}
 
+        {modelGroups.length > 0 && (
+          <section aria-labelledby="iphone-models" style={styles.caseSection}>
+            <h2 id="iphone-models" style={styles.sectionTitle}>모델별 아이폰 수리사례</h2>
+            <p style={styles.paragraph}>기종을 선택하면 해당 모델의 증상과 수리 기록을 확인할 수 있습니다.</p>
+            {modelGroups.map(({ label, cases }) => (
+              <details key={label} style={styles.modelGroup}>
+                <summary style={styles.modelSummary}>
+                  {label} <span style={styles.modelCount}>{cases.length}건</span>
+                </summary>
+                <ul style={styles.modelList}>
+                  {cases.map((item) => (
+                    <li key={item.slug}>
+                      <Link href={getPublicRepairCasePath(item.slug)} prefetch={false} style={styles.modelLink}>
+                        {getLegacyRepairCaseTitle(item.slug, item.title) || item.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ))}
+          </section>
+        )}
+
         {activeBranches.length > 0 && (
         <section style={styles.branchSection}>
           <div style={styles.sectionHeader}>
@@ -815,6 +843,34 @@ const styles = {
     lineHeight: 1.75,
   },
 
+  modelGroup: {
+    borderBottom: "1px solid #dbe4ee",
+  },
+  modelSummary: {
+    cursor: "pointer",
+    padding: "15px 4px",
+    fontWeight: 800,
+    color: "#0f2948",
+  },
+  modelCount: {
+    marginLeft: "6px",
+    fontSize: "14px",
+    color: "#52657b",
+  },
+  modelList: {
+    paddingLeft: "20px",
+    margin: "0 0 12px",
+  },
+  modelLink: {
+    display: "block",
+    padding: "11px 4px",
+    color: "#174ca3",
+    lineHeight: 1.6,
+    wordBreak: "keep-all",
+    overflowWrap: "anywhere",
+    textDecoration: "underline",
+    textUnderlineOffset: "3px",
+  },
   focusCase: {
     marginTop: "24px",
     padding: "32px",
