@@ -24,7 +24,8 @@ const SEO_RELEASE_LAST_MODIFIED = new Date("2026-09-09T00:00:00+09:00");
 // modification time.
 const BRANCH_CONTENT_LAST_MODIFIED = new Date("2026-11-04T00:00:00+09:00");
 
-const SEOLLEUNG_HOURS_LAST_MODIFIED = new Date("2026-12-16T00:00:00+09:00");
+// Seolleung only, including the iPhone visit guide and Google Maps listing.
+const SEOLLEUNG_HOURS_LAST_MODIFIED = new Date("2026-12-25T00:00:00+09:00");
 
 function toValidDate(value) {
   if (!value) {
