@@ -88,6 +88,9 @@ export default async function AssistantPage({ searchParams }) {
               <a href="#email-inquiry" className={styles.deskTextLink}>{guideOnly ? "이메일 문의" : "Email"}</a>
               <a href="#website-recheck" className={styles.deskTextLink}>기존 문의 답변 조회</a>
             </nav>
+            <p lang="en" className={styles.deskIntro} style={{marginTop: 18}}>
+              Choose a branch and language to ask about a repair. No Korean phone number needed.
+            </p>
             <VisitLinks desk />
           </div>
           <aside className={styles.deskStatus} aria-label="Service availability">
