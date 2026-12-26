@@ -1,3 +1,4 @@
+import { visitPath, languages, locations } from "@/lib/visitGuide";
 import { supabase } from "@/lib/supabase";
 import { isPublicRepairCaseSlug } from "@/lib/publicRepairCases";
 import { getRepairService, getRepairServiceSlugs } from "@/lib/repairServices";
@@ -291,6 +292,13 @@ export default async function sitemap() {
     ...staticPages,
     ...repairServicePages,
     ...branchPages,
+    ...activeBranchSlugs.filter(slug => Object.hasOwn(locations, slug)).flatMap(slug =>
+      Object.keys(languages).map(lang => ({
+        url: baseUrl + visitPath(slug, lang),
+        changeFrequency: "monthly",
+        priority: 0.75,
+      })),
+    ),
     ...noticePages,
     ...repairCasePages,
   ];

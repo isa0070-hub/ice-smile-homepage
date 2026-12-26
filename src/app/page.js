@@ -1,3 +1,4 @@
+import VisitLinks from "@/components/VisitLinks";
 import PhoneContactButton from "@/components/PhoneContactButton";
 import HomeHeroCarousel from "@/components/HomeHeroCarousel";
 import Image from "@/components/SiteImage";
@@ -223,6 +224,8 @@ export default async function Home() {
           </p>
         </div>
       </section>
+
+      <VisitLinks />
 
       <section id="repair-items" style={sectionStyle}>
         <h2 style={titleStyle}>수리 가능 품목</h2>

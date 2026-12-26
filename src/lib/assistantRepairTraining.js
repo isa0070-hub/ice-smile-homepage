@@ -160,7 +160,7 @@ const productIdentification = {
   lg: {
     serviceSlugs: ["notebook-tablet"],
     fieldsIfAvailable: ["LG Gram/Ultra PC or other series", "full model code including suffix when available", "whether the customer read the bottom label or the already accessible Windows system information"],
-    prompt: "For LG laptops such as Gram, Ultra PC and 15U/15UD families, ask for the full printed or displayed model code, including a suffix after the hyphen when present. 'LG Gram 16-inch', 'LG 15U' or 'LG 15UD' alone may be insufficient for part identification. Use an already readable bottom label or Windows System Information > System Model if accessible. If it does not show the full suffix, keep that detail unknown; never force software installation, serial-number submission or powering on a damaged device.",
+    prompt: "For LG laptops such as Gram, Ultra PC and 15U/15UD families, ask for the full printed or displayed model code, including a suffix after the hyphen when present. 'LG Gram 16-inch', 'LG 15U' or 'LG 15UD' alone may be insufficient for part identification. Use an already readable bottom label or Windows System Information > System Model if accessible. If it does not show the full suffix, leave that detail unknown. Do not require software installation, a serial number or powering on a damaged device.",
     source: "https://www.lge.co.kr/support/solutions-20150740490620",
   },
   asus: {
@@ -184,7 +184,7 @@ const productIdentification = {
   samsung: {
     serviceSlugs: ["notebook-tablet"],
     fieldsIfAvailable: ["non-Galaxy Samsung Notebook series only", "full model code as shown on the label or accessible system information", "checking method"],
-    prompt: "All Galaxy Book and Galaxy-series devices are explicitly NOT serviced. For non-Galaxy Samsung notebook models, ask for the exact full model code when available and verify shop acceptance. Never infer panel compatibility or demand serial numbers.",
+    prompt: "All Galaxy Book and Galaxy-series devices are explicitly NOT serviced. For non-Galaxy Samsung notebook models, ask for the exact full model code when available and verify shop acceptance. Do not infer panel compatibility or require a serial number.",
   },
   notebookTablet: {
     serviceSlugs: ["notebook-tablet"],
