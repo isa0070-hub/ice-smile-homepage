@@ -24,10 +24,10 @@ const SEO_RELEASE_LAST_MODIFIED = new Date("2026-09-09T00:00:00+09:00");
 // modification time.
 const BRANCH_CONTENT_LAST_MODIFIED = new Date("2026-11-04T00:00:00+09:00");
 
-// Only these locations received the iPhone visit guides and new map links.
+// Only pages with new visit guides, case links or map navigation changed.
 const BRANCH_PAGE_UPDATES = {
-  seolleung: new Date("2026-12-25T22:48:00+09:00"),
-  gangbyeon: new Date("2026-12-25T00:00:00+09:00"),
+  seolleung: new Date("2026-12-26T09:42:00+09:00"),
+  gangbyeon: new Date("2026-12-26T09:42:00+09:00"),
 };
 
 function toValidDate(value) {
@@ -194,7 +194,7 @@ export default async function sitemap() {
   const staticPages = [
     {
       url: baseUrl,
-      ...(latestCaseDate ? { lastModified: latestCaseDate } : {}),
+      lastModified: getMostRecentDate(latestCaseDate, BRANCH_PAGE_UPDATES.gangbyeon),
       changeFrequency: "daily",
       priority: 1,
     },
@@ -208,6 +208,7 @@ export default async function sitemap() {
     // 15순위: 지점안내 검색 페이지
     {
       url: `${baseUrl}/branches`,
+      lastModified: getMostRecentDate(...Object.values(BRANCH_PAGE_UPDATES)),
       changeFrequency: "monthly",
       priority: 0.9,
     },

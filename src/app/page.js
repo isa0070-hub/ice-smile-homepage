@@ -496,7 +496,7 @@ export default async function Home() {
 
             <h3>
               <Link href="/branches/gangbyeon" style={branchTitleLinkStyle}>
-                강변점
+                강변점 · 광진구 강변역
               </Link>
             </h3>
             <p>서울특별시 광진구 광나루로56길 85</p>
@@ -516,6 +516,16 @@ export default async function Home() {
               >
                 네이버지도 보기
               </a>
+              {" · "}
+              <a
+                href={branchSeo.gangbyeon.googleMap}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="강변점 구글 지도 보기"
+                style={branchMapLinkStyle}
+              >
+                구글 지도 보기
+              </a>
             </p>
           </div>
 
@@ -530,7 +540,7 @@ export default async function Home() {
 
             <h3>
               <Link href="/branches/seolleung" style={branchTitleLinkStyle}>
-                선릉점
+                선릉점 · 강남구 선릉역
               </Link>
             </h3>
             <p>서울특별시 강남구 테헤란로 406</p>
@@ -550,6 +560,16 @@ export default async function Home() {
                 style={branchMapLinkStyle}
               >
                 네이버지도 보기
+              </a>
+              {" · "}
+              <a
+                href={branchSeo.seolleung.googleMap}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="선릉점 구글 지도 보기"
+                style={branchMapLinkStyle}
+              >
+                구글 지도 보기
               </a>
             </p>
           </div>

@@ -294,8 +294,8 @@ test("only the two updated branches get a new sitemap modification date", () => 
   )
   const overrides = sitemapSource.match(/const BRANCH_PAGE_UPDATES = \{([^}]+)\}/)?.[1]
   assert.ok(overrides)
-  assert.ok(overrides.includes('seolleung: new Date("2026-12-25T22:48:00+09:00")'))
-  assert.ok(overrides.includes('gangbyeon: new Date("2026-12-25T00:00:00+09:00")'))
+  assert.ok(overrides.includes('seolleung: new Date("2026-12-26T09:42:00+09:00")'))
+  assert.ok(overrides.includes('gangbyeon: new Date("2026-12-26T09:42:00+09:00")'))
   assert.doesNotMatch(overrides, /sindorim/)
   assert.match(sitemapSource, /lastModified: BRANCH_PAGE_UPDATES\[slug\] \?\? BRANCH_CONTENT_LAST_MODIFIED/)
 })

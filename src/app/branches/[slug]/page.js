@@ -86,7 +86,14 @@ function getBranchFaqs(seo) {
       question: "강변역에서 아이폰 수리를 맡기려면 테크노마트 어디로 가면 되나요?",
       answer: `강변역 1번 출구 쪽 강변테크노마트로 들어오세요. 5층에서 B구역 표지판을 따라 20호를 찾으시면 됩니다. ${seo.businessHours.closed}이므로 방문 전에 영업일을 확인해 주세요.`,
     }] : []),
+    ...(seo.slug === "gangbyeon" ? [{
+      question: "토요일에 강변점에서 아이폰을 수리하려면 몇 시까지 가야 하나요?",
+      answer: "토요일은 오전 10시부터 오후 6시까지 운영하며 공휴일은 쉽니다. 마감 전 수리 완료를 원하시면 모델명과 증상을 먼저 알려 주세요. 부품 재고와 작업 시간을 확인해 방문 가능 시간을 안내해 드립니다.",
+    }] : []),
     ...(seo.slug === "seolleung" ? [{
+      question: "선릉역에서 수리점을 찾을 때 어느 건물로 들어가나요?",
+      answer: "선릉역 1번 출구에서 도보 1분 거리인 샹제리제센터로 오세요. A동 엘리베이터를 타고 4층에서 내려 406호 입구의 아이스마일어게인 간판을 확인해 주세요.",
+    }, {
       question: "강남에서 아이폰 액정 수리를 문의하려면 어디로 방문하면 되나요?",
       answer: `아이스마일어게인 선릉점은 선릉역 1번 출구에서 약 1분 거리인 ${seo.address1} ${seo.address2}에 있습니다. ${seo.businessHours.weekdays} 운영하며, 정확한 모델명과 액정 파손·터치·화면 표시 증상을 확인해 주세요. 수리비·부품 재고·작업 시간은 담당자 확인 후 안내합니다.`,
     }] : []),
@@ -666,37 +673,110 @@ export default async function BranchDetailPage({ params }) {
                   위 아이폰 15 침수 수리는 화면과 터치, 충전 검사까지 약 90분이
                   걸렸습니다. 침수 범위와 손상된 부품에 따라 작업 시간은 달라집니다.
                 </p>
+                <details style={{ marginTop: "16px" }}>
+                  <summary style={{ cursor: "pointer", fontWeight: 700 }}>
+                    선릉점 액정·배터리 수리 사례 4건 더 보기
+                  </summary>
+                  <ul style={styles.serviceList}>
+                    <li>
+                      <Link href="/repair-cases/iphone-screen-damage-replacement" prefetch={false} style={styles.inlineLink}>
+                        삼성동에서 맡긴 아이폰 XS 액정 파손
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/repair-cases/iphone-13-pro-screen-repair" prefetch={false} style={styles.inlineLink}>
+                        아이폰 13 프로 화면 전체가 하얗게 변한 경우
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/repair-cases/iphone-14-battery-replacement-2" prefetch={false} style={styles.inlineLink}>
+                        추울 때 아이폰 14 배터리 잔량이 급격히 줄어든 경우
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/repair-cases/iphone-battery-repair-replacement" prefetch={false} style={styles.inlineLink}>
+                        아이폰 14 프로 속도 저하와 반복 재부팅
+                      </Link>
+                    </li>
+                  </ul>
+                </details>
               </>
             ) : (
               <>
                 <h2 style={styles.sectionTitle}>광진구 아이폰 수리 사례와 강변점 상담 안내</h2>
                 <p style={styles.areaText}>
-                  화면이 깨졌을 때는 줄이 보이는지, 터치가 되지 않는지 알려 주세요.
-                  배터리가 부풀고 전원이 켜지지 않을 때는 증상이 나타난 순서를 알려 주세요.
+                  광진구 구의동과 광장동, 건대에서 강변점에 맡겨 주신 아이폰 수리 기록입니다.
+                  액정이 깨졌다면 화면 색이 변했는지, 터치가 끊기는 곳이 있는지 확인해 주세요.
+                  배터리 문의는 성능 최대치와 갑자기 꺼지는 증상이 있는지 알려 주시면 됩니다.
                 </p>
-                <ul style={styles.serviceList}>
+                <ul className={branchStyles.iphoneExamples}>
                   <li>
                     <a
                       href="https://ismileagain-gangbyeon.co.kr/repair-cases/iphone-16-display-touch-2/"
-                      style={styles.inlineLink}
+                      className={branchStyles.caseLink}
                     >
-                      구의동 고객의 아이폰 16 액정·터치 불량 수리
+                      <strong>구의동 · 아이폰 16 액정</strong>
+                      <span>깨진 액정을 교체한 뒤 화면과 터치, 충전 상태를 확인했습니다. 작업에는 약 30분이 걸렸습니다.</span>
                     </a>
                   </li>
                   <li>
                     <Link
-                      href="/repair-cases/iphone-16-pro-screen-damage-replacement-2"
-                      style={styles.inlineLink}
+                      href="/repair-cases/iphone-16-battery-replacement"
+                      prefetch={false}
+                      className={branchStyles.caseLink}
                     >
-                      아이폰 16 프로 액정 파손 후 화면에 세로줄이 생겨 액정 교체
+                      <strong>구의동 · 아이폰 16 배터리</strong>
+                      <span>배터리 성능이 77%로 떨어지고 서비스 메시지가 표시된 사례입니다.</span>
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/repair-cases/iphone-15-pro-max-screen-damage-replacement-2"
+                      prefetch={false}
+                      className={branchStyles.caseLink}
+                    >
+                      <strong>광장동 · 아이폰 15 프로 맥스 액정</strong>
+                      <span>기기를 떨어뜨린 뒤 검은 멍이 번지고 화면이 하얗게 변했습니다.</span>
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/repair-cases/iphone-15-pro-back-glass-damage-repair"
+                      prefetch={false}
+                      className={branchStyles.caseLink}
+                    >
+                      <strong>광장동 · 아이폰 15 프로 후면 유리</strong>
+                      <span>깨진 후면 유리를 교체한 과정과 수리 후 상태를 사진으로 확인하세요.</span>
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/repair-cases/iphone-14-pro-battery-replacement"
+                      prefetch={false}
+                      className={branchStyles.caseLink}
+                    >
+                      <strong>건대 · 아이폰 14 프로 배터리</strong>
+                      <span>성능 최대치가 73%로 떨어져 배터리를 교체했습니다.</span>
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      href="/repair-cases/iphone-16-pro-screen-damage-replacement-2"
+                      prefetch={false}
+                      className={branchStyles.caseLink}
+                    >
+                      <strong>아이폰 16 프로 · 세로줄</strong>
+                      <span>액정 파손 후 화면에 세로줄이 생겨 액정을 교체했습니다.</span>
                     </Link>
                   </li>
                   <li>
                     <Link
                       href="/repair-cases/iphone-13-battery-swelling-boot-issue-repair"
-                      style={styles.inlineLink}
+                      prefetch={false}
+                      className={branchStyles.caseLink}
                     >
-                      아이폰 13 배터리 팽창 후 부팅 불가 점검
+                      <strong>아이폰 13 · 부팅 불량</strong>
+                      <span>애플 로고가 나타난 뒤 전원이 꺼져 팽창한 배터리를 교체했습니다.</span>
                     </Link>
                   </li>
                 </ul>
@@ -890,7 +970,7 @@ export default async function BranchDetailPage({ params }) {
                   rel="noreferrer"
                   style={styles.serviceHubLink}
                 >
-                  구글 지도에서 {seo.shortName} 보기
+                  구글 지도에서 {seo.alternateName || seo.shortName} 보기
                 </a>
               )}
               {seo.googleDirections && (
