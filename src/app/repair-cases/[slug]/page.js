@@ -1122,6 +1122,10 @@ export default async function RepairCaseDetailPage({ params }) {
   const deviceModel = makeDeviceModelText(item);
   const displayKeyword = makeMetaKeyword(item);
   const serviceHub = getServiceHubForCase(item);
+  const branchLinkLabel =
+    serviceHub?.href === "/repair-services/iphone" && branchInfo?.seo?.iphoneVisitLabel
+      ? branchInfo.seo.iphoneVisitLabel
+      : getBranchDisplayName(item.branch) || "지점안내";
   const legacyPresentation = getLegacyRepairCasePresentation(item);
   const normalizedSections = normalizeContentSections(
     legacyPresentation.contentSections,
@@ -1309,10 +1313,10 @@ export default async function RepairCaseDetailPage({ params }) {
           <div style={summaryBranchRowStyle}>
             <a
               href={branchInfo?.pageUrl || "/branches"}
-              aria-label={`${getBranchDisplayName(item.branch) || "수리"} 지점 안내 페이지로 이동`}
+              aria-label={`${branchLinkLabel} 위치와 영업시간 보기`}
               style={summaryBranchLinkStyle}
             >
-              {getBranchDisplayName(item.branch) || "지점안내"}
+              {branchLinkLabel}
             </a>
             <span>{branchInfo?.address || "지점안내 페이지에서 확인"}</span>
             {phoneNumber && <span>{phoneNumber}</span>}

@@ -133,6 +133,7 @@ export default async function BranchesPage() {
         {branches.map((branch) => {
           const detailUrl = `/branches/${branch.slug}`
           const displayName = branch.name
+          const location = branchSeo[branch.slug]
 
           return (
             <article
@@ -206,7 +207,7 @@ export default async function BranchesPage() {
                       href={detailUrl}
                       style={styles.detailButton}
                     >
-                      {displayName} 상세보기
+                      {location.iphoneVisitLabel || `${displayName} 상세보기`}
                     </Link>
                   )}
 
@@ -221,8 +222,20 @@ export default async function BranchesPage() {
                     </a>
                   )}
 
+                  {location.googleMap && (
+                    <a
+                      href={location.googleMap}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`${displayName} 구글 지도 보기`}
+                      style={styles.secondaryButton}
+                    >
+                      구글 지도 보기
+                    </a>
+                  )}
+
                   <Link
-                    href="/contact"
+                    href={`/contact?branch=${branch.slug}`}
                     style={styles.secondaryButton}
                   >
                     온라인 문의

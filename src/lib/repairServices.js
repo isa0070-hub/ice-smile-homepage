@@ -1,7 +1,7 @@
 export const repairServices = {
   iphone: {
     slug: "iphone",
-    updatedAt: "2026-12-25",
+    updatedAt: "2026-12-26",
     category: "애플",
     caseTerms: ["아이폰", "iphone"],
 

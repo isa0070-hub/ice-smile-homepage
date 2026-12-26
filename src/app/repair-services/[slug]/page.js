@@ -619,13 +619,18 @@ export default async function RepairServicePage({ params }) {
                   style={styles.branchDetailsLink}
                 >
                   <strong style={styles.branchName}>
-                    {seo.serviceAreaLabel} {service.name} 방문 접수
+                    {service.slug === "iphone" && seo.iphoneVisitLabel
+                      ? seo.iphoneVisitLabel
+                      : `${seo.serviceAreaLabel} ${service.name} 방문 접수`}
                   </strong>
                   <span>{display.address1}</span>
                   <span>{display.address2}</span>
                   {display.business_hours && (
                     <span style={styles.branchHours}>
                       {display.business_hours.weekdays}
+                      {service.slug === "iphone" && display.business_hours.closed && (
+                        <><br />{display.business_hours.closed}</>
+                      )}
                     </span>
                   )}
                   <span style={styles.phone}>{display.phone}</span>

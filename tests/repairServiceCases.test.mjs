@@ -96,7 +96,7 @@ test("curated service links stay public and only changed service hubs carry new 
   for (const slug of ["ipad", "macbook", "apple", "notebook-tablet"]) {
     assert.equal(getRepairService(slug).updatedAt, "2026-12-18", slug);
   }
-  assert.equal(getRepairService("iphone").updatedAt, "2026-12-25");
+  assert.equal(getRepairService("iphone").updatedAt, "2026-12-26");
   for (const slug of ["surface", "lenovo"]) {
     assert.equal(getRepairService(slug).updatedAt, "2026-12-03", slug);
   }
