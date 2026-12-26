@@ -1,0 +1,33 @@
+.panel {
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.panel strong { color: var(--ink); }
+.line { margin: 10px 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.actions button {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f2f7fa;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 650;
+  padding: 8px 11px;
+  cursor: pointer;
+}
+.actions button:hover:not(:disabled) { background: #dfedf4; }
+.result {
+  margin-top: 8px;
+  padding: 10px;
+  color: var(--ink);
+  background: #f5f9fc;
+  white-space: pre-wrap;
+  font-size: 15px;
+}

@@ -1,3 +1,5 @@
+import VisitLinks from "@/components/VisitLinks";
+import { alternatesFor } from "@/lib/visitGuide";
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import Image from "@/components/SiteImage"
@@ -244,6 +246,7 @@ export async function generateMetadata({ params }) {
 
     alternates: {
       canonical: canonicalUrl,
+      languages: alternatesFor(slug),
     },
 
     openGraph: {
@@ -459,6 +462,7 @@ export default async function BranchDetailPage({ params }) {
   <span className="seo-mobile-title-line">{seo.shortName}</span>
 </h1>
         <p style={styles.subtitle}>{seo.description}</p>
+        <VisitLinks branch={slug} />
         {googleDirections && iphoneContactHref && (
           <nav
             aria-label={`${seo.shortName} 길찾기와 아이폰 수리 사례`}

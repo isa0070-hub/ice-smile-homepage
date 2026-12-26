@@ -1,3 +1,4 @@
+import VisitLinks from "@/components/VisitLinks";
 import Link from "next/link";
 import AssistantGuide from "@/components/AssistantGuide";
 import AgentChat from "@/components/AgentChat";
@@ -87,6 +88,7 @@ export default async function AssistantPage({ searchParams }) {
               <a href="#email-inquiry" className={styles.deskTextLink}>{guideOnly ? "이메일 문의" : "Email"}</a>
               <a href="#website-recheck" className={styles.deskTextLink}>기존 문의 답변 조회</a>
             </nav>
+            <VisitLinks desk />
           </div>
           <aside className={styles.deskStatus} aria-label="Service availability">
             <p className={styles.deskStep}>{guideOnly ? "상담 제공 상태" : "SERVICE STATUS"}</p>
