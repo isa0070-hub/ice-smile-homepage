@@ -1,3 +1,4 @@
+import { labels, storyPath } from "@/lib/iphoneStories";
 import { records, caseLabels } from "@/lib/visitCases";
 import { notFound } from "next/navigation";
 import Image from "next/image";
@@ -79,6 +80,11 @@ export default async function Visit({ params }) {
             </a>)}
         </div>
       </section>
+      <nav className={css.stories} aria-label={labels[lang][0]}>
+        <strong>{labels[lang][0]}</strong>
+        <a href={storyPath("iphone-screen",lang)}>iPhone 16 Pro · {labels[lang][7]} →</a>
+        <a href={storyPath("iphone-battery",lang)}>iPhone 14 · {labels[lang][8]} →</a>
+      </nav>
       <div id="location" className={css.location}>
         <section>
           <h2>{label.directions}</h2>

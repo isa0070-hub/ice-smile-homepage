@@ -1,3 +1,4 @@
+import { stories, storyPath } from "@/lib/iphoneStories";
 import { records } from "@/lib/visitCases";
 import { visitPath, languages, locations } from "@/lib/visitGuide";
 import { supabase } from "@/lib/supabase";
@@ -300,6 +301,7 @@ export default async function sitemap() {
         priority: 0.75,
       }))),
     ),
+    ...Object.keys(stories).flatMap(topic => Object.keys(languages).map(lang => ({ url:baseUrl+storyPath(topic,lang) }))),
     ...noticePages,
     ...repairCasePages,
   ];
