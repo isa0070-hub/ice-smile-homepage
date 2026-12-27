@@ -46,3 +46,10 @@
   .hero,.location {grid-template-columns:1fr 1fr;gap:18px;padding:16px 0}
   .hero h1 {font-size:26px}
 }
+.record {max-width:760px;margin:40px auto}
+.record h1 {line-height:1.18;font-size:clamp(28px,5vw,44px);margin:12px 0 24px}
+.record p {margin-bottom:14px}
+.record section {margin-top:28px}
+.examples {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin-bottom:28px}
+.examples a {border:1px solid #bddad6;padding:16px;border-radius:10px;font-weight:700}
+.examples a:hover {background:#eef9f7}

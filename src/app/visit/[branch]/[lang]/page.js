@@ -1,3 +1,4 @@
+import { records, caseLabels } from "@/lib/visitCases";
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import VisitorDesk from "@/components/VisitorDesk";
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }) {
     title: { absolute: title }, description,
     alternates: { canonical, languages: alternatesFor(branch) },
     openGraph: { title, description, url: canonical, siteName: "i-Smile Again",
-      locale: {en:"en_US", ja:"ja_JP", "zh-Hans":"zh_CN", "zh-Hant":"zh_TW"}[lang],
+      locale: {en:"en_US", ja:"ja_JP", "zh-Hans":"zh_CN"}[lang],
       images: [{url: photo, alt: item.alt}] },
   };
 }
@@ -87,6 +88,13 @@ export default async function Visit({ params }) {
       </div>
       <section className={css.info}>
         <h2>{label.what}</h2><p>{label.services}</p><p>{label.note}</p>
+      </section>
+      <section>
+        <h2>{caseLabels[lang][0]}</h2>
+        <div className={css.examples}>
+          {Object.entries(records[branch]).map(([repair,entry]) =>
+            <a key={repair} href={visitPath(branch,lang)+"/"+repair}>{entry[lang][0]} →</a>)}
+        </div>
       </section>
       <VisitorDesk lang={lang} branch={branch} />
     </main>

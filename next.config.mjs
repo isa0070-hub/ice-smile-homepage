@@ -44,6 +44,11 @@ const nextConfig = {
 
   async redirects() {
     return [
+      ...["seolleung", "gangbyeon"].map(branch => ({
+        source: "/visit/" + branch + "/zh-Hant",
+        destination: "/visit/" + branch + "/zh-Hans",
+        permanent: true,
+      })),
       {
         source: "/m/home.html",
         destination: "/branches/gangbyeon",

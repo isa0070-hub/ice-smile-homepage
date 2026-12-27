@@ -1,3 +1,4 @@
+import VisitLinks from "@/components/VisitLinks";
 import PhoneContactButton from "@/components/PhoneContactButton";
 import AssistantDiscovery from "@/components/AssistantDiscovery";
 import { getAssistantDiscoveryPage } from "@/lib/assistantDiscovery";
@@ -1167,6 +1168,7 @@ export default async function RepairCaseDetailPage({ params }) {
 
   return (
     <main style={{ maxWidth: "1280px", margin: "80px auto", padding: "24px" }}>
+      {branchInfo?.seo?.slug && <VisitLinks branch={branchInfo.seo.slug} caseSlug={item.slug} />}
       <style>{`
         @media (max-width: 1100px) {
           .repair-related-grid {

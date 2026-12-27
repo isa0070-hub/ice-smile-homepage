@@ -1,6 +1,6 @@
 import { branchSeo } from "./branchSeo.js";
 
-export const languages = { en: "English", ja: "日本語", "zh-Hans": "简体中文", "zh-Hant": "繁體中文" };
+export const languages = { en: "English", ja: "日本語", "zh-Hans": "简体中文" };
 export const locations = { seolleung: "Seolleung", gangbyeon: "Gangbyeon" };
 export function visitPath(branch, lang) {
   return Object.hasOwn(locations, branch) && Object.hasOwn(languages, lang)
@@ -62,22 +62,6 @@ const copy = {
       title: "首尔广津区 iPhone 维修", stop: "江边站 1 号出口", room: "Techno Mart 5 楼 B-20 号",
       way: "地铁 2 号线江边站 1 号出口步行约 3 分钟，即可到达 Techno Mart。上 5 楼后前往 B 区。B-20 店铺上方标有 B-020，旁边有蓝色的“스마트폰 사설수리”招牌。",
       closed: "周日、韩国法定节假日及每月第二和第四个星期二休息。", alt: "江边站旁的 Techno Mart 大楼",
-    },
-  },
-  "zh-Hant": {
-    guide: "到店指南", other: "另一間門市", request: "詢問維修", directions: "交通方式", hours: "營業時間", time: "韓國時間",
-    weekday: "週一至週五", sat: "週六", independent: "獨立維修店", taxi: "請向計程車司機或飯店櫃檯出示以下地址",
-    what: "到店前請確認", services: "提供 iPhone 與 iPad 螢幕破裂、電池、充電異常及進水檢測，也維修 MacBook、Surface 和 Lenovo 筆電及平板電腦。",
-    note: "請告訴我們裝置型號、故障情形及希望取件的時間。出發前請先確認預估總價（韓元）、零件庫存、取件時間、海外信用卡付款方式與保固條件。",
-    seolleung: {
-      title: "首爾江南 iPhone 維修", stop: "宣陵站 1 號出口", room: "A 棟 4 樓 406 室",
-      way: "從 1 號出口步行約 1 分鐘，找到標有「샹제리제센터」的大樓。搭 A 棟電梯到 4 樓，找到 406 室的紫色大門，門旁有 i-Smile Again 招牌。",
-      closed: "週六、週日、韓國國定假日及補假日公休。", alt: "406 室門口的門市招牌",
-    },
-    gangbyeon: {
-      title: "首爾廣津區 iPhone 維修", stop: "江邊站 1 號出口", room: "Techno Mart 5 樓 B-20 號",
-      way: "從地鐵 2 號線江邊站 1 號出口步行約 3 分鐘抵達 Techno Mart。上 5 樓後前往 B 區。B-20 店舖上方標有 B-020，旁邊有藍色的「스마트폰 사설수리」招牌。",
-      closed: "週日、韓國國定假日及每月第二、第四個星期二公休。", alt: "江邊站旁的 Techno Mart 大樓",
     },
   },
 };
