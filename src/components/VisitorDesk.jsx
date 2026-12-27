@@ -4,9 +4,23 @@ import { useRef, useState } from "react";
 import { ASSISTANT_EMAIL, ASSISTANT_EMAIL_HREF } from "@/lib/assistantContact";
 import { isAsyncTicketId } from "@/lib/assistantAsyncProtocol";
 import { deskCopy } from "@/lib/visitorDeskCopy";
-import { buildVisitorTicket, decodeVisitorCode, visitorIssues, visitorReply } from "@/lib/visitorDesk";
+import { buildVisitorTicket, decodeVisitorCode, visitorDevices, visitorIssues, visitorReply } from "@/lib/visitorDesk";
 import { translateLocally } from "@/lib/localTranslation";
 import styles from "./VisitorDesk.module.css";
+
+const photoTips = {
+  en: ["For photos, email a close-up of the damage. Hide faces, notifications and device identifiers.", "Model", "Issue", "Preferred pickup time (Korea)"],
+  ja: ["写真は破損箇所のみをメールでお送りください。顔・通知・端末識別番号は隠してください。", "機種", "症状", "受け取り希望日時（韓国時間）"],
+  "zh-Hans": ["如需发送照片，请通过邮件发送损坏部位的近照。请遮挡人脸、通知和设备识别码。", "型号", "故障", "希望取机时间（韩国时间）"],
+  "zh-Hant": ["如需寄送照片，請以電子郵件寄送損壞部位的近照。請遮住人臉、通知和裝置識別碼。", "型號", "故障", "希望取機時間（韓國時間）"],
+};
+
+function PhotoInquiry({ branch, lang, t }) {
+  const [tip, ...fields] = photoTips[lang] || photoTips.en;
+  const subject = encodeURIComponent(branch + " · " + t.title);
+  const body = encodeURIComponent(fields.map(field => field + ": ").join("\r\n"));
+  return <p>{tip}<br/>{t.email} <a href={ASSISTANT_EMAIL_HREF + "?subject=" + subject + "&body=" + body}>{ASSISTANT_EMAIL}</a></p>;
+}
 
 const endpoint = "/api/assistant-followups";
 const options = { cache: "no-store", credentials: "same-origin", redirect: "error", referrerPolicy: "same-origin" };
@@ -141,7 +155,7 @@ function Desk({ lang, branch, t }) {
       <h2 id="desk-title">{t.title}</h2>
       <p>{t.intro}</p>
       {t.faq.map(([q,a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}
-      <p>{t.email} <a href={ASSISTANT_EMAIL_HREF + "?subject=" + encodeURIComponent(branch + " · " + t.title)}>{ASSISTANT_EMAIL}</a></p>
+      <PhotoInquiry branch={branch} lang={lang} t={t} />
     </div>
     <div className={styles.panel}>
       <Recheck key={receipt ? "new" : "previous"} initial={receipt?.code || ""} t={t} lang={lang}/>
@@ -158,7 +172,7 @@ function Desk({ lang, branch, t }) {
             <label>{t.device}
               <select name="device" required defaultValue="">
                 <option value="" disabled>—</option>
-                {["iPhone", "iPad", "Apple Watch"].map(d => <option key={d}>{d}</option>)}
+                {visitorDevices.map(d => <option key={d}>{d}</option>)}
               </select>
             </label>
             <label>{t.model}<input name="model" maxLength={75} placeholder="iPhone 15 Pro"/></label>
