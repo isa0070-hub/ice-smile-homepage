@@ -10,6 +10,8 @@ test("six unique guides point to the right local business and the correct hours"
       assert.equal(alternatesFor(b)[l], visitPath(b,l));
       assert.equal(alternatesFor(b).ko, "/branches/"+b);
       assert.equal(guide.seo.slug,b);
+      assert.match(guide.label.services,/iPad.*Apple Watch/);
+      assert.doesNotMatch(guide.description,/Lenovo|Surface|MacBook/);
       assert.ok(guide.title.includes(station));
       const sl = b==="seolleung";
       assert.ok(guide.item.room.includes(sl ? "406" : "20"));
@@ -45,5 +47,5 @@ test("each visitor guide has translated local cases and a permanent legacy redir
       }
     }
   }
-  assert.equal(paths.size,12);
+  assert.equal(paths.size,18);
 });

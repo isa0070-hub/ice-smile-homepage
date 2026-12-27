@@ -16,14 +16,14 @@ export async function generateMetadata({ params }) {
   const { branch, lang } = await params;
   const guide = getVisit(branch, lang);
   if (!guide) notFound();
-  const { title, description, photo, item } = guide;
+  const { title, description, photo, label } = guide;
   const canonical = visitPath(branch, lang);
   return {
     title: { absolute: title }, description,
     alternates: { canonical, languages: alternatesFor(branch) },
     openGraph: { title, description, url: canonical, siteName: "i-Smile Again",
       locale: {en:"en_US", ja:"ja_JP", "zh-Hans":"zh_CN"}[lang],
-      images: [{url: photo, alt: item.alt}] },
+      images: [{url: photo, alt: label.alt}] },
   };
 }
 
@@ -41,7 +41,7 @@ export default async function Visit({ params }) {
     <main lang={lang} className={css.wrap}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html:JSON.stringify(graph).replace(/</g, "\\u003c") }} />
       <nav className={css.bar} aria-label={label.guide}>
-        <strong>i-Smile Again · {locations[branch]}</strong>
+        <strong><svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36"><rect width="36" height="36" rx="12" fill="#095bde"/><path d="M9 19q9 14 18 0M13 11v2m10-2v2" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round"/></svg> i-Smile Again <span>{locations[branch]}</span></strong>
         <div>
           <a href={"/branches/"+branch} lang="ko">한국어</a>
           {Object.entries(languages).map(([code,name]) => (
@@ -53,21 +53,36 @@ export default async function Visit({ params }) {
         <section>
           <p className={css.eyebrow}>{label.independent}</p>
           <h1>{item.title}</h1>
-          <p className={css.station}>{item.stop}<br/>{item.room}</p>
+          <p className={css.summary}>{label.services}</p>
+          <p className={css.station}><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 22S4 14 4 10a8 8 0 1 1 16 0c0 4-8 12-8 12Z"/><circle cx="12" cy="10" r="3"/></svg>{item.stop}</p>
           <div className={css.actions}>
             <a href="#desk">{label.request} ↘</a>
             <a href="#location">{label.directions}</a>
           </div>
         </section>
         <figure>
-          <Image src={photo} alt={item.alt} width={branch==="seolleung"?1200:1280} height={branch==="seolleung"?900:720} priority unoptimized />
-          <figcaption>{item.room}</figcaption>
+          <Image src={photo} alt={label.alt} width={1200} height={800} priority unoptimized />
+          <figcaption>{{en:"AI illustration",ja:"AI生成イメージ","zh-Hans":"AI 生成示意图"}[lang]}</figcaption>
         </figure>
       </div>
+      <section className={css.repairs}>
+        <h2>{caseLabels[lang][0]}</h2>
+        <div className={css.examples}>
+          {Object.entries(records[branch]).map(([repair,entry],i) =>
+            <a key={repair} href={visitPath(branch,lang)+"/"+repair}>
+              <svg aria-hidden="true" viewBox="0 0 48 48" width="48" height="48" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+                {i===2 ? <><path d="M15 11l2-8h14l2 8m-18 26 2 8h14l2-8m6-17v5"/><rect x="11" y="11" width="26" height="26" rx="8"/><path d="M24 17v7l5 3"/></> :
+                  <><rect x={i?7:12} y="4" width={i?34:24} height="40" rx="6"/><path d="M20 39h8"/>{!i&&<path d="M21 9h6"/>}</>}
+              </svg>
+              <strong>{["iPhone","iPad","Apple Watch"][i]}</strong>
+              <span>{entry[lang][0]}</span><b aria-hidden="true">↗</b>
+            </a>)}
+        </div>
+      </section>
       <div id="location" className={css.location}>
         <section>
           <h2>{label.directions}</h2>
-          <p>{item.way}</p>
+          <strong>{item.room}</strong><p>{item.way}</p>
           <div className={css.maps}><a href={seo.googleMap} rel="noreferrer" target="_blank">Google Maps ↗</a>
             <a href={seo.naverMap} rel="noreferrer" target="_blank">NAVER Map ↗</a></div>
           <div className={css.address}>
@@ -87,14 +102,7 @@ export default async function Visit({ params }) {
         </section>
       </div>
       <section className={css.info}>
-        <h2>{label.what}</h2><p>{label.services}</p><p>{label.note}</p>
-      </section>
-      <section>
-        <h2>{caseLabels[lang][0]}</h2>
-        <div className={css.examples}>
-          {Object.entries(records[branch]).map(([repair,entry]) =>
-            <a key={repair} href={visitPath(branch,lang)+"/"+repair}>{entry[lang][0]} →</a>)}
-        </div>
+        <h2>{label.what}</h2><p>{label.note}</p>
       </section>
       <VisitorDesk lang={lang} branch={branch} />
     </main>

@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { ASSISTANT_EMAIL, ASSISTANT_EMAIL_HREF } from "@/lib/assistantContact";
 import { isAsyncTicketId } from "@/lib/assistantAsyncProtocol";
 import { deskCopy } from "@/lib/visitorDeskCopy";
-import { buildVisitorTicket, decodeVisitorCode, visitorDevices, visitorIssues, visitorReply } from "@/lib/visitorDesk";
+import { buildVisitorTicket, decodeVisitorCode, visitorIssues, visitorReply } from "@/lib/visitorDesk";
 import { translateLocally } from "@/lib/localTranslation";
 import styles from "./VisitorDesk.module.css";
 
@@ -158,7 +158,7 @@ function Desk({ lang, branch, t }) {
             <label>{t.device}
               <select name="device" required defaultValue="">
                 <option value="" disabled>—</option>
-                {visitorDevices.map(d => <option key={d}>{d}</option>)}
+                {["iPhone", "iPad", "Apple Watch"].map(d => <option key={d}>{d}</option>)}
               </select>
             </label>
             <label>{t.model}<input name="model" maxLength={75} placeholder="iPhone 15 Pro"/></label>
