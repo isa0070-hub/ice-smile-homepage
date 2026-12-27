@@ -1392,3 +1392,18 @@ form {
     white-space: nowrap !important;
   }
 }
+
+/* Two balanced lines on small screens, one line on desktop. */
+.home-hero .home-hero-title {
+  font-size: min(3.85vw, 62px) !important;
+  letter-spacing: -0.035em;
+  word-break: keep-all;
+}
+@media (max-width: 959px) {
+  .home-hero .home-hero-title {
+    font-size: clamp(18px, 6.3vw, 44px) !important;
+    line-height: 1.35 !important;
+  }
+  .home-hero-title > span { display: block; }
+  .home-hero-title > .hero-device-divider { display: none; }
+}
