@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import CaseWriter from "./CaseWriter";
+import { titleIssues, tidyTitle } from "@/lib/caseWriter.mjs";
 import { adminFetch } from "@/lib/adminClient";
 import { generateEnglishSlug } from "@/lib/seoEngine";
 import {
@@ -317,6 +319,7 @@ function SearchPreview({ title, slug, description }) {
 }
 
 export default function AdminRepairCasesPage() {
+  const [writerKey, setWriterKey] = useState(0);
   const [draft, setDraft] = useState(createInitialDraft);
   const [titleEdited, setTitleEdited] = useState(false);
   const [slugEdited, setSlugEdited] = useState(false);
@@ -353,7 +356,7 @@ export default function AdminRepairCasesPage() {
     [draft, effectiveRepairLabel],
   );
   const generatedTitle = useMemo(
-    () => buildRepairCaseTitle(authoringDraft),
+    () => tidyTitle(buildRepairCaseTitle(authoringDraft)),
     [authoringDraft],
   );
   const effectiveTitle = titleEdited ? draft.title : generatedTitle;
@@ -808,6 +811,7 @@ export default function AdminRepairCasesPage() {
   }
 
   function resetForm() {
+    setWriterKey(key => key + 1);
     setDraft(createInitialDraft());
     setTitleEdited(false);
     setSlugEdited(false);
@@ -956,6 +960,11 @@ export default function AdminRepairCasesPage() {
               onChange={handleFactChange} placeholder="예: 아이폰 16 프로, 서피스 프로 9" />
           </div>
         </section>
+
+        <CaseWriter key={writerKey} draft={draft} saving={saving} onApply={changes => {
+          setDraft(previous => ({ ...previous, ...changes }));
+          if (changes.title) setTitleEdited(true);
+        }} />
 
         <section style={stepSectionStyle}>
           <div style={stepHeaderStyle}>
@@ -1395,6 +1404,10 @@ export default function AdminRepairCasesPage() {
               <h2 style={sectionTitleStyle}>검색 노출 준비</h2>
             </div>
           </div>
+
+          {titleIssues(effectiveTitle, draft.model, draft.symptom).map(issue => (
+            <div key={issue} style={{ color: "#9a3412" }}>제목 검토 · {issue}</div>
+          ))}
 
           <div
             style={{
