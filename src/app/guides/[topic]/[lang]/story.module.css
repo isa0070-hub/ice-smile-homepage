@@ -8,7 +8,7 @@
 .pair figure>div{position:relative;aspect-ratio:1;background:#101a28;border-radius:18px;overflow:hidden}
 .pair figcaption{font-size:14px;line-height:1.5;padding:10px 0}
 .step{display:flex;gap:clamp(14px,3vw,32px);padding:26px 0;border-top:1px solid #dfe6ef}
-.step>span{font:bold 20px/1.55 ui-monospace,monospace;color:#095bde}
+.step>span{white-space:nowrap;flex:none;font:bold 20px/1.55 ui-monospace,monospace;color:#095bde}
 .contact{background:#edf5ff;padding:clamp(18px,4vw,34px);border-radius:20px;margin:36px 0 24px}
 .contact p+p{margin:12px 0 22px}
 .story .contact a{display:grid;color:white;background:#064ebd;border-radius:13px;padding:14px 18px;text-decoration:none}
