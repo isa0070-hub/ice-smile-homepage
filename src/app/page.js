@@ -23,7 +23,7 @@ import RecentInquiryList from "@/components/RecentInquiryList";
 export const revalidate = 900;
 
 export const metadata = {
-  title: "아이폰·아이패드·맥북·서피스 전문 수리센터 | 아이스마일어게인",
+  title: "아이폰·아이패드·맥북·서피스·레노버 전문 수리센터 | 아이스마일어게인",
   description:
     "강변·선릉·신도림 3개 지점에서 아이폰, 아이패드, 맥북, 애플워치, 서피스, 레노버, LG그램을 점검·수리합니다. 방문 및 전국 택배 접수, 수리 후 기능 검수와 품질보증 안내.",
 
@@ -32,7 +32,7 @@ export const metadata = {
   },
 
   openGraph: {
-    title: "아이폰·아이패드·맥북·서피스 전문 수리센터 | 아이스마일어게인",
+    title: "아이폰·아이패드·맥북·서피스·레노버 전문 수리센터 | 아이스마일어게인",
     description:
       "강변·선릉·신도림 3개 지점의 스마트기기 수리 안내와 실제 수리사례를 확인하세요.",
     url: "/",
@@ -49,7 +49,7 @@ export const metadata = {
 
   twitter: {
     card: "summary_large_image",
-    title: "아이폰·아이패드·맥북·서피스 전문 수리센터 | 아이스마일어게인",
+    title: "아이폰·아이패드·맥북·서피스·레노버 전문 수리센터 | 아이스마일어게인",
     description:
       "강변·선릉·신도림 3개 지점의 스마트기기 수리 안내와 실제 수리사례를 확인하세요.",
   },
@@ -156,7 +156,6 @@ export default async function Home() {
           <h1
             className="home-hero-title"
             style={{
-              fontSize: "clamp(30px, 5vw, 62px)",
               marginBottom: "24px",
               fontWeight: "900",
               textAlign: "center",
@@ -164,11 +163,9 @@ export default async function Home() {
               textShadow: "0 4px 20px rgba(0,0,0,0.6)",
             }}
           >
-            아이폰 · 아이패드 · 맥북 ·{" "}
-            <br className="seo-mobile-title-break" aria-hidden="true" />
-            <span className="seo-mobile-title-line">
-              서피스 전문 수리센터
-            </span>
+            <span>아이폰 · 아이패드 · 맥북</span>
+            <span className="hero-device-divider"> · </span>
+            <span>서피스 · 레노버 전문 수리센터</span>
           </h1>
 
           <p
