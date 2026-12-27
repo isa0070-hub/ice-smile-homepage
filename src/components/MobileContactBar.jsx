@@ -14,7 +14,7 @@ export default function MobileContactBar() {
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );
 
-  if (excluded || pathname.startsWith("/visit/")) return null;
+  if (excluded || pathname.startsWith("/visit/") || pathname.startsWith("/guides/")) return null;
 
   const branchPageSlug =
     pathname.match(/^\/branches\/(gangbyeon|seolleung|sindorim)\/?$/)?.[1];

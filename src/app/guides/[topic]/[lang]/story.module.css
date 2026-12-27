@@ -1,0 +1,16 @@
+.story{max-width:860px;margin:clamp(26px,5vw,64px) auto;line-height:1.8;color:#324968;overflow-wrap:anywhere}
+.story h1,.story h2{color:#10223e;text-wrap:balance}
+.story h1{font-size:clamp(30px,4.3vw,52px);line-height:1.16;letter-spacing:-.04em;margin:12px 0 20px}
+.story header>p:last-child{font-size:clamp(17px,2vw,20px);line-height:1.65}
+.pair,.contact>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.pair{margin:32px 0 12px}
+.pair figure{margin:0}
+.pair figure>div{position:relative;aspect-ratio:1;background:#101a28;border-radius:18px;overflow:hidden}
+.pair figcaption{font-size:14px;line-height:1.5;padding:10px 0}
+.step{display:flex;gap:clamp(14px,3vw,32px);padding:26px 0;border-top:1px solid #dfe6ef}
+.step>span{white-space:nowrap;flex:none;font:bold 20px/1.55 ui-monospace,monospace;color:#095bde}
+.contact{background:#edf5ff;padding:clamp(18px,4vw,34px);border-radius:20px;margin:36px 0 24px}
+.contact p+p{margin:12px 0 22px}
+.story .contact a{display:grid;color:white;background:#064ebd;border-radius:13px;padding:14px 18px;text-decoration:none}
+.story .contact a:hover{background:#10223e}
+@media(max-width:580px){.contact>div{grid-template-columns:1fr;gap:10px}.pair{gap:10px}.pair figcaption{font-size:13px}.step h2{font-size:21px}}

@@ -10,6 +10,7 @@ export default function FloatingNaverTalk() {
     pathname === "/admin" ||
     pathname.startsWith("/admin/") ||
     pathname.startsWith("/visit/") ||
+    pathname.startsWith("/guides/") ||
     pathname.startsWith("/landing/")
   ) {
     return null;
