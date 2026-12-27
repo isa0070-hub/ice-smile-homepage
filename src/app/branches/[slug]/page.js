@@ -416,6 +416,7 @@ export default async function BranchDetailPage({ params }) {
 
   return (
     <main style={styles.page}>
+      <VisitLinks branch={slug} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -462,7 +463,7 @@ export default async function BranchDetailPage({ params }) {
   <span className="seo-mobile-title-line">{seo.shortName}</span>
 </h1>
         <p style={styles.subtitle}>{seo.description}</p>
-        <VisitLinks branch={slug} />
+
         {googleDirections && iphoneContactHref && (
           <nav
             aria-label={`${seo.shortName} 길찾기와 아이폰 수리 사례`}

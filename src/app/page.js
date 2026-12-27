@@ -137,6 +137,7 @@ export default async function Home() {
 
   return (
     <main style={{ fontFamily: "Arial, sans-serif", color: "#111827" }}>
+      <VisitLinks />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -192,7 +193,6 @@ export default async function Home() {
                 네이버 톡톡 상담
               </a>
 
-            
 
             <Link href="/contact" style={buttonStyle}>
               온라인 수리문의
@@ -225,7 +225,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <VisitLinks />
+
 
       <section id="repair-items" style={sectionStyle}>
         <h2 style={titleStyle}>수리 가능 품목</h2>

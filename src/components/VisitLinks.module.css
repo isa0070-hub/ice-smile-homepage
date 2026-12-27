@@ -1,6 +1,9 @@
-.line {display:flex; flex-wrap:wrap; justify-content:center; align-items:center; column-gap:44px; padding:10px 0; color:#163d50; font:600 14px/1.45 Arial,sans-serif}
-.line div {display:flex; flex-wrap:wrap; align-items:center; justify-content:center; column-gap:4px}
-.line strong {padding:0 9px; font-size:13px}
-.line a {display:inline-flex; min-height:40px; align-items:center; padding:0 8px; color:#125e75; text-underline-offset:4px; text-decoration:underline; border-radius:6px}
-.line a:hover,.line a:focus-visible {background:#e8f5f5}
-@media (max-width:480px){.line {font-size:13px}.line div {column-gap:0}.line strong {padding:0 5px;font-size:12px}.line a{padding:0 6px}}
+.line {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 28px;padding:5px 8px;color:#15374b;background:#f1f8f8;border-bottom:1px solid #d4e7e7;font:600 15px/1.35 Arial,sans-serif}
+.line div {display:flex;align-items:center;gap:2px}
+.line strong {padding-right:8px}
+.line span {font-size:13px;color:#43616d}
+.line a {display:inline-flex;min-height:40px;align-items:center;padding:0 10px;color:#07596a;border-radius:7px;text-decoration:underline;text-underline-offset:4px}
+.line a:hover,.line a:focus-visible {background:#d2ebeb}
+.line:has(span:lang(en)) a:lang(en),.line:has(span:lang(ja)) a:lang(ja),.line:has(span:lang(zh)) a:lang(zh){background:#07596a;color:white}
+@media(max-width:860px){.line{display:grid;grid-template-columns:minmax(0,360px);font-size:14px}.line div{display:grid;grid-template-columns:1.18fr 1fr .85fr 1fr}.line a{padding:0 3px;justify-content:center}.line strong{padding:0 3px}.line span{display:none}}
+@media(max-width:360px){.line{font-size:12px;padding-inline:2px}}
