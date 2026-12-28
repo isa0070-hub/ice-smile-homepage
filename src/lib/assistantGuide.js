@@ -251,7 +251,9 @@ export function getAssistantAnswer(options = {}) {
   // and location conflicts are always resolved from this turn.
   const history = typeof input.productHistory === "string" ? input.productHistory.slice(0, 2000) : "";
   const triage = getAssistantProductTriage([history, normalizedQuestion].join(" "), {
-    hasModel: input.hasModel === true && !/모델.*(?:찾|확인|어디)/u.test(normalizedQuestion),
+    hasModel: /모델(?:명|번호)?(?:을|는|은)?\s*(?:찾|확인|어디)/u.test(normalizedQuestion) ? false : input.hasModel,
+    modelUnavailable: input.modelUnavailable === true,
+    productFamily: input.productFamily,
   });
   // Owner-approved Galaxy exclusion wins over ambiguous branches, ordinary
   // service-topic matching, and text that asks to force a repair booking.
@@ -307,8 +309,10 @@ export function getAssistantAnswer(options = {}) {
     label: "질문과 관련된 공개 안내",
     answer: [
       ...(triage ? [triage.guidance] : []),
-      "아래는 질문에 포함된 표현과 관련된 기본 안내입니다. 질문 전체에 대한 답변이나 현재 상태를 확인한 결과는 아니므로, 추가 조건과 개별 기기 상태는 담당자 확인이 필요합니다.",
-      ...visibleTopics.map((topic) => `${topic.label}\n${topic.answer}`),
+      ...(!triage ? ["아래는 질문에 포함된 표현과 관련된 기본 안내입니다. 질문 전체에 대한 답변이나 현재 상태를 확인한 결과는 아니므로, 추가 조건과 개별 기기 상태는 담당자 확인이 필요합니다."] : []),
+      ...visibleTopics.map((topic) => triage && topic.id === "estimate"
+        ? "정확한 금액과 소요 시간은 담당자가 부품 재고와 작업 일정을 확인한 뒤 안내합니다. 당일 수리나 예약은 이 화면에서 확정하지 않습니다."
+        : `${topic.label}\n${topic.answer}`),
     ].join("\n\n"),
     links: focusedLinks,
     branchSlug: branch.branchSlug,

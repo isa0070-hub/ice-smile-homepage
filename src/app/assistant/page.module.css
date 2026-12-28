@@ -142,3 +142,9 @@
 .summary p{margin:6px 0;font-size:14px;max-height:11em;overflow-y:auto}
 .summary span{font-size:13px;color:#425d68}
 .draftBoundary{padding:0;border:0;margin:0;min-width:0}
+
+.references{margin:12px 0;border-left:3px solid #267b72;padding:4px 16px;color:#213e51;line-height:1.65;overflow-wrap:anywhere;font-size:15px}
+.references small{display:block;color:#455a73;font-size:13px}
+.references p{margin:3px 0;font-weight:600}
+.references>div+div{margin-top:12px}
+.references .links{margin:4px 0;gap:2px 18px}

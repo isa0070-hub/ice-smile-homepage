@@ -1,7 +1,7 @@
 // This is an explicit public contract for customer-owned AI assistants.
 // Describes verified code capability, NOT a real-time inventory or SLA.
 // No model inference, customer data, payment, or remote fetch occurs here.
-export const CUSTOMER_ASSISTANT_STATUS_VERSION="2026-12-28.1";
+export const CUSTOMER_ASSISTANT_STATUS_VERSION="2026-12-28.2";
 export function buildCustomerAssistantStatus({modelFree=true,modelChatAvailable=false}={}) {
   return {
     version:CUSTOMER_ASSISTANT_STATUS_VERSION,
@@ -20,6 +20,11 @@ export function buildCustomerAssistantStatus({modelFree=true,modelChatAvailable=
         "Answer the latest follow-up questions in the same field. Correct the model explicitly or select a new branch. Verify the summary and the actual draft with the customer.",
         "Use 새 상담 for a different device. Public guidance never submits a request. Only use the selected staff form with separate customer authorization and consents.",
       ],
+      public_references: {
+        case_matching: "Published examples only. Identified model, fault category and selected branch when provided. Absence of a match says nothing about repairability.",
+        estimates: "Optional approved non-binding price and work-time ranges for a single issue at a selected branch. Expiry uses Korea dates. Never promise price, lead time, stock or a booking.",
+        privacy: "The browser filters public reference data locally. No question text or device query is sent for this lookup.",
+      },
       pending_or_unknown_submission: "Do not submit a new ticket or switch channels. Verify the original receipt first.",
       live_inventory_or_booking: false,
       automatic_push_to_customer_ai: false,
