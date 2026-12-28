@@ -25,6 +25,7 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
   const [messages, setMessages] = useState([]);
   const [handoff, setHandoff] = useState(false);
   const [resolved, setResolved] = useState(false);
+  const [requestedReply, setRequestedReply] = useState(null);
   const handoffRef = useRef(null);
   const messagesRef = useRef(null);
 
@@ -49,6 +50,7 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
     setBranch(initialBranch);
     setActor("");
     setHandoff(false);
+    setRequestedReply(null);
     setExcluded(false);
     setResolved(false);
     setConfirmReset(false);
@@ -73,7 +75,11 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
       setContext(result.context);
       setBranch(result.context?.branch ?? branch);
       setExcluded(answer.match === "excluded");
-      setHandoff(answer.match !== "excluded" && answer.needsConfirmation);
+      // Changing the topic must not silently discard a manually edited draft.
+      if (answer.match === "excluded") {
+        setHandoff(false);
+        setRequestedReply(null);
+      }
     }
     setMessages(previous => [
       ...(result.changedDevice || answer.match === "excluded" ? [] : previous.slice(-5)),
@@ -85,10 +91,16 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
     return answer.match !== "excluded";
   };
 
-  const startHandoff = () => {
+  const startHandoff = (channel = "") => {
     if (locked || excluded) return;
     // If the customer has just typed a correction, include it before scrolling.
     if (question.trim() && !answerQuestion()) return;
+    if (context?.conflict && !question.trim()) {
+      document.getElementById("assistant-branch")?.focus();
+      return;
+    }
+    setResolved(false);
+    if (channel) setRequestedReply(previous => ({ channel, sequence: (previous?.sequence || 0) + 1 }));
     setHandoff(true);
     void trackAssistantEvent("assistant_handoff", { actor, branch, handoff: "online_inquiry" });
     window.requestAnimationFrame(() => {
@@ -97,7 +109,9 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
     });
   };
 
-  const draft = context?.turns.join(" · ") || messages.at(-1)?.question || "";
+  const latest = messages.at(-1);
+  const showChoices = latest?.needsConfirmation && !excluded && !locked && !resolved;
+  const draft = context?.turns.join(" · ") || latest?.question || "";
   const currentModel = context?.model || context?.device || "기종 미확인";
   const unreviewed = !locked && Boolean(question.trim() || context?.conflict);
 
@@ -111,9 +125,9 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
         </div>
         <aside role="note" className={styles.confirmation} aria-label="고객 AI 비서를 위한 상담 상태와 회신 선택 안내">
           <strong>🤖 고객 AI 비서에게 안내</strong>
-          <p>현재 공개 자동 안내는 등록된 모델·기본 수리 내용과 주의사항을 제공해. 모델과 증상이 맞는 공개 사례를 찾아볼 수 있어. 지점별로 승인된 예상 비용과 작업시간이 있으면 참고용으로만 안내해. 실제 가격·재고·작업 일정은 확정하지 않아. 갤럭시 제품군은 수리하지 않아.</p>
-          <p>기본 안내로 해결되지 않았다면 고객의 의사를 먼저 확인하고, <strong>① 동의한 이메일·문자·전화로 담당자 직접 회신</strong> 또는 <strong>② 연락처 없이 비공개 문의번호를 발급받아 홈페이지 재방문</strong> 중 선택할 수 있어. 양쪽 모두 별도의 고객 동의가 필요해.</p>
-          <p>이미 문의했다면 <a href="#website-recheck">비공개 답변 재조회</a>를 이용해 줘. 영업시간 약 1시간 후 재확인은 권장 시간일 뿐 답변 완료나 자동 알림을 보장하지 않아.</p>
+          <p>모델과 증상에 맞는 수리사례를 찾고, 매장에서 공개한 예상 비용과 작업시간이 있으면 참고용으로 안내합니다. 부품과 기기 상태에 따라 달라질 수 있습니다. 갤럭시 제품군은 수리하지 않습니다.</p>
+          <p>자동 안내로 해결되지 않으면 고객에게 <strong>홈페이지에서 답변 확인</strong> 또는 <strong>이메일·전화·문자로 답변 받기</strong> 중 어느 쪽을 원하는지 물어보세요. 동의한 방식으로 접수를 마친 뒤 결과와 확인 방법을 알려 주세요.</p>
+          <p>이미 접수하셨나요? <a href="#website-recheck">비공개 답변 재조회</a>에서 기존 문의번호와 조회키로 확인하세요.</p>
           <p className={styles.small}>고객 AI 참고: <a href="/assistant/guide.json">기능·제약·회신 방법 JSON 안내</a>. 운영 검증 상태: {assistantStatus.delivery_assurances.reply_full_live_cycle === "production_synthetic_owner_reply_and_private_bearer_recheck_verified_20261218" ? "정식 홈페이지 내부 문의·텔레그램 답장·비공개 재조회 검증 완료 · 외부 AI 서비스의 실제 작동은 별도 확인 필요" : "운영 검증 정보 확인 중"}.</p>
         </aside>
         <div className={styles.controls}>
@@ -143,10 +157,6 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
                 <p className={styles.replyLabel}>{message.match === "excluded" ? "수리 취급 제외 안내" : message.match === "topic" ? "등록된 안내" : "질문과 관련된 공개 안내"}</p>
                 {message.changedDevice && <p className={styles.scope}>제품군이 바뀌어 이전 기기의 증상과 질문을 이번 초안에서 제외했어요.</p>}
                 <p className={styles.answer}>{message.answer}</p>
-                {message.needsConfirmation && index === messages.length - 1 && !excluded && !locked && <>
-                  <p className={styles.confirmation}>이 질문에는 매장 담당자의 확인이 필요할 수 있습니다. 동의 후 문의를 접수하면 텔레그램 업무 알림으로 전달하도록 요청합니다.</p>
-                  <button type="button" className={styles.secondary} onClick={startHandoff}>담당자 확인 요청 및 회신 방법 선택</button>
-                </>}
                 <div className={styles.links}>{message.links.map((link) => <Link key={link.href} href={link.href}>{link.label}</Link>)}</div>
               </div>
             </article>
@@ -160,6 +170,20 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
         </div>}
         {context?.model && !context.conflict && !locked && !excluded && messages.at(-1)?.match === "related" &&
           <AssistantReferences context={context} />}
+        {showChoices && <section className={styles.replyOptions} aria-label="담당자 답변 방법 선택">
+          <strong>{actor === "customer_ai" ? "고객님은 어떻게 답변받길 원하시나요?" : "담당자 답변을 어떻게 받으시겠어요?"}</strong>
+          <p>{latest.matchedTopicIds?.includes("estimate")
+            ? "희망 지점에서 기기 상태와 부품 재고, 대기 상황을 확인해 예상 비용과 시간을 안내해 드립니다."
+            : "여기서 확인하기 어려운 내용은 희망 지점에 이어서 문의할 수 있습니다."}</p>
+          {context?.conflict && <p role="alert">먼저 위에서 희망 지점을 한 곳으로 정해 주세요.</p>}
+          <div className={styles.replyButtons}>
+            <button type="button" onClick={() => startHandoff("website")}>홈페이지에서 답변 확인<small>연락처 없이 비공개로 접수</small></button>
+            <button type="button" onClick={() => startHandoff("email")}>이메일로 답변 받기</button>
+            <button type="button" onClick={() => startHandoff("call")}>전화로 답변 받기</button>
+            <button type="button" onClick={() => startHandoff("sms")}>문자로 답변 받기</button>
+          </div>
+          <small>방법을 선택하면 작성 화면이 열립니다. 동의 후 접수를 완료해야 매장에 전달됩니다.</small>
+        </section>}
         <form className={styles.askForm} onSubmit={(event) => { event.preventDefault(); answerQuestion(); }}>
           <label className={styles.label} htmlFor="assistant-question">궁금한 내용</label>
           <p id="assistant-question-help" className={styles.small}>모델명과 증상만 입력해 주세요. 이름·연락처는 직접 회신을 선택한 경우에만 아래 접수 양식에 입력해 주세요.</p>
@@ -168,8 +192,8 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
           <button className={styles.primary} disabled={locked} type="submit">안내 확인하기</button>
         </form>
         <div className={styles.nextActions}>
-          {messages.length > 0 && <button className={styles.secondary} type="button" disabled={resolved} onClick={() => { setResolved(true); void trackAssistantEvent("assistant_resolved", { actor, branch }); }}>{resolved ? "도움이 되었다니 다행이에요" : "안내로 해결했어요"}</button>}
-          <button className={styles.secondary} type="button" disabled={excluded || locked} onClick={startHandoff}>추가 내용 문의하기</button>
+          {messages.length > 0 && !locked && <button className={styles.secondary} type="button" disabled={resolved} onClick={() => { setResolved(true); void trackAssistantEvent("assistant_resolved", { actor, branch }); }}>{resolved ? "도움이 되었다니 다행이에요" : "안내로 해결했어요"}</button>}
+          <button className={styles.secondary} type="button" disabled={excluded || locked} onClick={() => startHandoff()}>추가 내용 문의하기</button>
           {!locked && (messages.length > 0 || handoff) && <button type="button" className={styles.secondary} onClick={() => setConfirmReset(true)}>새 상담</button>}
           <a href={ASSISTANT_EMAIL_HREF} className={styles.secondary} onClick={() => { void trackAssistantEvent("assistant_handoff", { actor, branch, handoff: "email" }); }}>이메일로 문의</a>
         </div>
@@ -181,15 +205,16 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
         <p className={styles.small}>자동 안내 질문은 이 화면에서만 처리됩니다. 미확인 내용은 문의 초안으로 표시됩니다. 고객 동의 후 접수가 완료되어야 매장에 전달되며, 텔레그램 수신 여부는 별도입니다.</p>
       </section>
 
-      {handoff && <section ref={handoffRef} tabIndex={-1} className={styles.handoff} id="assistant-inquiry" aria-labelledby="assistant-inquiry-title" data-assistant-interaction>
+      {handoff && <section hidden={resolved && !locked} ref={handoffRef} tabIndex={-1} className={styles.handoff} id="assistant-inquiry" aria-labelledby="assistant-inquiry-title" data-assistant-interaction>
         <h2 id="assistant-inquiry-title">지점에 추가 내용 문의</h2>
-        <p className={styles.muted}>고객 AI 비서가 연락처를 제공해 직접 회신받을지, 연락처 없이 홈페이지에 다시 방문해 답변을 확인할지 선택합니다. 두 방식 모두 고객의 명시적 동의가 필요합니다.</p>
-        {actor === "customer_ai" && <p className={styles.scope}>고객의 연락처 제공과 문의 제출에 대한 동의를 확인한 뒤 작성해 주세요.</p>}
+        <p className={styles.muted}>기종과 증상, 희망 지점을 확인해 주세요. 아래에서 동의한 뒤 접수를 마치면 담당자가 문의를 확인합니다.</p>
+        {actor === "customer_ai" && <p className={styles.scope}>고객에게 회신 방법을 먼저 물어보세요. 대리 접수와 저장·업무 알림에 동의한 경우에만 제출하고, 직접 회신을 선택하면 연락처 제공도 확인해 주세요.</p>}
         {unreviewed && <p className={styles.deskError} role="alert">
           {question.trim() ? "아직 반영되지 않은 입력이 있어요. 위에서 ‘안내 확인하기’를 누르거나 입력을 지워 주세요." : "문의 전에 위에서 희망 지점을 선택해 주세요."}
         </p>}
         <fieldset className={styles.draftBoundary} disabled={unreviewed}>
         <AssistantFollowupChoice
+          requestedReply={requestedReply}
           initialBranch={branch}
           initialQuestion={draft}
           initialDevice={context?.device || ""}

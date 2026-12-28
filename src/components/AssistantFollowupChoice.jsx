@@ -21,12 +21,12 @@ function WebsiteRecheck({initialBranch,initialQuestion,initialDevice,initialMode
   const [saved,setSaved]=useState(null);
   const [status,setStatus]=useState(null);
   const [error,setError]=useState("");
-  const [lookup,setLookup]=useState({id:"",token:""});
+  const [copied,setCopied]=useState(false);
   const [savedOnDevice,setSavedOnDevice]=useState(false);
   const [sameRequest,setSameRequest]=useState(null);
   const submitting = useRef(false);
   const review = useGuideDraftReview({
-    source, form, setForm, resetConsents: WEBSITE_CONSENTS, locked: pending || saved || sameRequest,
+    source, form, setForm, actor:active, resetConsents: WEBSITE_CONSENTS, locked: pending || saved || sameRequest,
   });
   const tooLong = form.question.length > 1000;
 
@@ -56,7 +56,7 @@ function WebsiteRecheck({initialBranch,initialQuestion,initialDevice,initialMode
         throw Error(data?.error||"접수 상태를 확인할 수 없습니다.");
       }
       const credentials={id:data.id,token:held.accessToken,expiresAt:data.expiresAt,notification:data.notification};
-      setSaved(credentials);setLookup({id:credentials.id,token:credentials.token});
+      setSaved(credentials);
       setSameRequest(null);
       try{sessionStorage.setItem(SESSION_KEY,JSON.stringify(credentials));}catch{/* A lost tab does not affect the saved backend ticket. */}
     }catch(e){setError(e.message||"접수를 확인하지 못했습니다. 같은 문의로 재시도해 주세요.");}
@@ -64,8 +64,8 @@ function WebsiteRecheck({initialBranch,initialQuestion,initialDevice,initialMode
   };
   const read=async(event)=>{
     event?.preventDefault();
-    const id=(saved?.id||lookup.id).trim();
-    const token=(saved?.token||lookup.token).trim();
+    if (!saved || pending) return;
+    const { id, token } = saved;
     if(!UUID.test(id)||!KEY.test(token)){setError("문의번호와 비공개 조회키를 정확히 입력해 주세요.");return;}
     setPending(true);setError("");
     try{
@@ -80,7 +80,7 @@ function WebsiteRecheck({initialBranch,initialQuestion,initialDevice,initialMode
   };
   const copyAccess=async()=>{
     if(!saved)return;
-    try{await navigator.clipboard.writeText("문의번호: "+saved.id+"\n비공개 조회키: "+saved.token+"\n확인 주소: https://www.ismileagain.co.kr/assistant");}
+    try{await navigator.clipboard.writeText("문의번호: "+saved.id+"\n비공개 조회키: "+saved.token+"\n확인 주소: https://www.ismileagain.co.kr/assistant#website-recheck");setCopied(true);}
     catch{setError("복사에 실패했습니다. 문의번호와 조회키를 각각 안전하게 보관해 주세요.");}
   };
   const remember=()=>{
@@ -88,17 +88,8 @@ function WebsiteRecheck({initialBranch,initialQuestion,initialDevice,initialMode
     try {localStorage.setItem(SESSION_KEY,JSON.stringify(saved));setSavedOnDevice(true);}
     catch{setError("이 브라우저에 정보를 저장할 수 없습니다.");}
   };
-  const restore=()=>{
-    try{
-      const source=sessionStorage.getItem(SESSION_KEY)||localStorage.getItem(SESSION_KEY);
-      const data=JSON.parse(source||"null");
-      if(!UUID.test(data?.id)||!KEY.test(data?.token)||Date.parse(data.expiresAt)<=Date.now())throw Error();
-      setLookup({id:data.id,token:data.token});
-      setStatus(null);setError("");
-    }catch{setError("이 브라우저에서 이용 가능한 이전 문의가 없습니다. 별도 보관한 문의번호와 조회키를 입력해 주세요.");}
-  };
   return <div className={styles.deskForm} lang="ko">
-    <p className={styles.deskHelp}>고객 AI 비서가 나중에 다시 방문해 답변을 확인하는 방식입니다. 이메일과 전화번호를 수집하지 않습니다. 상담 질문은 고객 동의 후 새 AI Desk 전용 텔레그램으로 전달됩니다.</p>
+    {!saved && <p className={styles.deskHelp}>연락처를 남기지 않고 담당자에게 문의할 수 있습니다. 접수 후 문의번호와 조회키를 보관하고 7일 이내에 이 홈페이지에서 답변을 확인하세요. 별도 알림은 발송하지 않습니다.</p>}
     {!saved && <form onSubmit={saveRequest}>
       {review}
       <fieldset className={styles.deskFields} disabled={pending || Boolean(sameRequest)}>
@@ -120,38 +111,36 @@ function WebsiteRecheck({initialBranch,initialQuestion,initialDevice,initialMode
       {tooLong && <p className={styles.deskError} role="alert">질문이 {form.question.length}자입니다. 접수 전에 1,000자 이내로 줄여 주세요.</p>}
       <p className={styles.deskHelp}>전화번호·이메일·IMEI·일련번호·비밀번호는 입력하지 마세요. 가격·재고·일정은 담당자 확인 전까지 확정되지 않습니다.</p>
       <label className={styles.deskCheckbox}><input type="checkbox" checked={form.privacyConsent} onChange={e=>change("privacyConsent",e.target.checked)} required/> 고객 또는 권한 있는 대리인으로서 7일간 비공개 문의 보관에 동의합니다.</label>
-      <label className={styles.deskCheckbox}><input type="checkbox" checked={form.telegramConsent} onChange={e=>change("telegramConsent",e.target.checked)} required/> 개인정보처리방침을 확인했고 질문·모델·선택 지점의 텔레그램 업무 알림에 동의합니다.</label>
+      <label className={styles.deskCheckbox}><input type="checkbox" checked={form.telegramConsent} onChange={e=>change("telegramConsent",e.target.checked)} required/> <a href="/privacy#assistant-chat" target="_blank" rel="noopener noreferrer">개인정보처리방침</a>을 확인했고 질문·모델·선택 지점의 텔레그램 업무 알림에 동의합니다.</label>
       </fieldset>
       {sameRequest && !pending && <p className={styles.deskHelp}>접수 결과가 불확실해 기존 문의를 그대로 보관하고 있습니다. 같은 내용으로만 접수 여부를 확인할 수 있습니다.</p>}
       <button className={styles.deskSubmit} type="submit" disabled={!active || pending || Boolean(review) || tooLong}>{pending?"처리 중…":sameRequest?"동일 문의로 접수 확인":"비공개 문의 접수"}</button>
-      <p className={styles.deskHelp}>답변은 자동 생성되지 않습니다. 영업시간 중에는 약 1시간 후 다시 확인할 수 있으나, 답변 완료를 보장하지 않습니다.</p>
+      <p className={styles.deskHelp}>영업 중이라면 약 1시간 뒤에, 마감이 임박했거나 영업이 끝났다면 다음 영업시간에 다시 확인해 주세요. 답변 시점은 매장 상황에 따라 달라집니다.</p>
     </form>}
     {saved && <div className={styles.deskReceipt} role="status">
       <h3>비공개 문의 저장됨</h3>
+      <p>{branchSeo[form.branch]?.shortName} 담당자가 확인 후 이곳에 답변을 남깁니다. 아래 두 가지를 안전하게 보관해 주세요.</p>
       <p>문의번호</p><code>{saved.id}</code>
       <p>비공개 조회키 (절대 공개하거나 URL에 넣지 마세요)</p><code style={{overflowWrap:"anywhere"}}>{saved.token}</code>
-      <p>만료: {new Date(saved.expiresAt).toLocaleString("ko-KR")}</p>
-      <p>{saved.notification==="sent"?"전용 봇이 발송 요청을 수락했습니다.":"문의는 저장됐지만 텔레그램 전달이 확인되지 않았습니다. 담당자는 관리자 화면에서도 확인할 수 있습니다."}</p>
-      <button type="button" className={styles.secondary} onClick={()=>void copyAccess()}>문의번호·조회키 복사</button>
+      <p>조회 기한은 {new Date(saved.expiresAt).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"})}까지입니다. (한국 시간)</p>
+      <p>{saved.notification==="sent"?"텔레그램이 매장 전용 알림을 접수했습니다. 담당자의 열람 여부는 확인되지 않습니다.":"문의는 저장됐지만 텔레그램 전달이 확인되지 않았습니다. 관리자 화면에서 확인할 수 있으니 다시 접수하지 마세요."}</p>
+      <button type="button" className={styles.secondary} onClick={()=>void copyAccess()}>{copied?"복사 완료 · 다시 복사":"문의번호·조회키 복사"}</button>
       <button type="button" className={styles.secondary} onClick={remember} disabled={savedOnDevice}>{savedOnDevice?"이 기기에 보관됨":"이 기기에 7일간 보관 (공용기기 제외)"}</button>
+      <p>영업 중이라면 약 1시간 후, 마감이 임박했거나 영업이 끝났다면 다음 영업시간에 <a href="#website-recheck">비공개 답변 재조회</a>에서 확인해 주세요. 답변이 늦어질 수 있으며 자동 알림은 없습니다.</p>
+      <button type="button" className={styles.deskSubmit} onClick={read} disabled={pending}>{pending?"조회 중…":"이 문의의 답변 확인"}</button>
     </div>}
-    {!sameRequest && <form onSubmit={read}>
-      <h3>이전 문의 답변 확인</h3>
-      <label>비공개 문의번호<input value={lookup.id} onChange={e=>setLookup(v=>({...v,id:e.target.value}))} placeholder="UUID 문의번호"/></label>
-      <label>비공개 조회키<input value={lookup.token} onChange={e=>setLookup(v=>({...v,token:e.target.value}))} placeholder="64자리 조회키" autoComplete="off"/></label>
-      {!saved && <button type="button" className={styles.secondary} disabled={pending} onClick={restore}>이 브라우저의 이전 문의 불러오기</button>}
-      <button className={styles.deskSubmit} type="submit" disabled={pending}>담당자 답변 확인</button>
-    </form>}
+    {!saved && !sameRequest && <p className={styles.deskHelp}>이미 문의하셨다면 <a href="#website-recheck">기존 문의 답변 조회</a>를 이용해 주세요.</p>}
     {status && <div className={styles.deskReceipt} role="status">
       <h3>{status.status==="answered"?"✅ 담당자 답변":"⌛ 담당자 확인 중"}</h3>
       <p>{status.question}</p>
-      {status.status==="answered"?<p style={{whiteSpace:"pre-wrap"}}>{status.answer}</p>:<p>아직 담당자 답변이 등록되지 않았습니다. 업무시간에 다시 확인해 주세요.</p>}
+      {status.status==="answered"?<p style={{whiteSpace:"pre-wrap"}}>{status.answer}</p>:<p>답변을 기다리고 있습니다. 같은 문의번호로 영업시간에 다시 확인해 주세요.</p>}
     </div>}
     {error && <p className={styles.deskError} role="alert">{error}</p>}
   </div>;
 }
 
-export default function AssistantFollowupChoice({initialBranch="",initialQuestion="",initialDevice="",initialModel="",actor="",reference=null,initialMemo="",onSubmissionLockChange}) {
+export default function AssistantFollowupChoice({requestedReply=null,initialBranch="",initialQuestion="",initialDevice="",initialModel="",actor="",reference=null,initialMemo="",onSubmissionLockChange}) {
+  const [lastRequest,setLastRequest]=useState(null);
   const [method,setMethod]=useState("");
   const [opened,setOpened]=useState({});
   const [locked,setLocked]=useState(false);
@@ -160,6 +149,13 @@ export default function AssistantFollowupChoice({initialBranch="",initialQuestio
     setOpened(previous=>({...previous,[next]:true}));
     setMethod(next);
   };
+  // Preselect a channel only on an explicit click. Retain the draft if the
+  // visitor later changes channels or edits the question before consenting.
+  if (!locked && requestedReply && requestedReply.sequence !== lastRequest) {
+    setLastRequest(requestedReply.sequence);
+    if (requestedReply.channel === "website") choose("website");
+    if (["email","sms","call"].includes(requestedReply.channel)) choose("direct");
+  }
   const lock=(value)=>{
     setLocked(value);
     onSubmissionLockChange?.(value);
@@ -167,17 +163,17 @@ export default function AssistantFollowupChoice({initialBranch="",initialQuestio
   const draft={initialBranch,initialDevice,initialModel,onSubmissionLockChange:lock};
   return <section>
     <h3>고객 또는 고객 AI 비서가 회신 방법을 선택해 주세요</h3>
-    <p>매장 확인이 필요한 문의는 두 방식 중 하나로 진행합니다. 두 방식 모두 추가 유료 AI 모델을 사용하지 않습니다.</p>
+    <p>연락처를 남기지 않으려면 홈페이지에서 답변을 확인하는 방식을 선택하세요.</p>
     <div className={styles.nextActions}>
-      <button type="button" className={styles.secondary} aria-pressed={method==="direct"} disabled={locked} onClick={()=>choose("direct")}>① 이메일·문자·전화로 직접 회신받기</button>
-      <button type="button" className={styles.secondary} aria-pressed={method==="website"} disabled={locked} onClick={()=>choose("website")}>② 고객 AI가 홈페이지에 재방문해 답변 확인</button>
+      <button type="button" className={[styles.secondary,styles.replyChoice].join(" ")} aria-pressed={method==="direct"} disabled={locked} onClick={()=>choose("direct")}>① 이메일·문자·전화로 직접 회신받기</button>
+      <button type="button" className={[styles.secondary,styles.replyChoice].join(" ")} aria-pressed={method==="website"} disabled={locked} onClick={()=>choose("website")}>② 홈페이지에 재방문해 답변 확인</button>
     </div>
     {opened.direct && <div hidden={method!=="direct"}><p className={styles.deskHelp}>담당자가 선택한 이메일·문자 또는 전화로 직접 회신할 수 있습니다. 연락처 제공과 업무 알림 동의가 필요하며 자동 문자·메일은 발송하지 않습니다.</p>
-      <AgentInquiryForm {...draft} active={method==="direct"} guideActor={actor} initialSymptom={initialQuestion} reference={reference} initialMemo={initialMemo} idPrefix="ai-desk-direct-followup"/>
+      <AgentInquiryForm {...draft} requestedReply={requestedReply?.channel==="website" ? null : requestedReply} active={method==="direct"} guideActor={actor} initialSymptom={initialQuestion} reference={reference} initialMemo={initialMemo} idPrefix="ai-desk-direct-followup"/>
     </div>}
     {opened.website && <div hidden={method!=="website"}>
       <WebsiteRecheck {...draft} active={method==="website"} initialQuestion={initialQuestion} actor={actor}/>
     </div>}
-    {!method && <p className={styles.deskHelp}>답변을 바로 확인할 수 없는 경우, 영업시간 중 약 1시간 후 다시 문의할 수 있습니다. 답변 시점을 보장하지는 않습니다.</p>}
+    {!method && <p className={styles.deskHelp}>아직 접수 전입니다. 회신 방법을 선택하면 현재 상담 내용이 문의 초안에 반영됩니다.</p>}
   </section>;
 }

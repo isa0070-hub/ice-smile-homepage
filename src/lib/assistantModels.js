@@ -3,7 +3,7 @@
 export const models = {
   iphone: /(?:아이폰|iphone)\s*(?:1[0-9]|[4-9]s?|xr|xs|x|se(?:\s*[1-3]\s*세대)?)(?!\d|\s*(?:만원|만\s*원|천\s*원|원|분|시간|시경|대))(?:\s*(?:(?:프로|pro)\s*(?:맥스|max)|프로|pro|미니|mini|플러스|plus|맥스|max|에어|air|[es](?![a-z])))?/giu,
   ipad: /(?:아이패드|ipad)\s*(?:(?:에어|프로|미니|air|pro|mini)\s*)?(?:(?:\d{1,2}(?:\.[079])?)\s*(?:인치\s*)?)?(?:\d{1,2}\s*세대|[am]\d{1,4}|\d{1,2}(?:\.[079])?(?:\s*인치)?)(?:\s+(?:m[1-9]|a\d{4}))?(?![a-z0-9]|\s*(?:만원|원|분|시간))/giu,
-  surface: /(?:서피스|surface)\s*(?:프로|랩탑(?:\s*(?:고|스튜디오))?|고|북|pro|laptop(?:\s*(?:go|studio))?|go|book)\s*(?:\d{1,2}(?:\s*(?:\+|플러스|plus))?|x)(?![a-z0-9]|\s*(?:만원|원|분|시간))/giu,
+  surface: /(?:서피스|surface)\s*(?:프로|랩탑(?:\s*(?:고|스튜디오))?|고|북|pro|laptop(?:\s*(?:go|studio))?|go|book)\s*(?:\d{1,2}(?:\s*(?:\+|플러스|plus))?|x)(?![a-z0-9]|\s*(?:만원|원|분)|시간|\s+시간(?!은|이|도))/giu,
   macbook: /(?:맥북|macbook)\s*(?:(?:에어|프로|air|pro)\s*)?(?:m[1-9](?:\s*(?:pro|max|프로|맥스))?|a\d{4}|20\d\d|1[1-6]\s*인치)(?:\s+(?:m[1-9](?:\s*(?:pro|max|프로|맥스))?|a\d{4}|20\d\d|1[1-6]\s*인치)){0,2}(?![a-z0-9])/giu,
   imac: /(?:20\d\d\s*)?(?:아이맥|imac)\s*(?:(?:21\.5|24|27)(?:\s*인치)?(?:\s*(?:m\d|20\d\d))?|m\d|20\d\d|a\d{4})(?!\d)/giu,
   watch: /(?:애플\s*워치|apple\s*watch)\s*(?:(?:울트라|ultra|se|시리즈|series)\s*)?\d{1,2}(?!\d|\s*mm)(?:\s*세대)?/giu,
@@ -33,7 +33,11 @@ export function readModel(text, family, continuing = false) {
   if (continuing && ["ipad", "macbook", "surface"].includes(family)) {
     const prefix = { ipad: "아이패드", macbook: "맥북", surface: "서피스" }[family];
     const shorthand = text.match(/(?:에어|프로|미니|랩탑(?:\s*(?:고|스튜디오))?|고|북|air|pro|mini|laptop(?:\s*(?:go|studio))?|go|book)\s*(?:\d{1,2}(?:\.[079])?(?:\s*인치)?(?:\s*\d{1,2})?(?:\s*세대)?(?:\s*(?:\+|플러스|plus))?|m\d|x)(?!\d)/iu);
-    if (shorthand) return (prefix + " " + shorthand[0]).match(pattern)?.[0] || "";
+    if (shorthand) {
+      // Keep the suffix in view so a duration ("2시간") or a price cannot
+      // become the generation when parsing a short follow-up ("랩탑 2").
+      return (prefix + " " + text.slice(shorthand.index)).match(pattern)?.[0] || "";
+    }
   }
   if (["ipad", "macbook", "imac", "iphone", "watch"].includes(family)) {
     return text.match(/\bA\d{4}(?![a-z0-9])/iu)?.[0] || "";

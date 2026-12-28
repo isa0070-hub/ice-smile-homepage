@@ -3,6 +3,7 @@
 import { getAssistantAnswer, normalizeAssistantBranchSlug } from "./assistantGuide.js";
 import { getAssistantProductTriage, isExcludedGalaxyProduct } from "./assistantProductTriage.js";
 import { models, readModel, shortPhone } from "./assistantModels.js";
+import { normalizeAssistantCaseModel } from "./assistantCaseIndex.js";
 import { branchSeo, branchSlugs } from "./branchSeo.js";
 import { repairServices } from "./repairServices.js";
 
@@ -30,7 +31,6 @@ function getDevice(family, text) {
 // A case is never a quote or evidence of today's stock.
 function relatedCase({ family, model, branch }, text) {
   if (!model) return "";
-  const comparable = value => value.toLowerCase().replace(/\s+/gu, "").replace(/^(?:레노버|lenovo)/u, "");
   const topics = [/침수|커피|음료|쏟/u, /배터리|팽창|부풀/u, /터치\s*(?:불량|안)|화면\s*떨/u,
     /유리|액정|화면.{0,4}파손/u, /키보드/u, /충전|전원/u, /부팅/u];
   const symptom = topics.find(rule => rule.test(text));
@@ -38,7 +38,7 @@ function relatedCase({ family, model, branch }, text) {
   const candidates = repairServices[family]?.focusCases?.flatMap(group => group.links) || [];
   const found = candidates.find(({ label }) => {
     const example = readModel(label, family, false);
-    if (!example || comparable(example) !== comparable(model) || !symptom.test(label)) return false;
+    if (!example || normalizeAssistantCaseModel(example) !== normalizeAssistantCaseModel(model) || !symptom.test(label)) return false;
     return !branchSlugs.some(slug => slug !== branch && label.includes(branchSeo[slug].shortName));
   });
   return found?.label || "";
@@ -107,7 +107,12 @@ export function advanceGuide(previous, input, selectedBranch = "", { useStaticCa
   }
   const noModel = !known && /(?:기종|모델)(?:명|번호)?(?:은|을|이|는)?\s*(?:미확인|모르|몰라|불명)/u.test(text);
   const unclearChange = !known && correction.test(text) && /기종|모델|세대/u.test(text);
-  const model = noModel || unclearChange ? "" : known || prior?.model || "";
+  // Keep the original form value for spelling/spacing changes. This also
+  // protects a manually edited field from a spurious draft update.
+  const equivalent = prior?.model && known &&
+    normalizeAssistantCaseModel(prior.model) === normalizeAssistantCaseModel(known);
+  const resolvedModel = equivalent ? prior.model : known || prior?.model || "";
+  const model = noModel || unclearChange ? "" : resolvedModel;
   const mentioned = branchSlugs.filter(slug => branchPattern(slug).test(text));
   const explicitSwitch = correction.test(input) && mentioned.length === 1;
   const conflict = mentioned.length > 1 || Boolean(prior?.conflict && !mentioned.length && !branch) || Boolean(mentioned.length === 1 && branch && branch !== mentioned[0] && !explicitSwitch && !changingDevice);
@@ -116,10 +121,16 @@ export function advanceGuide(previous, input, selectedBranch = "", { useStaticCa
   let turns = context?.turns || [];
   if (context?.model && context.model !== model) {
     const previousModel = new RegExp(context.model.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&"), "giu");
-    turns = turns.map(turn => turn.replace(previousModel, () => model || "모델 미확인"));
+    // A later correction must also replace other spellings of the old model.
+    // Do not perform substring replacements inside a different variant.
+    const oldKey = normalizeAssistantCaseModel(context.model);
+    const pattern = models[family];
+    const matcher = pattern && context.model.match(pattern) ? pattern : previousModel;
+    turns = turns.map(turn => turn.replace(matcher, match =>
+      normalizeAssistantCaseModel(match) === oldKey ? model || "모델 미확인" : match));
   }
   let detail = text;
-  if (known && !text.includes(known)) {
+  if (known && !text.includes(known) && !/(?:surface|ipad|macbook|iphone)\s/iu.test(text)) {
     const shorthand = known.replace(/^(?:아이폰|아이패드|맥북|서피스)\s*/u, "");
     detail = text.replace(shorthand, () => known);
   }

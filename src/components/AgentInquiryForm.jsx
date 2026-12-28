@@ -14,6 +14,11 @@ import styles from "@/app/assistant/page.module.css";
 
 const BRANCH_LABELS = { gangbyeon: "Gangbyeon", seolleung: "Seolleung", sindorim: "Sindorim" };
 const FORM_LOCATION = "assistant_page";
+const REPLY_METHODS = { email: "이메일", sms: "문자", call: "전화" };
+const DEVICE_NAMES = {
+  iPhone: "아이폰", iPad: "아이패드", MacBook: "맥북", iMac: "아이맥", "Apple Watch": "애플워치",
+  Surface: "서피스", "Windows laptop": "윈도우 노트북", Tablet: "태블릿", Other: "기타",
+};
 const DIRECT_CONSENTS = {
   privacy_consent: false, telegram_consent: false, reply_to_confirmed: false, reply_phone_confirmed: false,
 };
@@ -71,14 +76,18 @@ export function useGuideDraftReview({ form, setForm, source, resetConsents, lock
 }
 
 export default function AgentInquiryForm({ initialBranch = "", initialSymptom = "", initialMemo = "", reference = null, idPrefix = "agent-inquiry", reviewDraft = false, isDraftCurrent = null, reviewLink = null, onReviewLinked = null,
-  initialDevice = "", initialModel = "", guideActor, onSubmissionLockChange, active = true }) {
+  initialDevice = "", initialModel = "", guideActor, onSubmissionLockChange, active = true, requestedReply = null }) {
   const guided = guideActor !== undefined;
+  const sequence = guided && active && Object.hasOwn(REPLY_METHODS, requestedReply?.channel) &&
+    Number.isSafeInteger(requestedReply?.sequence) && requestedReply.sequence >= 0 ? requestedReply.sequence : -1;
+  const [selection, setSelection] = useState({ sequence, active });
   const source = {
     device: initialDevice, model: initialModel, symptom: initialSymptom,
     preferred_branch: branchSlugs.includes(initialBranch) ? branchSeo[initialBranch].shortName : "",
   };
   const [form, setForm] = useState({
-    ...source, ...DIRECT_CONSENTS, customer_name: "", phone: "", reply_channel: "email", reply_to_email: "", website: "",
+    ...source, ...DIRECT_CONSENTS, customer_name: "", phone: "",
+    reply_channel: sequence >= 0 ? requestedReply.channel : "email", reply_to_email: "", website: "",
   });
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -91,10 +100,24 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
   const startedRef = useRef(false);
   const viewedRef = useRef(false);
   const feedbackRef = useRef(null);
+  const locked = loading || retryPending || feedback?.kind === "success";
   const review = useGuideDraftReview({
     form, setForm, source, resetConsents: DIRECT_CONSENTS, actor: guideActor,
-    locked: !guided || loading || retryPending || feedback?.kind === "success",
+    locked: !guided || locked,
   });
+  // A CTA is an explicit one-time choice, not a controlled form value.
+  // Reconcile it after the draft merge so simultaneous model edits survive.
+  const newChoice = sequence > selection.sequence;
+  if (guided && (newChoice || active !== selection.active)) {
+    setSelection({ sequence: Math.max(sequence, selection.sequence), active });
+    if (!locked) {
+      setForm(current => ({
+        ...current, ...DIRECT_CONSENTS,
+        ...(newChoice ? { reply_channel: requestedReply.channel } : {}),
+      }));
+      setFeedback(null);
+    }
+  }
 
   useEffect(() => {
     if (viewedRef.current) return;
@@ -111,6 +134,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
     trackGoogleInquiryEvent("inquiry_form_start", { formLocation: FORM_LOCATION });
   };
   const change = (event) => {
+    if (!active || locked || submittingRef.current) return;
     const { name, value, type, checked } = event.target;
     setForm((previous) => ({
       ...previous,
@@ -118,7 +142,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
       ...(guided && name === "phone" ? { reply_phone_confirmed: false } : {}),
       [name]: type === "checkbox" ? checked : value,
       ...(name === "reply_to_email" ? { reply_to_confirmed: false } : {}),
-      ...(name === "reply_channel" ? { reply_to_email: "", reply_to_confirmed: false, reply_phone_confirmed: false } : {}),
+      ...(name === "reply_channel" ? { reply_to_email: guided ? previous.reply_to_email : "", reply_to_confirmed: false, reply_phone_confirmed: false } : {}),
     }));
   };
   const showFeedback = (value) => {
@@ -161,7 +185,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
     markStarted();
     if (!requestRef.current) {
       if (form.symptom.length > STAFF_INQUIRY_QUESTION_MAX_LENGTH) {
-        showFeedback({ kind: "error", message: "The full draft is retained. Edit the summary to 2,000 characters or fewer before submitting; keep the questions that still need confirmation." });
+        showFeedback({ kind: "error", message: guided ? "문의 내용을 2,000자 이내로 줄여 주세요." : "The full draft is retained. Edit the summary to 2,000 characters or fewer before submitting; keep the questions that still need confirmation." });
         return;
       }
       const phoneReply = form.reply_channel === "sms" || form.reply_channel === "call";
@@ -171,17 +195,19 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
         required: !phoneReply,
       });
       if (reply.error || (phoneReply && !form.reply_phone_confirmed)) {
-        showFeedback({ kind: "error", message: phoneReply
+        showFeedback({ kind: "error", message: guided
+          ? phoneReply ? "선택한 방법으로 연락받을 수 있는지 확인해 주세요." : "회신받을 이메일 주소와 수신 동의를 확인해 주세요."
+          : phoneReply
           ? "Confirm that the customer authorized the selected phone call or SMS reply method at the entered number."
           : "Enter one valid reply email and confirm that you may receive replies there." });
         return;
       }
       if (!form.customer_name.trim() || !form.symptom.trim() || !/^[0-9+().\-\s]{7,30}$/.test(form.phone.trim())) {
-        showFeedback({ kind: "error", message: "Check the customer name, contact phone and repair question." });
+        showFeedback({ kind: "error", message: guided ? "고객명, 연락처와 문의 내용을 확인해 주세요." : "Check the customer name, contact phone and repair question." });
         return;
       }
       if (!form.preferred_branch || !form.privacy_consent || !form.telegram_consent) {
-        showFeedback({ kind: "error", message: "Select a branch and confirm the required consents." });
+        showFeedback({ kind: "error", message: guided ? "희망 지점과 필수 동의 항목을 확인해 주세요." : "Select a branch and confirm the required consents." });
         return;
       }
       // Retain exactly this payload and token for an uncertain-result retry.
@@ -232,7 +258,12 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
       setRetryPending(!mayEdit);
       showFeedback({
         kind: "error",
-        message: error?.code === "reference_unavailable" && mayEdit
+        message: guided
+          ? !mayEdit ? "접수 여부를 확인하지 못했습니다. 중복 접수를 막기 위해 같은 내용으로만 다시 확인할 수 있습니다."
+            : error?.code === "reference_unavailable" ? "참고 페이지를 확인할 수 없습니다. 참고 자료 포함을 해제하거나 잠시 후 다시 시도해 주세요."
+            : error?.status === 429 ? "요청이 많습니다. 잠시 후 다시 시도해 주세요."
+            : "접수되지 않았습니다. 입력 내용을 확인하거나 잠시 후 다시 시도해 주세요."
+          : error?.code === "reference_unavailable" && mayEdit
           ? "The reference page could not be confirmed. You can uncheck Include reference and submit your questions, or try again later."
           : error?.status === 429
           ? "Too many requests. Please wait and try again."
@@ -247,6 +278,17 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
   };
 
   if (feedback?.kind === "success") {
+    if (guided) return <div ref={feedbackRef} tabIndex={-1} role="status" className={styles.deskReceipt} lang="ko" data-assistant-interaction>
+      <span className={styles.deskStep}>{feedback.branch} · {REPLY_METHODS[feedback.replyChannel]} 회신 요청</span>
+      <h3>수리 문의가 접수됐습니다.</h3>
+      <p>회신받을 연락처</p>
+      <strong className={styles.deskAddress}>{feedback.replyChannel === "email" ? feedback.email : feedback.phone}</strong>
+      <p>{feedback.telegramNotification === "sent"
+        ? "텔레그램에서 매장 알림 요청을 수락했습니다. 담당자의 열람 여부는 확인되지 않았습니다."
+        : "문의는 저장됐지만 텔레그램 알림 전달은 확인되지 않았습니다. 담당자가 관리자 화면에서 확인할 수 있습니다."}</p>
+      <p>담당자가 내용을 확인한 뒤 직접 회신하는 방식입니다. 자동 메일이나 문자를 보내거나 전화를 걸지 않습니다.</p>
+      <p className={styles.small}>회신 시점, 수리비, 부품 재고와 방문 일정은 아직 확정되지 않았습니다.</p>
+    </div>;
     return <div ref={feedbackRef} tabIndex={-1} role="status" className={styles.deskReceipt} lang="en" data-assistant-interaction>
       <span className={styles.deskStep}>RECEIPT CONFIRMED</span>
       <h3>Inquiry received.</h3>
@@ -281,7 +323,8 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
   const replyId = `${formId}-reply-email`;
   const displayedReference = loading || retryPending ? heldReference : reference;
   const symptomTooLong = form.symptom.length > STAFF_INQUIRY_QUESTION_MAX_LENGTH;
-  return <form id={`${formId}-form`} name={formId} action="/assistant" method="post" lang="en" onSubmit={submit} onFocusCapture={markStarted} className={styles.deskForm} data-assistant-interaction>
+  const ko = (korean, english) => guided ? korean : english;
+  return <form id={`${formId}-form`} name={formId} action="/assistant" method="post" lang={ko("ko", "en")} onSubmit={submit} onFocusCapture={markStarted} className={styles.deskForm} data-assistant-interaction>
     <noscript><p>Web submission requires JavaScript. Use the email address below if your assistant cannot submit forms.</p></noscript>
     {reviewDraft && <div className={styles.deskSource} role="status">
       <p className={styles.deskStep}>{loading ? "SUBMITTING" : retryPending ? "RECEIPT UNCONFIRMED" : "DRAFT · NOT SUBMITTED"}</p>
@@ -291,72 +334,75 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
     {feedback?.kind === "notice" && <div ref={feedbackRef} tabIndex={-1} role="status" className={styles.deskHelp}>{feedback.message}</div>}
     {review}
     <fieldset disabled={loading || retryPending} className={styles.deskFields}>
-      <legend className={styles.deskStep}>01 / REPAIR CONTEXT</legend>
+      <legend className={styles.deskStep}>{ko("01 / 수리 문의", "01 / REPAIR CONTEXT")}</legend>
       {displayedReference && <div className={styles.deskSource}>
-        <p className={styles.deskStep}>REFERENCE PAGE</p>
+        <p className={styles.deskStep}>{ko("참고 페이지", "REFERENCE PAGE")}</p>
         <Link href={displayedReference.href} target="_blank" rel="noreferrer">{displayedReference.label} ↗</Link>
-        <p className={styles.deskHelp}>Reference only. Describe the customer’s current device and symptoms below; this page does not confirm the same diagnosis, price or availability.</p>
+        <p className={styles.deskHelp}>{ko("현재 기기와 증상을 확인해 주세요. 수리 방법, 비용, 부품 재고는 참고 페이지와 다를 수 있습니다.", "Reference only. Describe the customer’s current device and symptoms below; this page does not confirm the same diagnosis, price or availability.")}</p>
         <label className={styles.deskCheckbox}>
           <input type="checkbox" name="include_reference" checked={includeReference} onChange={(event) => {
             setIncludeReference(event.target.checked);
             if (guided) setForm(current => ({ ...current, ...DIRECT_CONSENTS }));
           }} />
-          <span>Include this reference with the inquiry.</span>
+          <span>{ko("문의에 이 참고 자료를 포함합니다.", "Include this reference with the inquiry.")}</span>
         </label>
       </div>}
       <div className={styles.deskFieldGrid}>
-        <label><span>Preferred visit/intake branch <span aria-hidden="true">*</span></span>
+        <label><span>{ko("희망 지점 ", "Preferred visit/intake branch ")}<span aria-hidden="true">*</span></span>
           <select name="preferred_branch" value={form.preferred_branch} onChange={change} required>
-            <option value="">Select a branch</option>
-            {branchSlugs.map((slug) => <option key={slug} value={branchSeo[slug].shortName}>{BRANCH_LABELS[slug]}</option>)}
+            <option value="">{ko("지점 선택", "Select a branch")}</option>
+            {branchSlugs.map((slug) => <option key={slug} value={branchSeo[slug].shortName}>{ko(branchSeo[slug].shortName, BRANCH_LABELS[slug])}</option>)}
           </select>
         </label>
-        <label>Device
+        <label>{ko("기기 종류", "Device")}
           <select name="device" value={form.device} onChange={change}>
-            <option value="">Select if known</option>
-            {["iPhone", "iPad", "MacBook", "iMac", "Apple Watch", "Surface", "Windows laptop", "Tablet", "Other"].map((device) => <option key={device}>{device}</option>)}
+            <option value="">{ko("확인한 경우 선택", "Select if known")}</option>
+            {Object.entries(DEVICE_NAMES).map(([device, label]) => <option key={device} value={guided ? device : undefined}>{ko(label, device)}</option>)}
           </select>
         </label>
       </div>
-      <p className={styles.deskHelp}>{reviewDraft && branchSlugs.includes(initialBranch)
+      <p className={styles.deskHelp}>{guided ? "담당자가 확인할 지점을 선택해 주세요. 접수하면 해당 지점과 문의 내용이 업무 알림에 포함되며, 방문 예약은 별도로 확인해야 합니다." : <>{reviewDraft && branchSlugs.includes(initialBranch)
         ? "A branch was prefilled from the chat. Confirm it with the customer or select another branch before submission."
-        : "Choose the branch the customer prefers for a visit or intake."} The choice will be shown in the staff&apos;s Telegram alert after a consented submission. This is not a booking.</p>
-      <label>Model / model number
-        <input name="model" value={form.model} onChange={change} placeholder="Exact model / product code, or Unknown" maxLength={100} autoComplete="off" aria-describedby={`${formId}-model-help`} />
+        : "Choose the branch the customer prefers for a visit or intake."} The choice will be shown in the staff&apos;s Telegram alert after a consented submission. This is not a booking.</>}</p>
+      <label>{ko("정확한 모델명 또는 모델번호", "Model / model number")}
+        <input name="model" value={form.model} onChange={change} placeholder={ko("확인하기 어려우면 미확인으로 입력", "Exact model / product code, or Unknown")} maxLength={100} autoComplete="off" aria-describedby={`${formId}-model-help`} />
       </label>
-      <p id={`${formId}-model-help`} className={styles.deskHelp}>{ASSISTANT_MODEL_HINTS[form.device] || ASSISTANT_MODEL_HINTS.default} Enter Unknown if you cannot check it; do not guess or provide IMEI, full serial numbers, passwords or unlock codes. A model name alone does not confirm compatible parts or repair acceptance.</p>
-      <label><span>{reviewDraft ? "Review summary & questions" : "Symptoms & questions"} <span aria-hidden="true">*</span></span>
-        <textarea name="symptom" value={form.symptom} onChange={change} maxLength={reviewDraft ? undefined : STAFF_INQUIRY_QUESTION_MAX_LENGTH} rows={reviewDraft ? 10 : 5} required aria-invalid={symptomTooLong} aria-describedby={`${formId}-summary-limit`} placeholder="Describe the symptoms, when they started and any prior damage or repair. List what you need confirmed: repair options, estimated cost, parts or turnaround." />
+      <p id={`${formId}-model-help`} className={styles.deskHelp}>{guided ? <>
+        {form.device === "Windows laptop" && !form.model.trim() ? "제조사와 전체 모델 코드를 확인해 주세요. LG 그램은 하이픈 뒤 코드까지 포함해 주세요. " : ""}
+        확인한 정보만 적어 주세요. IMEI, 일련번호, 비밀번호는 입력하지 마세요.
+      </> : <>{ASSISTANT_MODEL_HINTS[form.device] || ASSISTANT_MODEL_HINTS.default} Enter Unknown if you cannot check it; do not guess or provide IMEI, full serial numbers, passwords or unlock codes. A model name alone does not confirm compatible parts or repair acceptance.</>}</p>
+      <label><span>{guided ? "증상과 담당자에게 확인할 질문" : reviewDraft ? "Review summary & questions" : "Symptoms & questions"} <span aria-hidden="true">*</span></span>
+        <textarea name="symptom" value={form.symptom} onChange={change} maxLength={reviewDraft ? undefined : STAFF_INQUIRY_QUESTION_MAX_LENGTH} rows={reviewDraft ? 10 : 5} required aria-invalid={symptomTooLong} aria-describedby={`${formId}-summary-limit`} placeholder={ko("증상, 발생 시점과 예상 비용 등 확인할 내용을 적어 주세요.", "Describe the symptoms, when they started and any prior damage or repair. List what you need confirmed: repair options, estimated cost, parts or turnaround.")} />
       </label>
-      <p id={`${formId}-summary-limit`} className={symptomTooLong ? styles.deskError : styles.deskHelp} role={symptomTooLong ? "alert" : undefined}>{form.symptom.length.toLocaleString("en-US")} / 2,000 characters.{symptomTooLong ? " The full draft is retained. Edit it to 2,000 characters or fewer before submitting; keep unresolved questions." : reviewDraft ? " Edit this draft before submitting. Later chat replies will not replace your edits." : ""}</p>
-      <p className={styles.deskHelp}>Do not include passwords, unlock codes or payment details.</p>
+      <p id={`${formId}-summary-limit`} className={symptomTooLong ? styles.deskError : styles.deskHelp} role={symptomTooLong ? "alert" : undefined}>{form.symptom.length.toLocaleString("en-US")} / 2,000{ko("자", " characters.")}{symptomTooLong && guided ? " 문의 내용을 줄여 주세요." : symptomTooLong ? " The full draft is retained. Edit it to 2,000 characters or fewer before submitting; keep unresolved questions." : reviewDraft ? " Edit this draft before submitting. Later chat replies will not replace your edits." : ""}</p>
+      <p className={styles.deskHelp}>{ko("비밀번호, 잠금번호, 결제 정보는 적지 마세요.", "Do not include passwords, unlock codes or payment details.")}</p>
 
-      <div className={styles.deskFieldHeading}><span className={styles.deskStep}>02 / REPLY DESTINATION</span></div>
-      <label htmlFor={`${formId}-reply-channel`}>Preferred reply method</label>
+      <div className={styles.deskFieldHeading}><span className={styles.deskStep}>{ko("02 / 회신받을 방법", "02 / REPLY DESTINATION")}</span></div>
+      <label htmlFor={`${formId}-reply-channel`}>{ko("희망 회신 방법", "Preferred reply method")}</label>
       <select id={`${formId}-reply-channel`} name="reply_channel" value={form.reply_channel} onChange={change} required>
-        <option value="email">Email (manual staff reply)</option>
-        <option value="sms">Text message / SMS (manual staff reply)</option>
-        <option value="call">Phone call (manual staff reply)</option>
+        <option value="email">{ko("이메일", "Email (manual staff reply)")}</option>
+        <option value="sms">{ko("문자 (SMS)", "Text message / SMS (manual staff reply)")}</option>
+        <option value="call">{ko("전화", "Phone call (manual staff reply)")}</option>
       </select>
       {form.reply_channel === "email" ? <>
-        <label htmlFor={replyId}><span>Reply-to email <span aria-hidden="true">*</span></span></label>
+        <label htmlFor={replyId}><span>{ko("회신받을 이메일 ", "Reply-to email ")}<span aria-hidden="true">*</span></span></label>
         <input id={replyId} name="reply_to_email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} value={form.reply_to_email} onChange={change} maxLength={REPLY_EMAIL_MAX_LENGTH} aria-describedby={`${formId}-reply-help`} placeholder="customer@example.com" required />
-        <p id={`${formId}-reply-help`} className={styles.deskHelp}>Use the customer’s inbox or an authorized assistant’s inbox with permission to receive replies.</p>
+        <p id={`${formId}-reply-help`} className={styles.deskHelp}>{ko("고객 본인이나 고객이 회신 수신을 허락한 대리인의 주소를 입력해 주세요.", "Use the customer’s inbox or an authorized assistant’s inbox with permission to receive replies.")}</p>
         <label className={styles.deskCheckbox}>
           <input type="checkbox" name="reply_to_confirmed" checked={form.reply_to_confirmed} onChange={change} required />
-          <span>I checked this address and am authorized to receive the inquiry reply there.</span>
+          <span>{ko("이메일 주소를 확인했으며 이 주소로 답변을 받을 권한이 있습니다.", "I checked this address and am authorized to receive the inquiry reply there.")}</span>
         </label>
       </> : <label className={styles.deskCheckbox}>
         <input type="checkbox" name="reply_phone_confirmed" checked={form.reply_phone_confirmed} onChange={change} required />
-        <span>The customer authorized a staff {form.reply_channel === "call" ? "phone call" : "SMS message"} to the contact number entered below. This website does not initiate calls or send texts automatically.</span>
+        <span>{guided ? "고객이 아래 전화번호로 담당자의 " + REPLY_METHODS[form.reply_channel] + " 회신을 받는 데 동의했습니다." : <>The customer authorized a staff {form.reply_channel === "call" ? "phone call" : "SMS message"} to the contact number entered below. This website does not initiate calls or send texts automatically.</>}</span>
       </label>}
       <div className={styles.deskReplyRoute}>
-        <div><span>REQUESTED REPLY TO</span><strong>{form.reply_channel !== "email" ? (form.phone || "Enter a phone below") : (normalizeReplyEmail(form.reply_to_email) || "Enter a reply email above")}</strong></div>
-        <div><span>SHOP CONTACT</span><strong>{ASSISTANT_EMAIL}</strong></div>
-        <p>Staff review · Manual {form.reply_channel === "sms" ? "SMS" : form.reply_channel === "call" ? "phone call" : "email"} requested · No automatic message sent</p>
+        <div><span>{ko("회신받을 연락처", "REQUESTED REPLY TO")}</span><strong>{form.reply_channel !== "email" ? (form.phone || ko("아래에 전화번호 입력", "Enter a phone below")) : (normalizeReplyEmail(form.reply_to_email) || ko("위에 이메일 입력", "Enter a reply email above"))}</strong></div>
+        <div><span>{ko("매장 이메일", "SHOP CONTACT")}</span><strong>{ASSISTANT_EMAIL}</strong></div>
+        <p>{guided ? "담당자 " + REPLY_METHODS[form.reply_channel] + " 회신 요청 · 자동 발송 없음" : <>Staff review · Manual {form.reply_channel === "sms" ? "SMS" : form.reply_channel === "call" ? "phone call" : "email"} requested · No automatic message sent</>}</p>
       </div>
 
-      <div className={styles.deskFieldHeading}><span className={styles.deskStep}>03 / CONTACT &amp; CONSENT</span></div>
+      <div className={styles.deskFieldHeading}><span className={styles.deskStep}>{ko("03 / 연락처와 필수 동의", "03 / CONTACT & CONSENT")}</span></div>
       {reviewDraft && <p className={styles.deskHelp}>
         Customer AI assistant: first explain the purpose of staff follow-up, the required name,
         phone, selected email or SMS reply method and Telegram work notification. Ask the customer or their verified
@@ -370,24 +416,24 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
         while the token is retained; there is no automatic reminder.
       </p>}
       <div className={styles.deskFieldGrid}>
-        <label><span>Customer name <span aria-hidden="true">*</span></span>
+        <label><span>{ko("고객명 ", "Customer name ")}<span aria-hidden="true">*</span></span>
           <input name="customer_name" value={form.customer_name} onChange={change} autoComplete="name" maxLength={40} required />
         </label>
-        <label><span>Contact phone <span aria-hidden="true">*</span></span>
+        <label><span>{ko("전화번호 ", "Contact phone ")}<span aria-hidden="true">*</span></span>
           <input name="phone" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={change} maxLength={30} required />
         </label>
       </div>
-      <p className={styles.deskHelp}>The web intake requires a name and phone for the selected follow-up method. For an email inquiry without a phone number, use <a href="#email-inquiry">Email intake</a>.</p>
+      <p className={styles.deskHelp}>{ko("직접 회신 신청에는 이름과 전화번호가 필요합니다. 전화번호 없이 문의하려면 ", "The web intake requires a name and phone for the selected follow-up method. For an email inquiry without a phone number, use ")}<a href="#email-inquiry">{ko("이메일 문의", "Email intake")}</a>{ko("를 이용해 주세요.", ".")}</p>
       <div className={styles.deskHoneypot} aria-hidden="true">
         <label>Website<input name="website" value={form.website} onChange={change} autoComplete="off" tabIndex={-1} /></label>
       </div>
       <label className={styles.deskCheckbox}>
         <input type="checkbox" name="privacy_consent" checked={form.privacy_consent} onChange={change} required />
-        <span>I agree to the <Link href="/privacy" target="_blank" rel="noreferrer">Privacy Policy (Korean)</Link>. An assistant must have the customer’s authorization to submit these details.</span>
+        <span>{ko("", "I agree to the ")}<Link href="/privacy" target="_blank" rel="noreferrer">{ko("개인정보처리방침", "Privacy Policy (Korean)")}</Link>{ko("을 확인하고 개인정보 수집·이용에 동의합니다. 대리 문의 시 고객의 위임을 받았습니다.", ". An assistant must have the customer’s authorization to submit these details.")}</span>
       </label>
       <label className={styles.deskCheckbox}>
         <input type="checkbox" name="telegram_consent" checked={form.telegram_consent} onChange={change} required />
-        <span>I agree to sending the inquiry and reply email to the shop’s staff through Telegram work notifications for handling this inquiry. <Link href="/privacy#telegram-transfer" target="_blank" rel="noreferrer">Details (Korean)</Link></span>
+        <span>{ko("상담을 위해 고객명, 전화번호, 선택한 회신 방법" + (form.reply_channel === "email" ? "과 이메일" : "") + ", 문의 내용을 텔레그램 업무 알림으로 매장 담당자에게 전달하는 데 동의합니다. ", "I agree to sending the inquiry and reply email to the shop’s staff through Telegram work notifications for handling this inquiry. ")}<Link href="/privacy#telegram-transfer" target="_blank" rel="noreferrer">{ko("자세히 보기", "Details (Korean)")}</Link></span>
       </label>
     </fieldset>
     {reviewDraft && !loading && !retryPending && <button
@@ -396,7 +442,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
         message: "No staff inquiry was submitted. If the question was answered, thank you for contacting us. If a detail still needs shop confirmation, ask again in about ONE HOUR during verified business hours, or during the selected branch's posted hours when closed, near closing or uncertain. This is not a guaranteed answer time. Your private session expires after seven days and may be lost when the tab closes. No automatic reminder will be sent." })}>
       Decline contact sharing · Continue without follow-up
     </button>}
-    <button className={styles.deskSubmit} type="submit" disabled={!active || loading || symptomTooLong || Boolean(review)} aria-busy={loading}>{loading ? "Submitting…" : retryPending ? "Retry submission" : "Submit inquiry"}<span aria-hidden="true">↗</span></button>
-    <p className={styles.deskHelp}>Submission records the inquiry and selected reply method. The shop may manually reply by email, SMS or phone call; no automatic outgoing message, price, stock or booking is promised.</p>
+    <button className={styles.deskSubmit} type="submit" disabled={!active || loading || symptomTooLong || Boolean(review)} aria-busy={loading}>{loading ? ko("접수 중…", "Submitting…") : retryPending ? ko("같은 문의로 접수 확인", "Retry submission") : ko("담당자에게 문의 접수", "Submit inquiry")}<span aria-hidden="true">↗</span></button>
+    <p className={styles.deskHelp}>{ko("담당자가 확인 후 직접 회신합니다. 자동 발송은 없으며 접수만으로 수리비, 재고, 방문 일정이 확정되지 않습니다.", "Submission records the inquiry and selected reply method. The shop may manually reply by email, SMS or phone call; no automatic outgoing message, price, stock or booking is promised.")}</p>
   </form>;
 }

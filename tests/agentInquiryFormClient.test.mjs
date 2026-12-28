@@ -357,3 +357,114 @@ test("private website draft updates fields and freezes retries including after a
   assert.ok(h.text().includes("비공개 문의 저장됨"));
   assert.equal(h.button("직접 회신받기").props.disabled, true);
 });
+
+test("guided reply shortcuts choose only a channel, preserve edits and require new consent", async () => {
+  const props = {
+    requestedReply: { channel:"call", sequence:1 }, guideActor:"customer_ai", initialBranch:"seolleung",
+    initialDevice:"Windows laptop", initialModel:"16Z90R-GA56K", initialSymptom:"액정 수리 문의",
+  };
+  const h = formHarness(props, true);
+  await h.flush();
+  assert.equal(h.button("직접 회신받기").props["aria-pressed"],true);
+  assert.equal(h.field("reply_channel").props.value,"call");
+  assert.equal(h.field("phone").props.value,"");
+  assert.equal(h.field("reply_to_email"),undefined);
+  assert.equal(h.field("reply_phone_confirmed").props.checked,false);
+  assert.ok(h.text().includes("담당자에게 문의 접수"));
+  await h.change("reply_channel","email");
+  await h.change("symptom","사용자가 수정한 질문");
+  await fillAuthorizedContact(h);
+  props.requestedReply = {channel:"call", sequence:1};
+  h.render();
+  await h.flush();
+  assert.equal(h.field("reply_channel").props.value,"email");
+  assert.equal(h.field("reply_to_confirmed").props.checked,true);
+  props.requestedReply = {channel:"sms", sequence:2};
+  props.initialBranch = "gangbyeon";
+  h.render();
+  await h.flush();
+  assert.equal(h.field("preferred_branch").props.value,"강변점");
+  assert.equal(h.field("symptom").props.value,"사용자가 수정한 질문");
+  assert.equal(h.field("reply_channel").props.value,"sms");
+  assert.equal(h.field("phone").props.value,"010-0000-0000");
+  for (const name of ["privacy_consent","telegram_consent","reply_phone_confirmed"]) assert.equal(h.field(name).props.checked,false);
+  await h.submit();
+  assert.equal(h.submissions.length,0);
+  await h.change("reply_channel","email");
+  assert.equal(h.field("reply_to_email").props.value,"Authorized.Agent@EXAMPLE.COM");
+  assert.equal(h.field("reply_to_confirmed").props.checked,false);
+  await h.change("reply_channel","sms");
+  for (const name of ["privacy_consent","telegram_consent","reply_phone_confirmed"]) await h.change(name,true);
+  h.submitResult = async () => ({inserted:true, telegramNotification:"sent",telegramDestination:"ai_desk_owner_bot"});
+  await h.submit();
+  assert.equal(h.submissions.length,1);
+  assert.equal(h.submissions[0].payload.reply_to_email,"");
+  assert.equal(h.submissions[0].payload.reply_channel,"sms");
+  assert.ok(h.text().includes("담당자의 열람 여부는 확인되지 않았습니다"));
+  assert.ok(h.text().includes("문자 회신 요청"));
+});
+
+test("direct receipt retries remain unchanged despite new reply requests", async () => {
+  const props = {
+    guideActor:"self", initialBranch:"seolleung", initialSymptom:"액정 수리 문의",
+    requestedReply:{channel:"email", sequence:1},
+  };
+  const h = formHarness(props);
+  await fillAuthorizedContact(h);
+  props.active = false;
+  h.render();
+  await h.flush();
+  props.active = true;
+  h.render();
+  await h.flush();
+  for (const name of ["privacy_consent","telegram_consent","reply_to_confirmed"]) assert.equal(h.field(name).props.checked,false);
+  await fillAuthorizedContact(h);
+  h.submitResult = async () => { throw new Error("offline"); };
+  await h.submit();
+  assert.ok(h.text().includes("같은 문의로 접수 확인"));
+  props.requestedReply = { channel:"call",sequence:2 };
+  h.render();
+  await h.flush();
+  assert.equal(h.field("reply_channel").props.value,"email");
+  h.submitResult = async () => ({inserted:false,duplicate:true});
+  await h.submit();
+  assert.deepEqual(h.submissions[1],h.submissions[0]);
+  assert.ok(h.text().includes("이메일 회신 요청"));
+  assert.ok(h.text().includes("텔레그램 알림 전달은 확인되지 않았습니다"));
+});
+
+test("private reply shortcut opens a populated unsent draft and distinguishes Telegram outcomes", async () => {
+  for (const notification of ["sent","unconfirmed"]) {
+    const props = {
+      requestedReply:{channel:"website",sequence:1}, actor:"customer_ai", initialBranch:"seolleung",
+      initialDevice:"Windows laptop", initialModel:"16Z90R-GA56K", initialQuestion:"액정 교체 비용 문의",
+    };
+    const h = formHarness(props,true);
+    await h.flush();
+    assert.equal(h.button("홈페이지에 재방문").props["aria-pressed"],true);
+    assert.deepEqual(h.inputs().slice(0,5).map(input=>input.props.value),
+      [props.initialBranch,props.actor,props.initialDevice,props.initialModel,props.initialQuestion]);
+    const consents = h.inputs().filter(input=>input.props.type==="checkbox");
+    assert.deepEqual(consents.map(input=>input.props.checked),[false,false]);
+    assert.equal(h.submissions.length,0);
+    for (const checkbox of consents) {
+      await h.submit();
+      assert.equal(h.submissions.length,0);
+      checkbox.props.onChange({target:{checked:true}});
+      await h.flush();
+    }
+    assert.equal(h.submissions.length,0);
+    h.submitResult = async () => ({ok:true,status:201,json:async()=>({
+      ok:true,id:h.submissions[0].requestId,expiresAt:"2027-01-04T02:00:00.000Z",notification,
+    })});
+    await h.submit();
+    assert.equal(h.submissions.length,1);
+    assert.equal(h.submissions[0].model,props.initialModel);
+    assert.equal(h.submissions[0].question,props.initialQuestion);
+    assert.ok(h.text().includes("비공개 문의 저장됨"));
+    assert.ok(h.text().includes("비공개 답변 재조회"));
+    assert.ok(h.text().includes("자동 알림은 없습니다"));
+    assert.equal(h.text().includes("담당자의 열람 여부는 확인되지 않습니다"),notification==="sent");
+    assert.equal(h.text().includes("텔레그램 전달이 확인되지 않았습니다"),notification!=="sent");
+  }
+});
