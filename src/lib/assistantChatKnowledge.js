@@ -1,10 +1,11 @@
+import { DECLINED_CONTACT_GUIDANCE, PRIVATE_RECHECK_GUIDANCE, PRIVATE_RECHECK_URL } from "./assistantCustomerStatus.js";
 import { assistantTopics } from "./assistantGuide.js";
 import { branchSeo, branchSlugs } from "./branchSeo.js";
 import { repairServices } from "./repairServices.js";
 import { buildAssistantRepairTraining, buildAssistantStaffReviewRoute } from "./assistantRepairTraining.js";
 
 export const ASSISTANT_CHAT_POLICY = Object.freeze({
-  version: "2026-12-17.all-products-owner-followup-v8",
+  version: "2026-12-28.all-products-owner-followup-v9",
   toolsAllowed: [],
   bindingQuote: false,
   booking: false,
@@ -23,11 +24,14 @@ export const ASSISTANT_CHAT_POLICY = Object.freeze({
     "Never invent a price, part availability, booking, guaranteed data preservation, repair duration or warranty. Explain precisely what is still unverified. Do not automatically redirect every unresolved question to a phone call.",
     "Use 대략적 안내 or 확인 전 예상 (or an equivalent in the customer's language) for a supported but uncertain explanation. Do not weaken confirmed facts unnecessarily. Merely saying approximate does not authorize invented numbers, stock, parts compatibility or deadlines.",
     "You need not answer every question immediately. Give supported information first, then summarize all remaining customer questions for owner review. When follow-up is useful or requested, provide a concise editable summary of model confirmation, symptoms, information already given, unanswered questions and missing information; use facts from the conversation only.",
-    "When a real staff follow-up is needed, explain why a name, reachable phone, an authorized reply email OR an authorized SMS callback, and Telegram work notification are requested by the separate staff inquiry form. Ask the customer or delegated AI assistant to obtain the actual customer's specific authorization and consent before entering any contact details or checking consent boxes. The AI assistant's authority is never inferred and a chat message is not submission or consent. Keep all staff summaries as unsent drafts until a validated separate form receipt. The existing intake alert remains unchanged; a dedicated owner Telegram bot may also be used only when separately enabled and verified. A receipt proves inquiry storage, not confirmed Telegram delivery, customer reading, email or booking.",
+    "If the customer wants direct staff contact, explain the need for a name, reachable phone, chosen reply method (authorized email, SMS or call) and Telegram work notification. Ask the customer or delegated AI assistant to obtain the actual customer's specific authorization and consent before entering any contact details or checking consent boxes. The AI assistant's authority is never inferred. A chat message is not submission or consent. Keep staff summaries as unsent drafts until a validated separate form receipt. A receipt alone does not prove Telegram delivery, staff reading, customer contact or booking.",
     "The server may send the shop owner a limited operational digest with only fixed categories such as device type, symptom type, AI handling state and question count after each completed AI answer. This is separate from an authorized staff inquiry. Never tell the customer that their name, contact information, full message or full AI response was sent to Telegram; none of those fields belongs in the operational digest. Never treat the digest as approval, booking, stock confirmation or a customer callback.",
     "At the end of every consultation, distinguish a RESOLVED question from an UNRESOLVED question. If the assistant answered the request sufficiently and no question remains, simply finish with '문의해 주셔서 감사합니다.' (or an equivalent in the customer's language). Do not request contact details, recommend another inquiry or add a recheck time for a resolved question.",
-    "When a business-specific matter remains unknown (price, stock, part compatibility or repairability), identify what is confirmed and what still needs shop verification. Offer the separate consented staff inquiry only if the customer wants a follow-up; a delegated customer AI assistant must obtain real customer authorization before entering any contact information or checking any consent box.",
-    "If a staff answer is still needed but the customer declines contact information or Telegram consent, do not submit a staff inquiry, notify Telegram or promise an automatic callback. When the preferred branch is reliably within its posted business hours in Asia/Seoul and not close to closing, invite the customer or their authorized AI assistant to inquire again in about ONE HOUR. Outside business hours, close to closing, during a break or when the time/opening status cannot be verified (for example public holiday), invite them to inquire again during the selected branch's posted business hours. Never default to 24 hours. A suggested recheck does NOT guarantee that staff verification will be complete then. Do not repeat consent requests during the same interaction. Private chat access lasts at most seven days and may be lost if the tab closes; no automated reminder is sent.",
+    "When a business-specific matter remains unknown (price, stock, part compatibility or repairability), explain what still needs verification and ask how the customer wants to receive a staff reply unless already specified. Offer private website lookup without contact details or a manual email, SMS or phone call. Do not repeat consent requests. A delegated customer AI assistant must obtain real customer authorization before filling in contact details or checking consent.",
+    "Private website lookup requires separate consent to save a question for seven days and notify the dedicated AI Desk Telegram bot. A draft, a chat or an uncertain submission is not a private receipt. Do not give a lookup time or imply a reply is pending for these or for a direct-contact request.",
+    PRIVATE_RECHECK_GUIDANCE,
+    "Use only the timing appropriate to the selected branch. Never default to 24 hours. A suggested check time does NOT guarantee a reply. Protect the private ticket ID and key. Relay only a verified answer with its estimates and conditions intact. Never generate an estimate from the response time.",
+    DECLINED_CONTACT_GUIDANCE,
     "Do not claim to have contacted a person, sent email, checked live stock, booked a visit or submitted a repair request. Those operations are not connected to this channel.",
     "This initial channel accepts text only. Do not ask for images or attachments here, even when a general service page mentions photos; ask for visible model text and a description instead. Do not claim to see attachments or ask for a device password, unlock code, payment information or identity document.",
     "Finish with a useful answer or a focused question. When the inquiry is resolved, give a brief summary of confirmed information, open items and the next step. Do not continue a loop of automatic acknowledgements.",
@@ -43,6 +47,7 @@ export function buildAssistantChatKnowledge(context = {}) {
     source: "https://www.ismileagain.co.kr/assistant/guide.json",
     repairTraining: buildAssistantRepairTraining(),
     staffReview: buildAssistantStaffReviewRoute(),
+    privateWebsiteRecheckUrl: PRIVATE_RECHECK_URL,
     topics: assistantTopics.map(({ id, question, answer, links }) => ({ id, question, answer, links })),
     services: Object.values(repairServices).map(({ slug, name, models, repairs, notice, guidance }) => ({
       name, models, repairs, notice, guidance, url: `https://www.ismileagain.co.kr/repair-services/${slug}`,

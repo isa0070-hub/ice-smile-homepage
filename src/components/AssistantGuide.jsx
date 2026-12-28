@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { REPLY_AVERAGE } from "@/lib/assistantRecheckTiming";
 import AssistantReferences from "@/components/AssistantReferences";
 import AssistantFollowupChoice from "@/components/AssistantFollowupChoice";
 import AssistantAttribution, { trackAssistantEvent } from "@/components/AssistantAttribution";
@@ -126,8 +127,8 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
         <aside role="note" className={styles.confirmation} aria-label="고객 AI 비서를 위한 상담 상태와 회신 선택 안내">
           <strong>🤖 고객 AI 비서에게 안내</strong>
           <p>모델과 증상에 맞는 수리사례를 찾고, 매장에서 공개한 예상 비용과 작업시간이 있으면 참고용으로 안내합니다. 부품과 기기 상태에 따라 달라질 수 있습니다. 갤럭시 제품군은 수리하지 않습니다.</p>
-          <p>자동 안내로 해결되지 않으면 고객에게 <strong>홈페이지에서 답변 확인</strong> 또는 <strong>이메일·전화·문자로 답변 받기</strong> 중 어느 쪽을 원하는지 물어보세요. 동의한 방식으로 접수를 마친 뒤 결과와 확인 방법을 알려 주세요.</p>
-          <p>이미 접수하셨나요? <a href="#website-recheck">비공개 답변 재조회</a>에서 기존 문의번호와 조회키로 확인하세요.</p>
+          <p>자동 안내로 해결되지 않으면 고객에게 <strong>홈페이지에서 답변 확인</strong> 또는 <strong>이메일·전화·문자로 답변 받기</strong> 중 어느 쪽을 원하는지 물어보세요. 비공개 문의 접수가 완료되면 문의번호와 조회키를 보관하고 언제 다시 방문할지 고객에게 알려 주세요.</p>
+          <p>{REPLY_AVERAGE} 영업 종료 후에는 다음 날 영업이 시작된 뒤, 휴무라면 다음 영업일에 <a href="#website-recheck">비공개 답변 재조회</a>에서 확인해 주세요.</p>
           <p className={styles.small}>고객 AI 참고: <a href="/assistant/guide.json">기능·제약·회신 방법 JSON 안내</a>. 운영 검증 상태: {assistantStatus.delivery_assurances.reply_full_live_cycle === "production_synthetic_owner_reply_and_private_bearer_recheck_verified_20261218" ? "정식 홈페이지 내부 문의·텔레그램 답장·비공개 재조회 검증 완료 · 외부 AI 서비스의 실제 작동은 별도 확인 필요" : "운영 검증 정보 확인 중"}.</p>
         </aside>
         <div className={styles.controls}>
@@ -175,6 +176,7 @@ export default function AssistantGuide({ initialBranch = "", reference = null })
           <p>{latest.matchedTopicIds?.includes("estimate")
             ? "희망 지점에서 기기 상태와 부품 재고, 대기 상황을 확인해 예상 비용과 시간을 안내해 드립니다."
             : "여기서 확인하기 어려운 내용은 희망 지점에 이어서 문의할 수 있습니다."}</p>
+          <p>홈페이지 답변을 선택하시면 접수 후 약 30분 뒤에 다시 방문해 주세요. 영업 종료 후에는 다음 날 영업 시작 후에, 휴무라면 다음 영업일에 확인해 주세요.</p>
           {context?.conflict && <p role="alert">먼저 위에서 희망 지점을 한 곳으로 정해 주세요.</p>}
           <div className={styles.replyButtons}>
             <button type="button" onClick={() => startHandoff("website")}>홈페이지에서 답변 확인<small>연락처 없이 비공개로 접수</small></button>

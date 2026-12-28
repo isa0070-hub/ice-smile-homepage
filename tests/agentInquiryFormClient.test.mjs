@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import test, { before } from "node:test";
 import vm from "node:vm";
+import * as timing from "../src/lib/assistantRecheckTiming.js";
 import * as reply from "../src/lib/inquiryReply.js";
 import * as handoff from "../src/lib/assistantChatHandoff.js";
 import * as training from "../src/lib/assistantRepairTraining.js";
@@ -74,6 +75,7 @@ function formHarness(props, website = false) {
       if (name === "react") return hooks;
       if (name === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "fragment" };
       if (name === "next/link") return { __esModule: true, default: "a" };
+      if (name === "@/lib/assistantRecheckTiming") return timing;
       if (name === "@/lib/inquiryReply") return reply;
       if (name === "@/lib/assistantChatHandoff") return handoff;
       if (name === "@/lib/assistantRepairTraining") return training;
@@ -242,7 +244,8 @@ test("declining delegated contact consent never submits a staff inquiry or creat
   assert.equal(h.submissions.length,0);
   assert.ok(h.text().includes("No staff inquiry was submitted"));
   assert.ok(h.text().includes("No automatic reminder will be sent"));
-  assert.ok(h.text().includes("ONE HOUR"));
+  assert.ok(h.text().includes("no private ticket"));
+  assert.doesNotMatch(h.text(), /ONE HOUR/);
   assert.ok(h.text().includes("If the question was answered, thank you"));
   assert.ok(h.text().includes("posted hours"));
   assert.equal(h.text().includes("24 hours"),false);
@@ -455,7 +458,7 @@ test("private reply shortcut opens a populated unsent draft and distinguishes Te
     }
     assert.equal(h.submissions.length,0);
     h.submitResult = async () => ({ok:true,status:201,json:async()=>({
-      ok:true,id:h.submissions[0].requestId,expiresAt:"2027-01-04T02:00:00.000Z",notification,
+      ok:true,id:h.submissions[0].requestId,recheckAdvice:"다음 날 영업 시작 후 조회해 주세요.",expiresAt:"2027-01-04T02:00:00.000Z",notification,
     })});
     await h.submit();
     assert.equal(h.submissions.length,1);
@@ -463,6 +466,8 @@ test("private reply shortcut opens a populated unsent draft and distinguishes Te
     assert.equal(h.submissions[0].question,props.initialQuestion);
     assert.ok(h.text().includes("비공개 문의 저장됨"));
     assert.ok(h.text().includes("비공개 답변 재조회"));
+    assert.ok(h.text().includes("평균 30분 이내"));
+    assert.ok(h.text().includes("다음 날 영업 시작 후 조회해 주세요."));
     assert.ok(h.text().includes("자동 알림은 없습니다"));
     assert.equal(h.text().includes("담당자의 열람 여부는 확인되지 않습니다"),notification==="sent");
     assert.equal(h.text().includes("텔레그램 전달이 확인되지 않았습니다"),notification!=="sent");

@@ -274,11 +274,13 @@ test("local abuse limits are separate from ordinary repair inquiry limits", asyn
   assert.equal(rejected.headers.get("retry-after"), "60");
 });
 
-test("resolved consults close with thanks, unresolved non-consenting requests use one-hour business-hours recheck only",()=>{
+test("resolved consults close with thanks and only a private receipt gets a recheck estimate",()=>{
   const rules=ASSISTANT_CHAT_POLICY.instructions.join("\n");
   assert.match(rules,/RESOLVED question.*UNRESOLVED question/);
   assert.ok(rules.includes("문의해 주셔서 감사합니다."));
-  assert.ok(rules.includes("ONE HOUR"));
+  assert.ok(rules.includes("Only after a confirmed, consented private website receipt"));
+  assert.ok(rules.includes("within 30 minutes on average"));
+  assert.ok(rules.includes("next business day after opening"));
   assert.ok(rules.includes("Outside business hours"));
   assert.ok(rules.includes("Never default to 24 hours"));
 });
