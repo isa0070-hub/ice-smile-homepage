@@ -148,3 +148,18 @@
 .references p{margin:3px 0;font-weight:600}
 .references>div+div{margin-top:12px}
 .references .links{margin:4px 0;gap:2px 18px}
+
+.replyOptions{margin:18px 0 12px;border:1px solid #bad9dd;border-radius:14px;background:#f4fafb;color:#193e50;padding:17px;word-break:keep-all;overflow-wrap:anywhere;line-height:1.65}
+.replyOptions strong{font-size:17px;letter-spacing:-.02em}
+.replyOptions p{margin:6px 0;color:#345466;font-size:14px}
+.replyOptions small{display:block;font-size:12px;color:#456477;font-weight:400}
+.replyButtons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.replyButtons button{font:inherit;font-size:14px;font-weight:700;cursor:pointer;min-height:48px;border-radius:10px;padding:10px 8px;background:#fff;color:#154f66;border:1px solid #bbd2dc;word-break:keep-all}
+.replyButtons button:first-child{background:#165971;color:#fff;border-color:#165971}
+.replyButtons button:first-child small{color:#e2f2f6}
+.replyButtons button:hover{border-color:#165971;box-shadow:0 2px 5px #16496216}
+.replyChoice[aria-pressed=true]{color:white;background:#165971;border-color:#165971}
+.deskReceipt code{display:block;overflow-wrap:anywhere;word-break:break-all}
+.deskReceipt button{margin-top:10px;margin-right:6px}
+.deskReceipt a{color:#145373;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:540px){.replyButtons{grid-template-columns:1fr}.replyOptions{padding:12px}.deskReceipt{padding:15px}}

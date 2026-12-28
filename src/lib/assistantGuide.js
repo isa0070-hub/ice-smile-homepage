@@ -190,7 +190,7 @@ const topicPatterns = [
   ["model", /모델(?:명|번호)?\s*(?:확인|찾|어디|보는|모르)|(?:기종|모델)(?:을|이)?\s*모르|무슨\s*(?:기종|모델)|a\s*번호|mtm|model\s*(?:number|name)/iu],
   ["intake", /온라인\s*(?:문의|접수)|접수\s*(?:방법|절차)|상담\s*(?:방법|신청)|대리\s*(?:문의|접수)|문의\s*(?:방법|남기|접수)|접수(?:해|하|할|하려)|예약|개인정보|동의|appointment|booking|submit|form/iu],
   ["services", /수리\s*(?:가능|품목|종류|기종|대상)|취급|지원\s*기종|(?:고칠|수리할)\s*수|(?:수리|교체).{0,14}(?:가능|되나요|돼요|해주)|어떤\s*(?:기기|제품)|repairable|services/iu],
-  ["estimate", /수리비|얼마나\s*걸|가격|비용|견적|금액|얼마|재고|부품|당일|(?:오늘|내일).*(?:수리|교체|예약)|소요\s*시간|작업\s*시간|수리\s*시간|몇\s*(?:분|시간|일)|언제.*(?:끝|완료)|확정|가능\s*(?:시간|일정)|price|cost|stock/iu],
+  ["estimate", /수리비|교체비|공임|얼마나\s*걸|가격|비용|견적|금액|얼마|재고|부품|당일|(?:오늘|내일).*(?:수리|교체|예약)|(?:소요|작업|수리|교체|대기)\s*(?:시간|기간)|시간이?\s*(?:얼마|걸)|(?<!영업\s?)(?<!운영\s?)(?:^|\s)시간[은이]?요?[?？.]*$|몇\s*(?:분|시간|일)|언제.*(?:끝|완료)|확정|가능\s*(?:시간|일정)|price|cost|stock/iu],
   ["shipping", /택배|배송|발송|반송|회송|포장|shipping|delivery/iu],
   ["warranty", /보증|무상|warranty|a\/s|(?:^|\s)as(?=\s*(?:기간|보증|수리|가능|안내|받|해)|[?!.]|$)/iu],
 ];
@@ -250,7 +250,13 @@ export function getAssistantAnswer(options = {}) {
   // Previous details inform symptom advice only. Topics, record requests
   // and location conflicts are always resolved from this turn.
   const history = typeof input.productHistory === "string" ? input.productHistory.slice(0, 2000) : "";
+  const matchedIds = topicPatterns
+    .filter(([, pattern]) => pattern.test(normalizedQuestion))
+    .map(([id]) => id);
+  if (topicId && !matchedIds.includes(topicId)) matchedIds.unshift(topicId);
   const triage = getAssistantProductTriage([history, normalizedQuestion].join(" "), {
+    estimate: matchedIds.includes("estimate"),
+    history,
     hasModel: /모델(?:명|번호)?(?:을|는|은)?\s*(?:찾|확인|어디)/u.test(normalizedQuestion) ? false : input.hasModel,
     modelUnavailable: input.modelUnavailable === true,
     productFamily: input.productFamily,
@@ -283,10 +289,6 @@ export function getAssistantAnswer(options = {}) {
     const unavailable = fallbackAnswer(branch.branchSlug, triage.guidance);
     return { ...unavailable, id: "unsupported_product" };
   }
-  const matchedIds = topicPatterns
-    .filter(([, pattern]) => pattern.test(normalizedQuestion))
-    .map(([id]) => id);
-  if (topicId && !matchedIds.includes(topicId)) matchedIds.unshift(topicId);
   if (!matchedIds.length && (devicePattern.test(normalizedQuestion) || triage)) matchedIds.push("services");
   if (!matchedIds.length) return fallbackAnswer(branch.branchSlug);
 
@@ -310,9 +312,29 @@ export function getAssistantAnswer(options = {}) {
     answer: [
       ...(triage ? [triage.guidance] : []),
       ...(!triage ? ["아래는 질문에 포함된 표현과 관련된 기본 안내입니다. 질문 전체에 대한 답변이나 현재 상태를 확인한 결과는 아니므로, 추가 조건과 개별 기기 상태는 담당자 확인이 필요합니다."] : []),
-      ...visibleTopics.map((topic) => triage && topic.id === "estimate"
-        ? "정확한 금액과 소요 시간은 담당자가 부품 재고와 작업 일정을 확인한 뒤 안내합니다. 당일 수리나 예약은 이 화면에서 확정하지 않습니다."
-        : `${topic.label}\n${topic.answer}`),
+      ...visibleTopics.map(topic => {
+        if (triage && topic.id === "estimate") {
+          const office = branch.branchSlug ? branchSeo[branch.branchSlug].shortName : "희망 지점";
+          const urgent = /당일|오늘|내일|바로|예약|확정/iu.test(normalizedQuestion);
+          const exact = /정확|확정|최종|실제|딱|총액|확실/iu.test(normalizedQuestion);
+          const timing = /시간|기간|걸려|걸리|언제|몇\s*(?:분|일)|당일|오늘|내일|대기/iu.test(normalizedQuestion);
+          const pricing = /비용|견적|금액|가격|수리비|교체비|공임|\d\s*만?\s*원|price|cost/iu.test(normalizedQuestion) ||
+            /얼마(?!나|\s*걸)/u.test(normalizedQuestion);
+          const nextStep = timing && !pricing ? "예상 완료 시간" : "견적과 예상 완료 시간";
+          return [
+            ...(!timing || pricing || urgent ? ["기기 상태와 필요한 부품에 따라 수리비가 달라집니다."] : []),
+            ...(timing || urgent ? ["소요 시간은 지점의 부품 재고와 작업 대기 상황에 영향을 받습니다."] : []),
+            ...(urgent || (exact && (!timing || pricing)) ? [urgent ? "점검 전에는 정확한 금액을 확정할 수는 없습니다." : "점검 전에는 정확한 금액을 확정하지 않습니다."] : []),
+            ...(urgent ? ["이 화면에서 당일 수리 여부를 확정하지 않습니다."] : []),
+            "예상 비용이나 작업시간이 표시되면 참고용으로 봐 주세요. " + office + " 담당자에게 " + nextStep + "을 문의해 주세요.",
+          ].join(" ");
+        }
+        if (triage && topic.id === "intake" && /예약/u.test(normalizedQuestion) &&
+            !/개인정보|동의|대리|접수|문의\s*방법|제출/u.test(normalizedQuestion)) {
+          return "희망 시간을 적어도 예약이 완료되지는 않습니다.";
+        }
+        return `${topic.label}\n${topic.answer}`;
+      }),
     ].join("\n\n"),
     links: focusedLinks,
     branchSlug: branch.branchSlug,

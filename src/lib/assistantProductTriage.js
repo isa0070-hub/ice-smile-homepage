@@ -103,7 +103,7 @@ function problemGuidance(text, productId) {
     return "입력 장치 확인: 특정 키·키보드·트랙패드 불량은 내부 케이블, 액체 유입, 개별 부품 상태에 따라 수리 범위가 다릅니다. 개별 키 교체 가능 여부는 모델과 실제 상태 확인 전 확정하지 않습니다.";
   }
   if(/배터리|사용\s*시간|잔량|소모/iu.test(text)){
-    return "배터리 상태 확인: 성능저하와 충전·전원 문제는 원인이 다를 수 있습니다. 배터리 교체 가능 여부와 부품, 소요 시간은 정확한 모델 확인 후 담당자가 안내합니다.";
+    return "배터리 사용 시간이 짧아졌다면 배터리 상태와 충전 기능을 함께 점검해 교체가 필요한지 확인합니다.";
   }
   return "증상 확인: 언제부터 발생했는지, 파손·침수 이력이 있는지, 화면·전원·충전 반응이 어떤지 알려주시면 담당자에게 확인할 내용을 정리할 수 있습니다.";
 }
@@ -145,7 +145,9 @@ function focusedMissingQuestions(text, productId) {
  * Only public, low-risk guidance. Never returns a quote, stock, guaranteed
  * repair acceptance, booking, callback, or an invented device model.
  */
-export function getAssistantProductTriage(question, { hasModel, modelUnavailable = false, productFamily = "" } = {}) {
+export function getAssistantProductTriage(question, {
+  hasModel, modelUnavailable = false, productFamily = "", estimate = false, history = "",
+} = {}) {
   if(typeof question!=="string") return null;
   const text=question.normalize("NFKC").toLowerCase();
   if(isExcludedGalaxyProduct(text)) return {
@@ -161,7 +163,13 @@ export function getAssistantProductTriage(question, { hasModel, modelUnavailable
   const product=PRODUCTS.find(item=>item.id === productFamily) ||
     PRODUCTS.find(item=>item.regex.test(text) || (item.id === "lg" && readModel(text, "lg")));
   if(!product) return null;
-  const questions=focusedMissingQuestions(text, product.id);
+  const advice = problemGuidance(text, product.id);
+  // Don't repeat identical advice when the customer asks for a quote after
+  // describing the fault. Safety directions remain visible on every turn.
+  const followup = estimate && hasModel && history &&
+    !/과열|부풀|들뜨|팽창|뜨겁|연기|타는\s*냄새|발화|액체|침수|물|커피|음료|쏟|힌지|경첩|스웰링|liquid/iu.test(text) &&
+    advice === problemGuidance(history.toLowerCase(), product.id);
+  const questions = followup ? [] : focusedMissingQuestions(text, product.id);
   const code = readModel(text, product.id);
   let modelPrompt = product.model;
   if (modelUnavailable) {
@@ -175,11 +183,11 @@ export function getAssistantProductTriage(question, { hasModel, modelUnavailable
     }
   }
   return {id:product.id,service:product.service,name:product.name,supported:true,questions,
-    guidance:["문의 제품군: "+product.name+". 아래는 기기 점검 전의 대략적인 안내입니다.",
-      problemGuidance(text, product.id),
+    guidance:["문의 제품군: " + product.name,
+      ...(followup ? [] : [advice]),
       ...(modelPrompt ? [modelPrompt] : []),
       ...(questions.length ? ["고객에게 추가 확인할 사항 (최대 두 가지): "+questions.map((q,i)=>(i+1)+". "+q).join(" ")] : []),
-      "개별 모델의 수리 가능 여부·부품 규격·가격·재고·완료 시간·보증은 현재 확정할 수는 없습니다. 임의 견적이나 예약을 확정하지 않으며, 고객이 허락한 경우에만 담당자 확인을 요청합니다.",
+      ...(estimate ? [] : ["수리 가능 여부와 일정은 담당자가 기기 상태와 필요한 부품을 확인한 뒤 안내합니다."]),
     ].join("\n\n"),
   };
 }
