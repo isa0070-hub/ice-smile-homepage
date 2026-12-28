@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { RECHECK_HELP, REPLY_AVERAGE } from "../src/lib/assistantRecheckTiming.js";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
@@ -33,8 +34,10 @@ test("old or malformed responses cannot become a new visitor's answer", () => {
 
 test("the return instructions distinguish store notifications from a staff reply", () => {
   assert.match(ui, /id="website-recheck"/);
-  assert.match(ui, /약 1시간 뒤/);
-  assert.match(ui, /다음 영업일/);
+  assert.match(ui, /result\.recheckAdvice \|\| RECHECK_HELP/);
+  assert.match(REPLY_AVERAGE, /평균 30분 이내/);
+  assert.match(RECHECK_HELP, /약 30분 뒤.*다음 날.*다음 영업일/);
+  assert.doesNotMatch(ui, /약 1시간 뒤/);
   assert.match(ui, /접수 후 7일/);
   assert.match(ui, /자동 알림은 발송되지 않습니다/);
   assert.match(ui, /result\.notification === "sent"/);

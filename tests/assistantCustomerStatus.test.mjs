@@ -22,11 +22,32 @@ test("operating chat status is never fabricated from a forced model-free guide",
  assert.equal(live.model_chat_available,true);
  assert.equal(offline.model_chat_available,false);
 });
+test("saved private inquiries get a credential-free link and appropriate Korean timing for the branch",()=>{
+ const data=buildCustomerAssistantStatus();
+ const choices=data.customer_ai_decision;
+ assert.equal(data.version,"2026-12-28.4");
+ assert.match(choices.incomplete_ko,/연락처 없이.*이메일·전화·문자/);
+ assert.doesNotMatch(choices.incomplete_ko,/30분|#website-recheck/);
+ assert.equal(data.recheck_access_ttl_days,7);
+ assert.ok(choices.after_private_receipt_ko.endsWith("https://www.ismileagain.co.kr"+data.recheck_browser_path));
+ assert.match(choices.after_private_receipt_ko,/비공개 조회키.*별도 알림이 없.*7일 이내/);
+ const times=choices.private_recheck_timing_ko;
+ assert.match(times.open,/평균 30분 이내.*약 30분 뒤.*늦어질 수/);
+ assert.match(times.near_closing,/다음 영업일/);
+ assert.match(times.after_closing_or_day_off,/다음 날.*휴무.*영업일/);
+ assert.match(times.before_opening,/오늘 영업/);
+ assert.match(times.unknown,/휴무일/);
+ for (const [key,value] of Object.entries(times)) if (key!=="open") assert.doesNotMatch(value,/30분/);
+ assert.doesNotMatch(JSON.stringify(data),/1시간|one hour|1 hour/i);
+});
 test("public UI, guide JSON, and follow-up contracts expose coherent choices",()=>{
  const base=new URL("../src/",import.meta.url);
  const guide=readFileSync(new URL("app/assistant/guide.json/route.js",base),"utf8");
  const ui=readFileSync(new URL("components/AssistantGuide.jsx",base),"utf8");
  assert.match(guide,/customer_assistant_status: buildCustomerAssistantStatus/);
+ assert.match(guide,/follow_up: PRIVATE_RECHECK_GUIDANCE/);
+ assert.match(guide,/declined_contact_follow_up: DECLINED_CONTACT_GUIDANCE/);
+ assert.doesNotMatch(guide,/one hour|1 hour/i);
  assert.match(guide,/call: \["reply_phone_confirmed"\]/);
  assert.match(ui,/고객 AI 비서에게 안내/);
  assert.match(ui,/비공개 답변 재조회/);

@@ -2,6 +2,7 @@ import { validateAsyncTicket } from "@/lib/assistantAsyncProtocol";
 import { createAsyncFollowup, notifyAsyncFollowup } from "@/lib/assistantAsyncServer";
 import { isSameOriginRequest } from "@/lib/adminSession";
 import { consumeInquiryIpRateLimit,consumeInquiryGlobalRateLimit,consumeInquiryDistributedRateLimit } from "@/lib/onlineInquiries";
+import { privateRecheckAdvice } from "@/lib/assistantRecheckTiming";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 const noStore={"Cache-Control":"private, no-store, max-age=0","X-Robots-Tag":"noindex","Referrer-Policy":"no-referrer"};
@@ -24,6 +25,7 @@ export async function POST(request) {
   try {
     const {ticket,inserted}=await createAsyncFollowup(checked.value);
     const notification=inserted?await notifyAsyncFollowup(ticket.id):"previously_requested";
-    return reply({ok:true,id:ticket.id,createdAt:ticket.created_at,expiresAt:ticket.expires_at,inserted,notification},inserted?201:200);
+    return reply({ok:true,id:ticket.id,createdAt:ticket.created_at,expiresAt:ticket.expires_at,inserted,notification,
+      recheckAdvice:inserted ? privateRecheckAdvice(checked.value.branch,ticket.created_at) : "이전에 접수한 문의입니다. 아래에서 현재 답변을 확인해 주세요."},inserted?201:200);
   }catch{return reply({ok:false,error:"접수를 저장하지 못했습니다."},503);}
 }

@@ -286,7 +286,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
       <p>{feedback.telegramNotification === "sent"
         ? "텔레그램에서 매장 알림 요청을 수락했습니다. 담당자의 열람 여부는 확인되지 않았습니다."
         : "문의는 저장됐지만 텔레그램 알림 전달은 확인되지 않았습니다. 담당자가 관리자 화면에서 확인할 수 있습니다."}</p>
-      <p>담당자가 내용을 확인한 뒤 직접 회신하는 방식입니다. 자동 메일이나 문자를 보내거나 전화를 걸지 않습니다.</p>
+      <p>담당자가 선택하신 방법으로 직접 연락드립니다. 영업시간 중에는 평균 30분 이내에 답변드리며, 영업 종료 후에는 다음 영업일에 순차적으로 확인합니다. 자동 메일이나 문자를 보내거나 전화를 걸지 않습니다.</p>
       <p className={styles.small}>회신 시점, 수리비, 부품 재고와 방문 일정은 아직 확정되지 않았습니다.</p>
     </div>;
     return <div ref={feedbackRef} tabIndex={-1} role="status" className={styles.deskReceipt} lang="en" data-assistant-interaction>
@@ -409,11 +409,11 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
         representative for each explicit consent. Do not assume that an assistant has permission.
         If the question has been answered, simply thank the customer and close.
         If a business-specific detail is still unknown and consent is declined, do not submit
-        the form. During verified shop business hours, with time before closing, invite the
-        customer to check again in about ONE HOUR. Outside business hours, near closing,
-        or when opening is uncertain, suggest the branch&apos;s posted business hours instead.
-        Do not guarantee that an answer will be ready. Chat access lasts up to seven days
-        while the token is retained; there is no automatic reminder.
+        the form. A private website reply requires separate consent to storage and Telegram notification.
+        Only after a private receipt, invite the customer to check again in about 30 minutes
+        during opening hours or after opening on the next business day. The shop reports
+        replies within 30 minutes on average during business hours. Times may vary.
+        No automatic reminder will be sent.
       </p>}
       <div className={styles.deskFieldGrid}>
         <label><span>{ko("고객명 ", "Customer name ")}<span aria-hidden="true">*</span></span>
@@ -439,7 +439,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
     {reviewDraft && !loading && !retryPending && <button
       className={styles.deskSubmit} type="button"
       onClick={() => !requestRef.current && showFeedback({ kind: "notice",
-        message: "No staff inquiry was submitted. If the question was answered, thank you for contacting us. If a detail still needs shop confirmation, ask again in about ONE HOUR during verified business hours, or during the selected branch's posted hours when closed, near closing or uncertain. This is not a guaranteed answer time. Your private session expires after seven days and may be lost when the tab closes. No automatic reminder will be sent." })}>
+        message: "No staff inquiry was submitted. If the question was answered, thank you for contacting us. This form created no private ticket. If a detail still needs shop confirmation, contact the branch during its posted hours or choose a separate private inquiry with your permission. No automatic reminder will be sent." })}>
       Decline contact sharing · Continue without follow-up
     </button>}
     <button className={styles.deskSubmit} type="submit" disabled={!active || loading || symptomTooLong || Boolean(review)} aria-busy={loading}>{loading ? ko("접수 중…", "Submitting…") : retryPending ? ko("같은 문의로 접수 확인", "Retry submission") : ko("담당자에게 문의 접수", "Submit inquiry")}<span aria-hidden="true">↗</span></button>

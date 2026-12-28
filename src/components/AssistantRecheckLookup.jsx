@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { isAsyncTicketId, isAsyncToken } from "@/lib/assistantAsyncProtocol";
+import { REPLY_AVERAGE, RECHECK_HELP } from "@/lib/assistantRecheckTiming";
 import styles from "@/app/assistant/page.module.css";
 
 const KEY = "ismile_ai_desk_model_free_followup";
@@ -117,7 +118,7 @@ export default function AssistantRecheckLookup() {
   return <section className={styles.staffFallback} id="website-recheck">
     <h2>🔎 고객 AI 비공개 문의 답변 조회</h2>
     <p>홈페이지에서 답변을 확인하기로 하셨다면 고객님이나 고객님이 허락한 AI 비서가 이곳에서 직접 조회해 주세요. 답변이 등록돼도 별도 연락이나 자동 알림은 발송되지 않습니다.</p>
-    <p>영업 중에는 접수 후 약 1시간 뒤, 마감 무렵이나 휴무일에 접수하셨다면 다음 영업일에 확인해 주세요. 답변이 더 늦어질 수 있습니다.</p>
+    {!result && <p>{REPLY_AVERAGE} {RECHECK_HELP}</p>}
     <form className={styles.deskForm} onSubmit={load}>
       <label>문의번호<input autoComplete="off" spellCheck={false} value={credentials.id}
         onChange={e => edit("id", e.target.value)} placeholder="문의번호(UUID)" /></label>
@@ -133,7 +134,8 @@ export default function AssistantRecheckLookup() {
         ? <p style={{ whiteSpace: "pre-wrap" }}><strong>담당자 답변</strong><br />{result.answer}</p>
         : <>
           {result.notification === "sent" && <p>매장 텔레그램으로 접수 알림을 보냈습니다. 담당자가 읽었는지는 확인할 수 없습니다.</p>}
-          <p>문의가 접수됐으며 아직 답변이 등록되지 않았습니다. 다시 접수하실 필요 없이 같은 문의번호와 조회키로 나중에 확인해 주세요.</p>
+          <p><strong>{result.recheckAdvice || RECHECK_HELP}</strong></p>
+          <p>{REPLY_AVERAGE} 다시 접수하실 필요 없이 같은 문의번호와 조회키를 사용하시면 됩니다.</p>
         </>}
       <p>조회 만료 시각은 한국 시간으로 {new Date(result.expiresAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}입니다.</p>
     </div>}

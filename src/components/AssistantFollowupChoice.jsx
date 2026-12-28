@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import AgentInquiryForm, { useGuideDraftReview } from "./AgentInquiryForm";
 import { branchSlugs,branchSeo } from "@/lib/branchSeo";
+import { REPLY_AVERAGE, RECHECK_HELP } from "@/lib/assistantRecheckTiming";
 import styles from "@/app/assistant/page.module.css";
 
 const SESSION_KEY="ismile_ai_desk_model_free_followup";
@@ -56,7 +57,7 @@ function WebsiteRecheck({initialBranch,initialQuestion,initialDevice,initialMode
         throw Error(data?.error||"접수 상태를 확인할 수 없습니다.");
       }
       const credentials={id:data.id,token:held.accessToken,expiresAt:data.expiresAt,notification:data.notification};
-      setSaved(credentials);
+      setSaved({...credentials,advice:data.recheckAdvice});
       setSameRequest(null);
       try{sessionStorage.setItem(SESSION_KEY,JSON.stringify(credentials));}catch{/* A lost tab does not affect the saved backend ticket. */}
     }catch(e){setError(e.message||"접수를 확인하지 못했습니다. 같은 문의로 재시도해 주세요.");}
@@ -115,7 +116,7 @@ function WebsiteRecheck({initialBranch,initialQuestion,initialDevice,initialMode
       </fieldset>
       {sameRequest && !pending && <p className={styles.deskHelp}>접수 결과가 불확실해 기존 문의를 그대로 보관하고 있습니다. 같은 내용으로만 접수 여부를 확인할 수 있습니다.</p>}
       <button className={styles.deskSubmit} type="submit" disabled={!active || pending || Boolean(review) || tooLong}>{pending?"처리 중…":sameRequest?"동일 문의로 접수 확인":"비공개 문의 접수"}</button>
-      <p className={styles.deskHelp}>영업 중이라면 약 1시간 뒤에, 마감이 임박했거나 영업이 끝났다면 다음 영업시간에 다시 확인해 주세요. 답변 시점은 매장 상황에 따라 달라집니다.</p>
+      <p className={styles.deskHelp}>{REPLY_AVERAGE} {RECHECK_HELP}</p>
     </form>}
     {saved && <div className={styles.deskReceipt} role="status">
       <h3>비공개 문의 저장됨</h3>
@@ -126,14 +127,17 @@ function WebsiteRecheck({initialBranch,initialQuestion,initialDevice,initialMode
       <p>{saved.notification==="sent"?"텔레그램이 매장 전용 알림을 접수했습니다. 담당자의 열람 여부는 확인되지 않습니다.":"문의는 저장됐지만 텔레그램 전달이 확인되지 않았습니다. 관리자 화면에서 확인할 수 있으니 다시 접수하지 마세요."}</p>
       <button type="button" className={styles.secondary} onClick={()=>void copyAccess()}>{copied?"복사 완료 · 다시 복사":"문의번호·조회키 복사"}</button>
       <button type="button" className={styles.secondary} onClick={remember} disabled={savedOnDevice}>{savedOnDevice?"이 기기에 보관됨":"이 기기에 7일간 보관 (공용기기 제외)"}</button>
-      <p>영업 중이라면 약 1시간 후, 마감이 임박했거나 영업이 끝났다면 다음 영업시간에 <a href="#website-recheck">비공개 답변 재조회</a>에서 확인해 주세요. 답변이 늦어질 수 있으며 자동 알림은 없습니다.</p>
+      {status?.status!=="answered" && <>
+        <p><strong>{status?.recheckAdvice || saved.advice || RECHECK_HELP}</strong></p>
+        <p>{REPLY_AVERAGE} <a href="#website-recheck">비공개 답변 재조회</a>에서 위의 문의번호와 조회키로 확인하실 수 있습니다. 자동 알림은 없습니다.</p>
+      </>}
       <button type="button" className={styles.deskSubmit} onClick={read} disabled={pending}>{pending?"조회 중…":"이 문의의 답변 확인"}</button>
     </div>}
     {!saved && !sameRequest && <p className={styles.deskHelp}>이미 문의하셨다면 <a href="#website-recheck">기존 문의 답변 조회</a>를 이용해 주세요.</p>}
     {status && <div className={styles.deskReceipt} role="status">
       <h3>{status.status==="answered"?"✅ 담당자 답변":"⌛ 담당자 확인 중"}</h3>
       <p>{status.question}</p>
-      {status.status==="answered"?<p style={{whiteSpace:"pre-wrap"}}>{status.answer}</p>:<p>답변을 기다리고 있습니다. 같은 문의번호로 영업시간에 다시 확인해 주세요.</p>}
+      {status.status==="answered"?<p style={{whiteSpace:"pre-wrap"}}>{status.answer}</p>:<p>아직 담당자 답변이 등록되지 않았습니다. 다시 접수하실 필요는 없습니다.</p>}
     </div>}
     {error && <p className={styles.deskError} role="alert">{error}</p>}
   </div>;

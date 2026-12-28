@@ -1,5 +1,5 @@
 import { assistantTopics } from "@/lib/assistantGuide";
-import { buildCustomerAssistantStatus, CUSTOMER_ASSISTANT_STATUS_VERSION } from "@/lib/assistantCustomerStatus";
+import { buildCustomerAssistantStatus, CUSTOMER_ASSISTANT_STATUS_VERSION, DECLINED_CONTACT_GUIDANCE, PRIVATE_RECHECK_GUIDANCE } from "@/lib/assistantCustomerStatus";
 import { productionPublicGuideOnly } from "@/lib/assistantBillingMode";
 import { branchSeo, branchSlugs } from "@/lib/branchSeo";
 import { ASSISTANT_EMAIL } from "@/lib/assistantContact";
@@ -80,7 +80,7 @@ export async function GET(request) {
         enabled_only_after_privacy_notice_cutover: true,
       },
       contact_consent_required_only_for_separate_staff_inquiry: true,
-      declined_contact_follow_up: "If the answer resolves the question, close with a simple thank-you and no further request. If a specific question remains unverified and contact/Telegram consent is declined, do not create a staff inquiry or alert. During verified branch business hours with enough time before closing, invite the customer or authorized AI assistant to ask again in about ONE HOUR. Outside business hours, near closing, during breaks or when opening cannot be verified, invite them to ask again during the selected branch's posted hours. This is not an answer guarantee, and no automatic reminder is sent.",
+      declined_contact_follow_up: DECLINED_CONTACT_GUIDANCE,
       requires_customer_authorization_and_privacy_consent: true,
       session_access_days: 7,
       max_message_characters: 4000,
@@ -108,7 +108,7 @@ export async function GET(request) {
     website_recheck: {
       available: true,
       mode: "model_free_owner_answer_lookup",
-      description: "For a customer or an authorized customer assistant, choose direct staff contact or private website revisit. A website revisit needs no customer phone or email, but requires explicit consent to store the repair question and notify the dedicated AI Desk Telegram owner bot.",
+      description: "If staff verification is needed, ask the customer to choose direct staff contact or private website lookup before submission. Private lookup needs no customer phone or email and requires explicit consent to store the question and notify the dedicated AI Desk Telegram owner bot. Give lookup instructions only after a saved private ticket, never for direct contact or an unconfirmed submission.",
       create: {method:"POST",url:"/api/assistant-followups",content_type:"application/json",
         required_fields:["requestId:UUIDv4","accessToken:64_lowercase_hex_random_secret","branch:gangbyeon|seolleung|sindorim","device","model (or 미확인)","question","actor:self|customer_ai","privacyConsent:true","telegramConsent:true"],
         response_fields:["id","createdAt","expiresAt","notification"]},
@@ -117,7 +117,8 @@ export async function GET(request) {
         authentication:"Authorization: Bearer <64-character accessToken>",
         returns:["pending|answered","approved_owner_answer","expiresAt"],
         no_contact_details_required:true,token_never_in_url:true,token_kept_by_customer_or_authorized_assistant:true,
-        follow_up:"Suggest checking again in about one hour during confirmed business hours. No guaranteed answer or automated reminder.",
+        follow_up: PRIVATE_RECHECK_GUIDANCE,
+        relay: "Use only the applicable timing from customer_assistant_status.customer_ai_decision.private_recheck_timing_ko. If pending, do not invent an answer. A posted staff reply may be politely formatted for display. Preserve its amount, duration, conditions and uncertainty when relaying it.",
         expires_after_days:7 },
       owner_reply: "Reply to the exact dedicated Telegram notice; otherwise admin page fallback. The answer is private to the original ticket.",
       direct_contact: {url:"/assistant#staff-inquiry", methods:["email","manual_SMS_or_phone"],requires_customer_contact_consent:true},
@@ -157,7 +158,7 @@ export async function GET(request) {
       customer_authorization_required: true,
       customer_consent_rule: "Ask the actual customer or authorized representative before collecting name, phone, email or forwarding an inquiry through Telegram. Do not infer consent from the AI assistant's request. Every consent checkbox must reflect explicit authorization; do not fabricate customer data.",
       if_contact_consent_declined: { submit: false, staff_telegram_notification: false, automatic_reminder: false,
-        response: "If enough information was supplied, simply thank the customer. If an unresolved repair fact requires shop confirmation but contact consent is declined, continue available guidance. Suggest returning in about one hour only within verified business hours (not close to closing), otherwise during the selected branch's posted hours. No assured turnaround, no contact collection, no staff dispatch, no automatic reminder. Existing private chat expires after seven days, and its access token may be lost if the tab closes." },
+        response: DECLINED_CONTACT_GUIDANCE },
       submission_effect: "Successful form submission records the inquiry and requested reply address. It does not send an email or confirm a booking or quote.",
       email_only_alternative: ASSISTANT_EMAIL,
       public_reference: {
