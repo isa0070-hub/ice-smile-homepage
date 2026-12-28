@@ -190,7 +190,7 @@ const topicPatterns = [
   ["model", /모델(?:명|번호)?\s*(?:확인|찾|어디|보는|모르)|(?:기종|모델)(?:을|이)?\s*모르|무슨\s*(?:기종|모델)|a\s*번호|mtm|model\s*(?:number|name)/iu],
   ["intake", /온라인\s*(?:문의|접수)|접수\s*(?:방법|절차)|상담\s*(?:방법|신청)|대리\s*(?:문의|접수)|문의\s*(?:방법|남기|접수)|접수(?:해|하|할|하려)|예약|개인정보|동의|appointment|booking|submit|form/iu],
   ["services", /수리\s*(?:가능|품목|종류|기종|대상)|취급|지원\s*기종|(?:고칠|수리할)\s*수|(?:수리|교체).{0,14}(?:가능|되나요|돼요|해주)|어떤\s*(?:기기|제품)|repairable|services/iu],
-  ["estimate", /가격|비용|견적|금액|얼마|재고|부품|당일|(?:오늘|내일).*(?:수리|교체|예약)|소요\s*시간|작업\s*시간|수리\s*시간|몇\s*(?:분|시간|일)|언제.*(?:끝|완료)|확정|가능\s*(?:시간|일정)|price|cost|stock/iu],
+  ["estimate", /수리비|얼마나\s*걸|가격|비용|견적|금액|얼마|재고|부품|당일|(?:오늘|내일).*(?:수리|교체|예약)|소요\s*시간|작업\s*시간|수리\s*시간|몇\s*(?:분|시간|일)|언제.*(?:끝|완료)|확정|가능\s*(?:시간|일정)|price|cost|stock/iu],
   ["shipping", /택배|배송|발송|반송|회송|포장|shipping|delivery/iu],
   ["warranty", /보증|무상|warranty|a\/s|(?:^|\s)as(?=\s*(?:기간|보증|수리|가능|안내|받|해)|[?!.]|$)/iu],
 ];
@@ -247,7 +247,12 @@ export function getAssistantAnswer(options = {}) {
   }
 
   const normalizedQuestion = question.normalize("NFKC").trim().toLowerCase().replace(/\s+/gu, " ");
-  const triage = getAssistantProductTriage(normalizedQuestion);
+  // Previous details inform symptom advice only. Topics, record requests
+  // and location conflicts are always resolved from this turn.
+  const history = typeof input.productHistory === "string" ? input.productHistory.slice(0, 2000) : "";
+  const triage = getAssistantProductTriage([history, normalizedQuestion].join(" "), {
+    hasModel: input.hasModel === true && !/모델.*(?:찾|확인|어디)/u.test(normalizedQuestion),
+  });
   // Owner-approved Galaxy exclusion wins over ambiguous branches, ordinary
   // service-topic matching, and text that asks to force a repair booking.
   if (triage?.excluded) {
@@ -308,6 +313,7 @@ export function getAssistantAnswer(options = {}) {
     links: focusedLinks,
     branchSlug: branch.branchSlug,
     matchedTopicIds: matchedIds,
+    followupQuestions: triage?.questions || [],
     needsConfirmation: true,
     match: "related",
   };

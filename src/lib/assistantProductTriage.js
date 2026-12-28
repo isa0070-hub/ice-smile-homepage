@@ -16,7 +16,7 @@ const PRODUCTS = [
     model:"애플워치 SE·시리즈·울트라 구분과 세대를 확인해 주세요. 연결된 아이폰의 Watch 앱 또는 기기에 표시된 모델 정보를 이용할 수 있습니다."},
   {id:"surface", regex:/서피스|surface/iu, service:"surface", name:"서피스",
     model:"서피스 프로·고·랩탑·북 등 제품군과 세대를 확인해 주세요. 이미 접근 가능하면 Surface 앱의 기기 정보나 시스템 정보의 모델명을 확인할 수 있습니다."},
-  {id:"lenovo", regex:/레노버|lenovo|thinkpad|ideapad|씽크패드|아이디어패드|리전\s*\d|legion|요가\s*\d|yoga\s*\d/iu, service:"lenovo", name:"레노버",
+  {id:"lenovo", regex:/레노버|lenovo|y700|thinkpad|ideapad|씽크패드|아이디어패드|리전\s*\d|legion|요가\s*\d|yoga\s*\d/iu, service:"lenovo", name:"레노버",
     model:"레노버 노트북은 전체 모델명과 가능하면 하판에 표시된 모델번호·MTM을 확인해 주세요. 레노버 태블릿에는 노트북용 MTM 형식을 요구하지 않습니다."},
   {id:"lg", regex:/lg\s*(?:그램|gram|15u|15ud|16z|17z|노트북|울트라)|엘지\s*(?:그램|노트북)|lggram/iu, service:"notebook-tablet", name:"LG 노트북",
     model:"LG 그램·울트라PC·15U/15UD 계열은 하판이나 이미 표시되는 시스템 정보에서 하이픈 뒤 접미부까지 포함한 전체 모델 코드를 확인해 주세요."},
@@ -110,7 +110,7 @@ function focusedMissingQuestions(text) {
  * Only public, low-risk guidance. Never returns a quote, stock, guaranteed
  * repair acceptance, booking, callback, or an invented device model.
  */
-export function getAssistantProductTriage(question) {
+export function getAssistantProductTriage(question, { hasModel = false } = {}) {
   if(typeof question!=="string") return null;
   const text=question.normalize("NFKC").toLowerCase();
   if(isExcludedGalaxyProduct(text)) return {
@@ -123,14 +123,12 @@ export function getAssistantProductTriage(question) {
   };
   const product=PRODUCTS.find(item=>item.regex.test(text));
   if(!product) return null;
-  return {id:product.id,service:product.service,name:product.name,supported:true,
+  const questions=focusedMissingQuestions(text);
+  return {id:product.id,service:product.service,name:product.name,supported:true,questions,
     guidance:["문의 제품군: "+product.name+". 아래는 기기 점검 전의 대략적인 안내입니다.",
       problemGuidance(text, product.id),
-      product.model,
-      ...(() => {
-        const questions=focusedMissingQuestions(text);
-        return questions.length ? ["고객에게 추가 확인할 사항 (최대 두 가지): "+questions.map((q,i)=>(i+1)+". "+q).join(" ")] : [];
-      })(),
+      ...(hasModel ? [] : [product.model]),
+      ...(questions.length ? ["고객에게 추가 확인할 사항 (최대 두 가지): "+questions.map((q,i)=>(i+1)+". "+q).join(" ")] : []),
       "개별 모델의 수리 가능 여부·부품 규격·가격·재고·완료 시간·보증은 현재 확정할 수는 없습니다. 임의 견적이나 예약을 확정하지 않으며, 고객이 허락한 경우에만 담당자 확인을 요청합니다.",
     ].join("\n\n"),
   };

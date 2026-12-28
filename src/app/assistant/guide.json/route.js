@@ -1,5 +1,5 @@
 import { assistantTopics } from "@/lib/assistantGuide";
-import { buildCustomerAssistantStatus } from "@/lib/assistantCustomerStatus";
+import { buildCustomerAssistantStatus, CUSTOMER_ASSISTANT_STATUS_VERSION } from "@/lib/assistantCustomerStatus";
 import { productionPublicGuideOnly } from "@/lib/assistantBillingMode";
 import { branchSeo, branchSlugs } from "@/lib/branchSeo";
 import { ASSISTANT_EMAIL } from "@/lib/assistantContact";
@@ -18,7 +18,7 @@ export async function GET(request) {
   const dedicatedBotDispatchEnabled=ownerBotNotificationReady();
   const operationalDigestEnabled=chatDigestReady();
   return Response.json({
-    version: "2026-12-18.5",
+    version: CUSTOMER_ASSISTANT_STATUS_VERSION,
     customer_assistant_status: buildCustomerAssistantStatus({modelFree:guideOnly,modelChatAvailable:available}),
     organization: "아이스마일어게인",
     language: "ko",

@@ -1,7 +1,7 @@
 // This is an explicit public contract for customer-owned AI assistants.
 // Describes verified code capability, NOT a real-time inventory or SLA.
 // No model inference, customer data, payment, or remote fetch occurs here.
-export const CUSTOMER_ASSISTANT_STATUS_VERSION="2026-12-18.5";
+export const CUSTOMER_ASSISTANT_STATUS_VERSION="2026-12-28.1";
 export function buildCustomerAssistantStatus({modelFree=true,modelChatAvailable=false}={}) {
   return {
     version:CUSTOMER_ASSISTANT_STATUS_VERSION,
@@ -9,6 +9,21 @@ export function buildCustomerAssistantStatus({modelFree=true,modelChatAvailable=
     shop:"아이스마일어게인",
     consultation_mode:modelFree?"registered_public_guidance_no_paid_ai_model":"model_chat_status_must_be_checked",
     public_guidance_available:true,
+    browser_followup: {
+      path: "/assistant#guide-chat",
+      mode: "in_page_rule_based_guidance",
+      question_field: "#assistant-question",
+      summary: "#assistant-current-summary",
+      scope: "One device in the current page only. Reloading clears unsent guidance.",
+      instructions: [
+        "Choose 고객 AI 비서 대리 문의. Enter one model, symptoms and the preferred branch without personal data. Press 안내 확인하기.",
+        "Answer the latest follow-up questions in the same field. Correct the model explicitly or select a new branch. Verify the summary and the actual draft with the customer.",
+        "Use 새 상담 for a different device. Public guidance never submits a request. Only use the selected staff form with separate customer authorization and consents.",
+      ],
+      pending_or_unknown_submission: "Do not submit a new ticket or switch channels. Verify the original receipt first.",
+      live_inventory_or_booking: false,
+      automatic_push_to_customer_ai: false,
+    },
     model_chat_available:modelFree?false:modelChatAvailable===true,
     not_connected:["live_repair_price","stock","exact_part_compatibility","booking_confirmation","guaranteed_turnaround","automatic_outbound_email_sms_or_call"],
     supported_public_guidance:["approved_product_families","model_identification","general_repair_symptom_safety","published_branch_information","shipping_and_warranty_general_policy"],
