@@ -212,6 +212,7 @@ export default function AssistantChatAdminPage() {
             {overviewLoading ? "불러오는 중…" : "새로고침"}
           </button>
           <Link href="/admin/assistant-chat/owner-reviews" className={styles.secondaryButton}>담당자 확인 요청</Link>
+          <Link href="/admin/assistant-chat/rates" className={styles.secondaryButton}>수리비·작업시간 관리</Link>
           <Link href="/admin" className={styles.secondaryButton}>관리자 홈</Link>
         </div>
       </header>
