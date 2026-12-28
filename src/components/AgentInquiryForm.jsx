@@ -14,13 +14,71 @@ import styles from "@/app/assistant/page.module.css";
 
 const BRANCH_LABELS = { gangbyeon: "Gangbyeon", seolleung: "Seolleung", sindorim: "Sindorim" };
 const FORM_LOCATION = "assistant_page";
+const DIRECT_CONSENTS = {
+  privacy_consent: false, telegram_consent: false, reply_to_confirmed: false, reply_phone_confirmed: false,
+};
+const FIELD_LABELS = {
+  preferred_branch: "희망 지점", branch: "희망 지점", device: "기기 종류", model: "모델",
+  symptom: "문의 내용", question: "문의 내용", actor: "문의 주체",
+};
 
-export default function AgentInquiryForm({ initialBranch = "", initialSymptom = "", initialMemo = "", reference = null, idPrefix = "agent-inquiry", reviewDraft = false, isDraftCurrent = null, reviewLink = null, onReviewLinked = null }) {
-  const [form, setForm] = useState({
-    customer_name: "", phone: "", device: "", model: "", symptom: initialSymptom,
+// Only guidance fields participate in the merge. Contacts stay in the selected
+// form and an uncertain submission keeps its original payload and token.
+export function useGuideDraftReview({ form, setForm, source, resetConsents, locked, actor }) {
+  const [previous, setPrevious] = useState({ source, actor });
+  const [conflicts, setConflicts] = useState([]);
+  const changed = Object.keys(source).filter(key => previous.source[key] !== source[key]);
+  if (!locked && (changed.length || previous.actor !== actor)) {
+    const next = { ...form, ...resetConsents };
+    const pending = new Set(conflicts);
+    for (const key of changed) {
+      if (form[key] === previous.source[key] || form[key] === source[key]) {
+        next[key] = source[key];
+        pending.delete(key);
+      } else {
+        pending.add(key);
+      }
+    }
+    // A manually supplied model can still belong to the old device even
+    // when neither turn contains an automatically recognized model.
+    if (changed.includes("device") && next.model !== source.model) pending.add("model");
+    // Adjust during render so a changed question cannot be sent using earlier consent.
+    setPrevious({ source, actor });
+    setForm(next);
+    setConflicts([...pending]);
+  }
+  if (locked || !conflicts.length) return null;
+  const choose = (apply) => {
+    const edits = apply ? Object.fromEntries(conflicts.map(key => [key, source[key]])) : {};
+    setForm(current => ({ ...current, ...edits, ...resetConsents }));
+    setConflicts([]);
+  };
+  return <div className={styles.deskSource} lang="ko" role="alert">
+    <strong>직접 수정한 항목과 새 상담 내용이 달라요.</strong>
+    <p>아래는 새 상담에서 확인한 내용입니다. 접수 전에 어떤 내용을 사용할지 선택해 주세요.</p>
+    {conflicts.map(key => {
+      const value = key === "branch" ? branchSeo[source[key]]?.shortName
+        : key === "actor" ? { self: "고객 직접", customer_ai: "고객 AI 비서" }[source[key]] : source[key];
+      return <p key={key} style={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
+        <strong>{FIELD_LABELS[key]}</strong> · {value || "미확인"}
+      </p>;
+    })}
+    <div className={styles.nextActions}>
+      <button type="button" className={styles.secondary} onClick={() => choose(true)}>새 상담 내용 반영</button>
+      <button type="button" className={styles.secondary} onClick={() => choose(false)}>직접 수정한 내용 유지</button>
+    </div>
+  </div>;
+}
+
+export default function AgentInquiryForm({ initialBranch = "", initialSymptom = "", initialMemo = "", reference = null, idPrefix = "agent-inquiry", reviewDraft = false, isDraftCurrent = null, reviewLink = null, onReviewLinked = null,
+  initialDevice = "", initialModel = "", guideActor, onSubmissionLockChange, active = true }) {
+  const guided = guideActor !== undefined;
+  const source = {
+    device: initialDevice, model: initialModel, symptom: initialSymptom,
     preferred_branch: branchSlugs.includes(initialBranch) ? branchSeo[initialBranch].shortName : "",
-    reply_channel: "email", reply_to_email: "", reply_to_confirmed: false, reply_phone_confirmed: false,
-    privacy_consent: false, telegram_consent: false, website: "",
+  };
+  const [form, setForm] = useState({
+    ...source, ...DIRECT_CONSENTS, customer_name: "", phone: "", reply_channel: "email", reply_to_email: "", website: "",
   });
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -33,6 +91,10 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
   const startedRef = useRef(false);
   const viewedRef = useRef(false);
   const feedbackRef = useRef(null);
+  const review = useGuideDraftReview({
+    form, setForm, source, resetConsents: DIRECT_CONSENTS, actor: guideActor,
+    locked: !guided || loading || retryPending || feedback?.kind === "success",
+  });
 
   useEffect(() => {
     if (viewedRef.current) return;
@@ -52,6 +114,8 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
     const { name, value, type, checked } = event.target;
     setForm((previous) => ({
       ...previous,
+      ...(guided && type !== "checkbox" ? { privacy_consent: false, telegram_consent: false } : {}),
+      ...(guided && name === "phone" ? { reply_phone_confirmed: false } : {}),
       [name]: type === "checkbox" ? checked : value,
       ...(name === "reply_to_email" ? { reply_to_confirmed: false } : {}),
       ...(name === "reply_channel" ? { reply_to_email: "", reply_to_confirmed: false, reply_phone_confirmed: false } : {}),
@@ -89,7 +153,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
 
   const submit = async (event) => {
     event.preventDefault();
-    if (submittingRef.current || feedback?.kind === "success") return;
+    if (!active || review || submittingRef.current || feedback?.kind === "success") return;
     if (isDraftCurrent && !isDraftCurrent()) {
       showFeedback({ kind: "error", message: "This chat has ended or expired. This draft cannot be submitted from this chat. An earlier submission may still have been received; check before submitting another inquiry." });
       return;
@@ -136,6 +200,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
     }
     const request = requestRef.current;
     submittingRef.current = true;
+    onSubmissionLockChange?.(true);
     setLoading(true);
     setFeedback(null);
     try {
@@ -160,8 +225,10 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
       const beforeStorage = [400, 403, 413, 415, 429, 503].includes(error?.status);
       // A rejected retry cannot settle an earlier uncertain attempt.
       const mayEdit = beforeStorage && !request.uncertain;
-      if (mayEdit) requestRef.current = null;
-      else request.uncertain = true;
+      if (mayEdit) {
+        requestRef.current = null;
+        onSubmissionLockChange?.(false);
+      } else request.uncertain = true;
       setRetryPending(!mayEdit);
       showFeedback({
         kind: "error",
@@ -222,6 +289,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
     </div>}
     {feedback?.kind === "error" && <div ref={feedbackRef} tabIndex={-1} role="alert" className={styles.deskError}>{feedback.message}</div>}
     {feedback?.kind === "notice" && <div ref={feedbackRef} tabIndex={-1} role="status" className={styles.deskHelp}>{feedback.message}</div>}
+    {review}
     <fieldset disabled={loading || retryPending} className={styles.deskFields}>
       <legend className={styles.deskStep}>01 / REPAIR CONTEXT</legend>
       {displayedReference && <div className={styles.deskSource}>
@@ -229,7 +297,10 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
         <Link href={displayedReference.href} target="_blank" rel="noreferrer">{displayedReference.label} ↗</Link>
         <p className={styles.deskHelp}>Reference only. Describe the customer’s current device and symptoms below; this page does not confirm the same diagnosis, price or availability.</p>
         <label className={styles.deskCheckbox}>
-          <input type="checkbox" name="include_reference" checked={includeReference} onChange={(event) => setIncludeReference(event.target.checked)} />
+          <input type="checkbox" name="include_reference" checked={includeReference} onChange={(event) => {
+            setIncludeReference(event.target.checked);
+            if (guided) setForm(current => ({ ...current, ...DIRECT_CONSENTS }));
+          }} />
           <span>Include this reference with the inquiry.</span>
         </label>
       </div>}
@@ -249,7 +320,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
       </div>
       <p className={styles.deskHelp}>{reviewDraft && branchSlugs.includes(initialBranch)
         ? "A branch was prefilled from the chat. Confirm it with the customer or select another branch before submission."
-        : "Choose the branch the customer prefers for a visit or intake."} The choice will be shown in the staff's Telegram alert after a consented submission. This is not a booking.</p>
+        : "Choose the branch the customer prefers for a visit or intake."} The choice will be shown in the staff&apos;s Telegram alert after a consented submission. This is not a booking.</p>
       <label>Model / model number
         <input name="model" value={form.model} onChange={change} placeholder="Exact model / product code, or Unknown" maxLength={100} autoComplete="off" aria-describedby={`${formId}-model-help`} />
       </label>
@@ -294,7 +365,7 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
         If a business-specific detail is still unknown and consent is declined, do not submit
         the form. During verified shop business hours, with time before closing, invite the
         customer to check again in about ONE HOUR. Outside business hours, near closing,
-        or when opening is uncertain, suggest the branch's posted business hours instead.
+        or when opening is uncertain, suggest the branch&apos;s posted business hours instead.
         Do not guarantee that an answer will be ready. Chat access lasts up to seven days
         while the token is retained; there is no automatic reminder.
       </p>}
@@ -319,13 +390,13 @@ export default function AgentInquiryForm({ initialBranch = "", initialSymptom = 
         <span>I agree to sending the inquiry and reply email to the shop’s staff through Telegram work notifications for handling this inquiry. <Link href="/privacy#telegram-transfer" target="_blank" rel="noreferrer">Details (Korean)</Link></span>
       </label>
     </fieldset>
-    {reviewDraft && !loading && !retryPending && !requestRef.current && <button
+    {reviewDraft && !loading && !retryPending && <button
       className={styles.deskSubmit} type="button"
-      onClick={() => showFeedback({ kind: "notice",
+      onClick={() => !requestRef.current && showFeedback({ kind: "notice",
         message: "No staff inquiry was submitted. If the question was answered, thank you for contacting us. If a detail still needs shop confirmation, ask again in about ONE HOUR during verified business hours, or during the selected branch's posted hours when closed, near closing or uncertain. This is not a guaranteed answer time. Your private session expires after seven days and may be lost when the tab closes. No automatic reminder will be sent." })}>
       Decline contact sharing · Continue without follow-up
     </button>}
-    <button className={styles.deskSubmit} type="submit" disabled={loading || symptomTooLong} aria-busy={loading}>{loading ? "Submitting…" : retryPending ? "Retry submission" : "Submit inquiry"}<span aria-hidden="true">↗</span></button>
+    <button className={styles.deskSubmit} type="submit" disabled={!active || loading || symptomTooLong || Boolean(review)} aria-busy={loading}>{loading ? "Submitting…" : retryPending ? "Retry submission" : "Submit inquiry"}<span aria-hidden="true">↗</span></button>
     <p className={styles.deskHelp}>Submission records the inquiry and selected reply method. The shop may manually reply by email, SMS or phone call; no automatic outgoing message, price, stock or booking is promised.</p>
   </form>;
 }

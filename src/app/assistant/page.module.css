@@ -136,3 +136,9 @@
 .deskQuickLinks strong{font-size:14px;color:#172b44;margin-right:5px}
 .deskQuickLinks a{color:#185ea1;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:540px){.deskQuickLinks{padding:17px 14px;gap:11px}.deskQuickLinks strong{flex-basis:100%}.deskHeroCaption{font-size:17px}}
+
+.summary{margin-top:18px;padding:15px 17px;border:1px solid #b9d9d6;background:#f1faf8;border-radius:12px;color:#204952;line-height:1.65;overflow-wrap:anywhere}
+.summary strong{font-size:16px}
+.summary p{margin:6px 0;font-size:14px;max-height:11em;overflow-y:auto}
+.summary span{font-size:13px;color:#425d68}
+.draftBoundary{padding:0;border:0;margin:0;min-width:0}

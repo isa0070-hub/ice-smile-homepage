@@ -9,20 +9,24 @@ import * as training from "../src/lib/assistantRepairTraining.js";
 
 const require = createRequire(import.meta.url);
 const swc = require("next/dist/build/swc");
-let code;
-before(async () => {
-  await swc.loadBindings();
-  const source = await readFile(new URL("../src/components/AgentInquiryForm.jsx", import.meta.url), "utf8");
-  code = (await swc.transform(source, {
-    filename: "AgentInquiryForm.jsx",
+let code, followupCode;
+async function compile(filename) {
+  const source = await readFile(new URL("../src/components/" + filename, import.meta.url), "utf8");
+  return (await swc.transform(source, {
+    filename,
     jsc: { target: "es2022", parser: { syntax: "ecmascript", jsx: true }, transform: { react: { runtime: "automatic" } } },
     module: { type: "commonjs" },
   })).code;
+}
+before(async () => {
+  await swc.loadBindings();
+  code = await compile("AgentInquiryForm.jsx");
+  followupCode = await compile("AssistantFollowupChoice.jsx");
 });
 
 // Exercise the real form's handlers with in-memory intake and analytics mocks.
 // This harness does not contact a live API, notification service or mailbox.
-function formHarness(props) {
+function formHarness(props, website = false) {
   const h = { hooks: [], index: 0, effects: [], queued: false, submissions: [], events: [], tree: null, submitResult: async () => ({ inserted: true }) };
   const equal = (a, b) => a && b && a.length === b.length && a.every((value, index) => Object.is(value, b[index]));
   const schedule = () => {
@@ -53,12 +57,20 @@ function formHarness(props) {
       }
     },
   };
-  const jsx = (type, props, key) => ({ type, props: props || {}, key });
+  const jsx = (type, props, key) => website && typeof type === "function"
+    ? type(props) : ({ type, props: props || {}, key });
   const component = { exports: {} };
-  vm.runInNewContext(code, {
+  const context = {
     module: component, exports: component.exports,
+    crypto: globalThis.crypto,
+    fetch: async (path, options) => {
+      assert.equal(path, "/api/assistant-followups");
+      h.submissions.push(JSON.parse(options.body));
+      return h.submitResult();
+    },
     window: { setTimeout: (callback) => { queueMicrotask(callback); return 1; }, clearTimeout() {}, requestAnimationFrame: (callback) => queueMicrotask(callback) },
     require(name) {
+      if (name === "./AgentInquiryForm") return component.exports;
       if (name === "react") return hooks;
       if (name === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "fragment" };
       if (name === "next/link") return { __esModule: true, default: "a" };
@@ -76,16 +88,21 @@ function formHarness(props) {
       if (name === "@/app/assistant/page.module.css") return new Proxy({}, { get: (_, key) => key });
       throw new Error(`Unexpected dependency: ${name}`);
     },
-  });
+  };
+  vm.runInNewContext(code, context);
+  const followup = { exports: {} };
+  if (website) vm.runInNewContext(followupCode, { ...context, module: followup, exports: followup.exports });
   h.render = () => {
     h.index = 0;
     h.effects = [];
-    h.tree = component.exports.default(props);
+    h.tree = (website ? followup : component).exports.default(props);
     h.effects.forEach((effect) => effect());
   };
   const walk = (node) => Array.isArray(node) ? node.flatMap(walk) : node && typeof node === "object" ? [node, ...walk(node.props?.children)] : [];
   const text = (node) => Array.isArray(node) ? node.map(text).join("") : node && typeof node === "object" ? text(node.props?.children) : node == null || typeof node === "boolean" ? "" : String(node);
   h.find = (predicate) => walk(h.tree).find(predicate);
+  h.button = (title) => h.find(node => node.type === "button" && text(node).includes(title));
+  h.inputs = () => walk(h.tree).filter(node => ["input", "textarea", "select"].includes(node.type));
   h.field = (name) => h.find((node) => ["input", "textarea", "select"].includes(node.type) && node.props.name === name);
   h.text = () => text(h.tree);
   h.flush = async () => { for (let i = 0; i < 50; i++) await Promise.resolve(); };
@@ -258,4 +275,85 @@ test("SMS-only AI Desk follow-up collects authorized phone and never invents an 
   assert.equal(payload.preferred_branch, "선릉점");
   assert.ok(h.text().includes("No SMS was sent automatically"));
   assert.ok(h.text().includes("Telegram delivery was not confirmed"));
+});
+
+test("guided direct draft follows corrections, requires fresh consent and preserves customer edits", async () => {
+  const props = {
+    guideActor: "customer_ai", initialBranch: "seolleung", initialDevice: "iPhone",
+    initialModel: "아이폰 15 프로", initialSymptom: "액정 수리비와 재고 문의",
+  };
+  const h = formHarness(props);
+  await fillAuthorizedContact(h);
+  await h.change("symptom", "터치 정상, 액정 견적 문의");
+  Object.assign(props, { initialBranch: "gangbyeon", initialModel: "아이폰 15 프로 맥스", initialSymptom: "낙하 후 터치 정상. 부품 재고 문의" });
+  h.render();
+  await h.flush();
+  assert.equal(h.field("preferred_branch").props.value, "강변점");
+  assert.equal(h.field("model").props.value, props.initialModel);
+  assert.equal(h.field("symptom").props.value, "터치 정상, 액정 견적 문의");
+  assert.equal(h.field("phone").props.value, "010-0000-0000");
+  for (const key of ["privacy_consent", "telegram_consent", "reply_to_confirmed"]) assert.equal(h.field(key).props.checked, false);
+  await fillAuthorizedContact(h);
+  await h.submit();
+  assert.equal(h.submissions.length, 0);
+  h.button("새 상담 내용 반영").props.onClick();
+  await h.flush();
+  assert.equal(h.field("symptom").props.value, props.initialSymptom);
+  assert.equal(h.field("privacy_consent").props.checked, false);
+  await h.change("model", "직접 입력한 모델");
+  props.initialModel = "아이폰 16";
+  h.render();
+  await h.flush();
+  h.button("직접 수정한 내용 유지").props.onClick();
+  await h.flush();
+  await fillAuthorizedContact(h);
+  await h.submit();
+  assert.equal(h.submissions[0].payload.model, "직접 입력한 모델");
+  assert.equal(h.submissions[0].payload.symptom, props.initialSymptom);
+});
+
+test("private website draft updates fields and freezes retries including after a rejected retry", async () => {
+  const locks = [];
+  const props = {
+    actor: "customer_ai", initialBranch: "seolleung", initialQuestion: "기기 수리 문의",
+    onSubmissionLockChange: lock => locks.push(lock),
+  };
+  const h = formHarness(props, true);
+  h.button("홈페이지에 재방문").props.onClick();
+  await h.flush();
+  assert.equal(h.inputs()[2].props.value, "");
+  const consent = async () => {
+    for (const checkbox of h.inputs().filter(node => node.props.type === "checkbox")) {
+      checkbox.props.onChange({target: {checked: true}});
+      await h.flush();
+    }
+  };
+  await consent();
+  Object.assign(props, {initialBranch: "gangbyeon", initialDevice: "Surface", initialModel: "서피스 프로 9", initialQuestion: "액정 교체\n터치 정상"});
+  h.render();
+  await h.flush();
+  assert.deepEqual(h.inputs().slice(0, 5).map(node => node.props.value), ["gangbyeon", "customer_ai", "Surface", "서피스 프로 9", "액정 교체\n터치 정상"]);
+  assert.equal(h.inputs()[5].props.checked, false);
+  assert.equal(h.inputs()[6].props.checked, false);
+  await h.submit();
+  assert.equal(h.submissions.length, 0);
+  await consent();
+  h.submitResult = async () => { throw new Error("offline test"); };
+  await h.submit();
+  assert.equal(h.submissions[0].question, "액정 교체 터치 정상");
+  assert.equal(h.button("직접 회신받기").props.disabled, true);
+  props.initialModel = "다른 기기";
+  h.render();
+  await h.flush();
+  assert.equal(h.inputs()[3].props.value, "서피스 프로 9");
+  h.submitResult = async () => ({ ok:false, status:400, json:async () => ({error:"rejected retry"}) });
+  await h.submit();
+  assert.deepEqual(h.submissions[0], h.submissions[1]);
+  assert.equal(h.button("직접 회신받기").props.disabled, true);
+  assert.ok(locks.every(Boolean));
+  h.submitResult = async () => ({ok:true, status:200, json:async () => ({ok:true, id:h.submissions[0].requestId})});
+  await h.submit();
+  assert.deepEqual(h.submissions[0], h.submissions[2]);
+  assert.ok(h.text().includes("비공개 문의 저장됨"));
+  assert.equal(h.button("직접 회신받기").props.disabled, true);
 });

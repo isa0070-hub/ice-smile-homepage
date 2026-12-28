@@ -32,7 +32,7 @@ test("AI Desk public quick links expose useful service and real branch pages wit
 test("home has Korean AI Desk CTA while existing SEO title stays verbatim",()=>{
  const home=file("src/app/page.js");
  assert.match(home,/AI Desk · 기기별 수리 기본 안내·담당자 확인/);
- assert.match(home,/아이폰·아이패드·맥북·서피스 전문 수리센터 \| 아이스마일어게인/);
+ assert.match(home,/아이폰·아이패드·맥북·서피스·레노버 전문 수리센터 \| 아이스마일어게인/);
  assert.match(home,/href="\/assistant\?entry=homepage"/);
 });
 test("Seolleung local FAQ answers observed Gangnam iPhone repair intent using established facts only",()=>{
