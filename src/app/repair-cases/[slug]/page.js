@@ -1167,9 +1167,46 @@ export default async function RepairCaseDetailPage({ params }) {
       );
 
   return (
-    <main style={{ maxWidth: "1280px", margin: "80px auto", padding: "24px" }}>
+    <main className="repair-case-detail" style={{ maxWidth: "1280px", margin: "80px auto", padding: "24px" }}>
       {branchInfo?.seo?.slug && <VisitLinks branch={branchInfo.seo.slug} caseSlug={item.slug} />}
       <style>{`
+        .repair-process-card h2 {
+          word-break: keep-all;
+          overflow-wrap: anywhere;
+          text-wrap: balance;
+        }
+        .repair-process-card p, .repair-process-card figcaption {
+          word-break: keep-all;
+          overflow-wrap: anywhere;
+        }
+        .repair-process-card figure { scroll-margin-block: 90px; }
+        @media (max-width: 768px) {
+          /* Reserve a third slot beside the two contact actions. */
+          body:has(.repair-case-detail) .mobile-contact-bar {
+            padding-right: 82px;
+          }
+          body:has(.repair-case-detail) .floating-naver-talk {
+            right: 12px;
+            bottom: calc(8px + env(safe-area-inset-bottom));
+            height: 48px;
+            width: 62px;
+            box-sizing: border-box;
+            padding: 0;
+            border-radius: 13px;
+            justify-content: center;
+            z-index: 9999;
+          }
+          body:has(.repair-case-detail) .floating-naver-talk-badge {
+            height: 100%;
+            width: 100%;
+            box-sizing: border-box;
+            border-radius: inherit;
+          }
+          .repair-case-detail { padding-inline: 16px !important; }
+          .repair-closing { padding: 20px !important; }
+          .repair-closing h2, .repair-process-card h2 { font-size: 22px !important; }
+          .repair-closing p, .repair-process-card p { font-size: 17px !important; line-height: 1.78 !important; }
+        }
         @media (max-width: 1100px) {
           .repair-related-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -1202,7 +1239,7 @@ export default async function RepairCaseDetailPage({ params }) {
           }
 
           .repair-process-card {
-            padding: 20px !important;
+            padding: 20px 0 28px !important;
           }
 
           .repair-related-grid {
@@ -1537,7 +1574,7 @@ export default async function RepairCaseDetailPage({ params }) {
       )}
 
       {closingSection?.content && (
-        <section style={closingContentStyle} aria-label="마무리 및 지점안내">
+        <section className="repair-closing" style={closingContentStyle} aria-label="마무리 및 지점안내">
           {closingSection.title && (
             <h2 style={closingContentTitleStyle}>{closingSection.title}</h2>
           )}
@@ -1720,42 +1757,7 @@ export default async function RepairCaseDetailPage({ params }) {
         </Link>
       </div>
 
-      <FloatingButtons
-        phoneNumber={phoneNumber}
-        talkUrl={talkUrl}
-        contactHref={contactHref}
-      />
     </main>
-  );
-}
-
-function FloatingButtons({ phoneNumber, talkUrl, contactHref }) {
-  return (
-    <div style={floatingMenuStyle}>
-      {talkUrl ? (
-        <a
-          href={talkUrl}
-          target="_blank"
-          rel="noreferrer"
-          style={floatingTalkButtonStyle}
-        >
-          <span style={floatingIconStyle}>💬</span>
-          <span>톡톡</span>
-        </a>
-      ) : (
-        <a href={contactHref} style={floatingTalkButtonStyle}>
-          <span style={floatingIconStyle}>📝</span>
-          <span>문의</span>
-        </a>
-      )}
-
-      {/*
-<a href={`tel:${phoneNumber}`} style={floatingPhoneButtonStyle}>
-  <span style={floatingIconStyle}>📞</span>
-  <span>전화</span>
-</a>
-*/}
-    </div>
   );
 }
 
@@ -1961,7 +1963,8 @@ const contentStyle = {
 };
 
 const structuredProcessWrapStyle = {
-  marginTop: "34px",
+  maxWidth: "800px",
+  margin: "34px auto 0",
 };
 
 const structuredProcessSectionStyle = {
@@ -2011,7 +2014,7 @@ const structuredImageGridStyle = {
   display: "grid",
   gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
   gap: "20px",
-  alignItems: "start",
+  alignItems: "stretch",
 };
 
 const structuredFigureStyle = {
@@ -2028,7 +2031,7 @@ const structuredFigureStyle = {
 
 const structuredImageStyle = {
   width: "100%",
-  height: "340px",
+  height: "clamp(390px, 54vw, 490px)",
   objectFit: "contain",
   display: "block",
   background: "#f1f5f9",
@@ -2045,8 +2048,9 @@ const structuredCaptionStyle = {
 };
 
 const closingContentStyle = {
-  marginTop: "10px",
-  marginBottom: "54px",
+  maxWidth: "800px",
+  boxSizing: "border-box",
+  margin: "10px auto 54px",
   padding: "30px",
   borderRadius: "20px",
   background: "#f8fafc",
@@ -2219,53 +2223,6 @@ const backButtonStyle = {
   borderRadius: "999px",
   textDecoration: "none",
   fontWeight: "800",
-};
-
-const floatingMenuStyle = {
-  position: "fixed",
-  right: "22px",
-  bottom: "28px",
-  zIndex: 9999,
-  display: "flex",
-  flexDirection: "column",
-  gap: "10px",
-};
-
-const floatingTalkButtonStyle = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: "8px",
-  width: "118px",
-  height: "48px",
-  background: "#03c75a",
-  color: "white",
-  borderRadius: "999px",
-  textDecoration: "none",
-  fontWeight: "900",
-  fontSize: "15px",
-  boxShadow: "0 8px 22px rgba(3, 199, 90, 0.28)",
-};
-
-const floatingPhoneButtonStyle = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: "8px",
-  width: "118px",
-  height: "48px",
-  background: "#ffffff",
-  color: "#1e3a8a",
-  border: "1px solid #dbeafe",
-  borderRadius: "999px",
-  textDecoration: "none",
-  fontWeight: "900",
-  fontSize: "15px",
-  boxShadow: "0 8px 22px rgba(15, 23, 42, 0.12)",
-};
-
-const floatingIconStyle = {
-  fontSize: "18px",
 };
 
 const blogBoxStyle = {
