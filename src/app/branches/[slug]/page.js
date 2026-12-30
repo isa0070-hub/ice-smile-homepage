@@ -93,6 +93,9 @@ function getBranchFaqs(seo) {
       answer: "토요일은 오전 10시부터 오후 6시까지 운영하며 공휴일은 쉽니다. 마감 전 수리 완료를 원하시면 모델명과 증상을 먼저 알려 주세요. 부품 재고와 작업 시간을 확인해 방문 가능 시간을 안내해 드립니다.",
     }] : []),
     ...(seo.slug === "seolleung" ? [{
+      question: "점심시간에 선릉점에서 아이폰 액정 교체를 마칠 수 있나요?",
+      answer: "선릉점은 점심시간에도 접수합니다. 아이폰 15 프로 액정 교체와 기능 확인에 약 15~30분이 걸린 사례가 있습니다. 대기 시간과 부품 재고에 따라 달라지므로 방문 전에 모델명과 돌아가셔야 하는 시간을 알려 주세요.",
+    }, {
       question: "선릉역에서 수리점을 찾을 때 어느 건물로 들어가나요?",
       answer: "선릉역 1번 출구에서 도보 1분 거리인 샹제리제센터로 오세요. A동 엘리베이터를 타고 4층에서 내려 406호 입구의 아이스마일어게인 간판을 확인해 주세요.",
     }, {
@@ -477,7 +480,12 @@ export default async function BranchDetailPage({ params }) {
             >
               {seo.shortName} 길찾기
             </a>
-            <a href="#branch-iphone-cases" style={styles.serviceHubLink}>
+            {seo.slug === "seolleung" && (
+              <a href="#branch-iphone-cases" style={styles.serviceHubLink}>
+                수리비와 소요 시간
+              </a>
+            )}
+            <a href={seo.slug === "seolleung" ? "#seolleung-iphone-examples" : "#branch-iphone-cases"} style={styles.serviceHubLink}>
               아이폰 수리 사례
             </a>
           </nav>
@@ -603,14 +611,35 @@ export default async function BranchDetailPage({ params }) {
             {seo.slug === "seolleung" ? (
               <>
                 <h2 style={styles.sectionTitle}>강남 아이폰 수리 상담 전 확인할 점</h2>
+                <h3 style={{ ...styles.areaTitle, marginTop: "16px" }}>
+                  액정 수리와 배터리 교체 비용은 어떻게 정해지나요?
+                </h3>
                 <p style={styles.areaText}>
-                  <strong>아이폰 17 프로 액정 수리</strong>를 문의하실 때는 유리만
-                  깨졌는지, 화면에 줄이 생기거나 터치가 안 되는 곳이 있는지 알려 주세요.
-                  배터리·충전 문제는 충전 후 금방 꺼지는지, 충전 표시가 뜨지 않는지
-                  구분해 주세요.
+                  <strong>액정 수리</strong>는 모델과 화면 손상 범위에 따라 견적이 달라집니다.
+                  아이폰 17 프로 액정 수리를 문의하실 때는 유리만 깨졌는지,
+                  화면에 줄이 생겼는지, 터치가 끊기는지도 알려 주세요.
+                  화면이 켜진 상태의 사진이 있으면 점검 범위를 좁힐 수 있습니다.
                 </p>
-                <h3 style={{ ...styles.areaTitle, marginTop: "20px" }}>
-                  선릉점 아이폰 수리 사례
+                <p style={styles.areaText}>
+                  <strong>배터리 교체</strong>는 충전 후 사용 시간이 짧아진 경우와
+                  케이블을 연결해도 충전 표시가 뜨지 않는 경우를 구분해 주세요.
+                  충전이 되지 않으면 배터리 교체를 결정하기 전에 충전 단자도 확인합니다.
+                </p>
+                <p style={styles.areaNotice}>
+                  선릉점에 모델명과 증상, 방문 희망 시간을 보내 주시면 예상 비용과
+                  부품 재고, 당일 수리 가능 여부를 안내해 드립니다.
+                  정확한 견적은 기기 점검 후 확인할 수 있습니다.
+                </p>
+                <div style={styles.buttons}>
+                  <Link href={iphoneContactHref} style={styles.serviceHubLink}>
+                    선릉점 아이폰 견적 문의
+                  </Link>
+                  <Link href="/repair-services/iphone" prefetch={false} style={styles.serviceHubLink}>
+                    증상별 점검 절차
+                  </Link>
+                </div>
+                <h3 id="seolleung-iphone-examples" className={branchStyles.anchorSection} style={{ ...styles.areaTitle, marginTop: "20px" }}>
+                  선릉점 아이폰 수리 사례와 실제 작업 시간
                 </h3>
                 <ul className={branchStyles.iphoneExamples}>
                   <li>
@@ -620,7 +649,7 @@ export default async function BranchDetailPage({ params }) {
                       className={branchStyles.caseLink}
                     >
                       <strong>액정 파손 · 아이폰 15 프로</strong>
-                      <span>유리가 깨진 뒤 화면이 켜지지 않아 액정을 교체했습니다.</span>
+                      <span>화면이 켜지지 않아 액정을 교체하고 기능을 확인했습니다. 약 15~30분이 걸렸습니다.</span>
                     </Link>
                   </li>
                   <li>
@@ -640,7 +669,7 @@ export default async function BranchDetailPage({ params }) {
                       className={branchStyles.caseLink}
                     >
                       <strong>침수 · 아이폰 15</strong>
-                      <span>세척·건조 후 액정을 교체하고 커넥터를 보수했습니다.</span>
+                      <span>세척·건조 후 액정을 교체하고 커넥터를 보수했습니다. 기능 검사까지 약 90분이 걸렸습니다.</span>
                     </Link>
                   </li>
                   <li>
@@ -675,8 +704,8 @@ export default async function BranchDetailPage({ params }) {
                   </li>
                 </ul>
                 <p style={styles.areaNotice}>
-                  위 아이폰 15 침수 수리는 화면과 터치, 충전 검사까지 약 90분이
-                  걸렸습니다. 침수 범위와 손상된 부품에 따라 작업 시간은 달라집니다.
+                  표시한 시간은 해당 기기의 작업 기록입니다. 같은 모델도 내부 손상과
+                  부품 재고에 따라 완료 시간이 달라질 수 있습니다.
                 </p>
                 <details style={{ marginTop: "16px" }}>
                   <summary style={{ cursor: "pointer", fontWeight: 700 }}>
