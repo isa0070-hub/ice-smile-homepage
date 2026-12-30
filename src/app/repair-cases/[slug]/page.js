@@ -523,6 +523,32 @@ function findRepairAction(item) {
   );
 }
 
+// Fill only the visible summary of these legacy records. New authored facts take precedence.
+function legacySummaryForCard(item) {
+  switch (item.slug) {
+    case "iphone-12-pro-camera-lens-damage-issue-repair":
+      return {
+        symptom: "후면 카메라 렌즈가 깨지고 초점이 잡히지 않으며 화면이 떨림",
+        action: "후면 카메라 모듈과 렌즈 유리 교체",
+        verification: "카메라 초점과 화면 터치, Face ID, 충전 및 통신 기능을 확인했습니다.",
+      };
+    case "iphone-11-pro-battery-damage-replacement":
+      return {
+        symptom: "전면 유리 파손과 흰색 세로줄, 배터리 성능 최대치 69%",
+        action: "액정과 배터리 교체",
+        verification: "흰색 세로줄이 사라졌고 배터리 성능 최대치가 100%로 표시됐습니다. 터치와 충전도 확인했습니다.",
+      };
+    case "iphone-se-3-screen-damage-repair":
+      return {
+        symptom: "전면 유리 전체에 균열 발생",
+        action: "액정 교체 및 기존 홈 버튼과 상단 센서 이식",
+        verification: "조립 전 화면 밝기와 터치, 홈 버튼, 통화 기능이 정상적으로 작동하는지 확인했습니다.",
+      };
+    default:
+      return null;
+  }
+}
+
 function makeMetaKeyword(item) {
   const publicFacts = getRepairCasePublicFacts(item);
   if (publicFacts) {
@@ -1151,6 +1177,7 @@ export default async function RepairCaseDetailPage({ params }) {
       ? publicFacts.verification
       : factualCase.byRole.verification?.content,
   );
+  const card = !publicFacts && !summaryVerification ? legacySummaryForCard(item) : null;
   const representativeDetailImage = findRepresentativeDetailImage(
     item.image_url,
     detailImages || [],
@@ -1328,14 +1355,14 @@ export default async function RepairCaseDetailPage({ params }) {
             <div style={summaryItemStyle}>
               <span style={summaryLabelStyle}>접수 증상</span>
               <strong style={summaryValueStyle}>
-                {summarySymptom || "증상 점검 필요"}
+                {card?.symptom || summarySymptom || "증상 점검 필요"}
               </strong>
             </div>
 
             <div style={summaryItemStyle}>
               <span style={summaryLabelStyle}>진행한 수리</span>
               <strong style={summaryValueStyle}>
-                {displayKeyword || "기기 수리"}
+                {card?.action || displayKeyword || "기기 수리"}
               </strong>
             </div>
 
@@ -1344,7 +1371,7 @@ export default async function RepairCaseDetailPage({ params }) {
                 {publicFacts?.completionOnly ? "작업 마무리" : "수리 후 확인"}
               </span>
               <strong style={summaryValueStyle}>
-                {summaryVerification || "확인 내용은 본문 참고"}
+                {card?.verification || summaryVerification || "확인 내용은 본문 참고"}
               </strong>
             </div>
           </div>
