@@ -177,7 +177,13 @@ export default async function Home() {
               textShadow: "0 2px 10px rgba(0,0,0,0.45)",
             }}
           >
-            <span>강변 · 선릉 · 신도림</span><span className="home-hero-subtitle-divider">｜</span><span className="home-hero-subtitle-visit">방문 · 전국 택배 접수</span>
+            <span className="home-branch-links">
+              <Link href="/branches/gangbyeon" prefetch={false}>강변점</Link>
+              <Link href="/branches/seolleung" prefetch={false} title="강남 아이폰 수리 · 선릉점 비용과 작업 시간">강남 선릉점</Link>
+              <Link href="/branches/sindorim" prefetch={false}>신도림점</Link>
+            </span>
+            <span className="home-hero-subtitle-divider">｜</span>
+            <span className="home-hero-subtitle-visit">방문 · 전국 택배 접수</span>
           </p>
 
           <div className="home-hero-buttons" style={{ marginTop: "32px" }}>

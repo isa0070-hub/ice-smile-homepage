@@ -1407,3 +1407,77 @@ form {
   .home-hero-title > span { display: block; }
   .home-hero-title > .hero-device-divider { display: none; }
 }
+
+.home-branch-links {
+  display: inline-flex;
+  gap: clamp(12px, 2vw, 22px);
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.home-branch-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.7);
+  text-underline-offset: 0.25em;
+}
+
+.home-branch-links a:hover,
+.home-branch-links a:focus-visible {
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
+}
+
+@media (max-width: 768px) {
+  .repair-service-hero[data-service="iphone"] .repair-service-hero-inner {
+    min-width: 0;
+    padding-inline: 16px !important;
+  }
+
+  .repair-service-hero[data-service="iphone"] h1 {
+    font-size: clamp(22px, 7.6vw, 40px) !important;
+  }
+
+  .repair-service-hero[data-service="iphone"] h1 span {
+    white-space: normal !important;
+  }
+
+  .iphone-visit-intro {
+    padding: clamp(18px, 5vw, 34px) !important;
+  }
+}
+
+.iphone-branch-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.iphone-branch-links a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid #cbdcf7;
+  border-radius: 12px;
+  color: #1e40af;
+  background: #f4f8ff;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+
+.iphone-branch-links a:hover,
+.iphone-branch-links a:focus-visible {
+  border-color: #2563eb;
+  background: #eaf2ff;
+}
