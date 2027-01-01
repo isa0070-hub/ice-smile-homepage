@@ -338,7 +338,7 @@ export default async function RepairServicePage({ params }) {
         }}
       />
 
-<section className="repair-service-hero" style={styles.hero}>
+<section className="repair-service-hero" data-service={service.slug} style={styles.hero}>
   <Image
     src={service.image}
     alt={service.imageAlt}
@@ -351,7 +351,7 @@ export default async function RepairServicePage({ params }) {
 
   <div style={styles.heroOverlay} />
 
-  <div style={styles.heroInner}>
+  <div className="repair-service-hero-inner" style={styles.heroInner}>
     <p style={styles.breadcrumb}>
       <Link href="/" style={styles.heroLink}>
         홈
@@ -390,7 +390,7 @@ export default async function RepairServicePage({ params }) {
 </section>
 
       <div style={styles.container}>
-        <section style={styles.introCard}>
+        <section style={styles.introCard} className={service.slug === "iphone" ? "iphone-visit-intro" : undefined}>
           <h2 style={styles.sectionTitle}>{service.name} 안내</h2>
           {service.slug === "iphone" && activeBranches.length > 0 && (
             <nav aria-label="지역별 아이폰 수리 지점" className="iphone-branch-links">

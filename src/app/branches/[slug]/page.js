@@ -606,7 +606,9 @@ export default async function BranchDetailPage({ params }) {
           <article
             id="branch-iphone-cases"
             className={branchStyles.anchorSection}
-            style={styles.textCard}
+            style={seo.slug === "seolleung"
+              ? { ...styles.textCard, padding: "clamp(16px, 5vw, 32px)" }
+              : styles.textCard}
           >
             {seo.slug === "seolleung" ? (
               <>
