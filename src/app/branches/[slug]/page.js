@@ -611,6 +611,59 @@ export default async function BranchDetailPage({ params }) {
             {seo.slug === "seolleung" ? (
               <>
                 <h2 style={styles.sectionTitle}>강남 아이폰 수리 상담 전 확인할 점</h2>
+                <div className={branchStyles.iphoneComparison}>
+                  <div>
+                    <h3 id="seolleung-price-title" style={styles.areaTitle}>선릉점 아이폰 수리비</h3>
+                    <table className={branchStyles.priceList} aria-labelledby="seolleung-price-title">
+                      <thead>
+                        <tr><th scope="col">기종과 수리 항목</th><th scope="col">예상 비용</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><th scope="row">아이폰 16·16 프로 <span>액정 수리</span></th><td>15만~37만 원</td></tr>
+                        <tr><th scope="row">아이폰 15·15 프로 <span>배터리 교체</span></th><td>5만~7만 5천 원</td></tr>
+                        <tr><th scope="row">아이폰 14·14 프로 <span>액정 수리</span></th><td>14만~28만 원</td></tr>
+                        <tr><th scope="row">아이폰 8~11 <span>액정 수리</span></th><td>4만~23만 원</td></tr>
+                      </tbody>
+                    </table>
+                    <p className={branchStyles.comparisonNote}>
+                      <a href={seo.naverMap} target="_blank" rel="noreferrer" style={styles.inlineLink}>선릉점 네이버 플레이스 가격표</a>
+                      {" "}(2027년 1월 1일 기준)에서 발췌한 금액입니다.
+                      모델과 파손 상태에 따라 달라지며, 아이폰 17·17 프로 액정은 개별 문의해 주세요.
+                    </p>
+                  </div>
+                  <div>
+                    <h3 id="seolleung-iphone-examples" className={branchStyles.anchorSection} style={styles.areaTitle}>
+                      선릉점 아이폰 수리 사례와 실제 작업 시간
+                    </h3>
+                    <ul className={branchStyles.timedCases}>
+                      <li>
+                        <Link href="/repair-cases/iphone-15-pro-screen-damage-replacement-2" prefetch={false}>
+                          <strong>아이폰 15 프로 액정 교체</strong>
+                          <b>약 15~30분</b>
+                          <span>화면이 켜지지 않아 액정을 교체하고 화면 표시와 터치 반응을 확인했습니다.</span>
+                        </Link>
+                      </li>
+                      <li>
+                        <Link href="/repair-cases/iphone-14-pro-battery-drain-replacement" prefetch={false}>
+                          <strong>아이폰 14 프로 배터리 교체</strong>
+                          <b>약 20분</b>
+                          <span>충전 후 잔량이 빠르게 줄어 배터리를 교체하고 충전과 전원, 화면, 터치를 점검했습니다.</span>
+                        </Link>
+                      </li>
+                      <li>
+                        <Link href="/repair-cases/iphone-15-screen-water-damage-no-display-repair" prefetch={false}>
+                          <strong>아이폰 15 침수 수리</strong>
+                          <b>약 90분</b>
+                          <span>세척과 건조를 거쳐 액정을 교체하고 커넥터를 보수한 뒤 기능을 검사했습니다.</span>
+                        </Link>
+                      </li>
+                    </ul>
+                    <p className={branchStyles.comparisonNote}>
+                      각 사례를 누르면 작업 사진과 점검 과정을 볼 수 있습니다.
+                      표시한 시간은 해당 기기의 작업 기록입니다. 손상 상태와 부품 재고, 대기 인원에 따라 완료 시간은 달라집니다.
+                    </p>
+                  </div>
+                </div>
                 <h3 style={{ ...styles.areaTitle, marginTop: "16px" }}>
                   액정 수리와 배터리 교체 비용은 어떻게 정해지나요?
                 </h3>
@@ -638,20 +691,8 @@ export default async function BranchDetailPage({ params }) {
                     증상별 점검 절차
                   </Link>
                 </div>
-                <h3 id="seolleung-iphone-examples" className={branchStyles.anchorSection} style={{ ...styles.areaTitle, marginTop: "20px" }}>
-                  선릉점 아이폰 수리 사례와 실제 작업 시간
-                </h3>
+                <h3 style={{ ...styles.areaTitle, marginTop: "24px" }}>증상별 아이폰 수리 사례</h3>
                 <ul className={branchStyles.iphoneExamples}>
-                  <li>
-                    <Link
-                      href="/repair-cases/iphone-15-pro-screen-damage-replacement-2"
-                      prefetch={false}
-                      className={branchStyles.caseLink}
-                    >
-                      <strong>액정 파손 · 아이폰 15 프로</strong>
-                      <span>화면이 켜지지 않아 액정을 교체하고 기능을 확인했습니다. 약 15~30분이 걸렸습니다.</span>
-                    </Link>
-                  </li>
                   <li>
                     <Link
                       href="/repair-cases/iphone-15-pro-screen-touch-issue-replacement"
@@ -660,16 +701,6 @@ export default async function BranchDetailPage({ params }) {
                     >
                       <strong>터치 불량 · 아이폰 15 프로</strong>
                       <span>화면이 떨리고 터치가 끊겨 액정을 교체했습니다.</span>
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href="/repair-cases/iphone-15-screen-water-damage-no-display-repair"
-                      prefetch={false}
-                      className={branchStyles.caseLink}
-                    >
-                      <strong>침수 · 아이폰 15</strong>
-                      <span>세척·건조 후 액정을 교체하고 커넥터를 보수했습니다. 기능 검사까지 약 90분이 걸렸습니다.</span>
                     </Link>
                   </li>
                   <li>
@@ -703,10 +734,6 @@ export default async function BranchDetailPage({ params }) {
                     </Link>
                   </li>
                 </ul>
-                <p style={styles.areaNotice}>
-                  표시한 시간은 해당 기기의 작업 기록입니다. 같은 모델도 내부 손상과
-                  부품 재고에 따라 완료 시간이 달라질 수 있습니다.
-                </p>
                 <details style={{ marginTop: "16px" }}>
                   <summary style={{ cursor: "pointer", fontWeight: 700 }}>
                     선릉점 액정·배터리 수리 사례 4건 더 보기

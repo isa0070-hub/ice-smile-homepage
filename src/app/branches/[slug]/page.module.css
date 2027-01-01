@@ -43,6 +43,120 @@
   scroll-margin-top: 110px;
 }
 
+.iphoneComparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
+  gap: 26px;
+  margin: 22px 0 30px;
+  color: #172033;
+  line-height: 1.55;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.iphoneComparison > div {
+  min-width: 0;
+}
+
+.priceList {
+  width: 100%;
+  border-spacing: 0;
+  font-size: 15px;
+  text-align: left;
+}
+
+.priceList th,
+.priceList td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #dbe4ef;
+}
+
+.priceList thead th {
+  color: #334155;
+  background: #f1f5f9;
+  font-size: 14px;
+}
+
+.priceList th:last-child,
+.priceList td {
+  text-align: right;
+}
+
+.priceList td {
+  font-weight: 800;
+  white-space: nowrap;
+  color: #1e40af;
+}
+
+.priceList span {
+  display: block;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.comparisonNote {
+  margin-top: 12px;
+  color: #526176;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.timedCases {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.timedCases a {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #dbe4ef;
+  background: #f8fafc;
+  font-size: 15px;
+}
+
+.timedCases a:hover,
+.timedCases a:focus-visible {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.timedCases strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.timedCases b {
+  color: #1d4ed8;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.timedCases span {
+  flex-basis: 100%;
+  color: #475569;
+  font-size: 14px;
+}
+
+@media (max-width: 480px) {
+  .priceList th,
+  .priceList td {
+    padding: 10px 4px;
+    font-size: 14px;
+  }
+
+  .timedCases a {
+    padding: 10px;
+  }
+}
+
 .iphoneExamples {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));

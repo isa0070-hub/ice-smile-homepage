@@ -392,6 +392,16 @@ export default async function RepairServicePage({ params }) {
       <div style={styles.container}>
         <section style={styles.introCard}>
           <h2 style={styles.sectionTitle}>{service.name} 안내</h2>
+          {service.slug === "iphone" && activeBranches.length > 0 && (
+            <nav aria-label="지역별 아이폰 수리 지점" className="iphone-branch-links">
+              {activeBranches.map(({ seo }) => (
+                <Link key={seo.slug} href={`/branches/${seo.slug}`} prefetch={false}>
+                  {seo.iphoneVisitLabel || `${seo.locality} 아이폰 수리 · ${seo.shortName}`}
+                  <span aria-hidden="true">→</span>
+                </Link>
+              ))}
+            </nav>
+          )}
           <p style={styles.paragraph}>{service.intro}</p>
         </section>
 

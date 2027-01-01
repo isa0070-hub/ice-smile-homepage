@@ -260,6 +260,7 @@ test("verified branch examples and directions are reachable before the device ca
     [seolleung, "iphone-15-pro-screen-touch-issue-replacement"],
     [seolleung, "iphone-15-screen-water-damage-no-display-repair"],
     [seolleung, "iphone-12-mini-battery-replacement"],
+    [seolleung, "iphone-14-pro-battery-drain-replacement"],
     [seolleung, "iphone-15-pro-back-glass-damage-replacement-2"],
     [seolleung, "iphone-13-pro-camera-lens"],
     [gangbyeon, "iphone-16-pro-screen-damage-replacement-2"],
@@ -282,7 +283,20 @@ test("the legacy Cafe link points directly to Seolleung without rerouting other 
   assert.equal(redirects.filter((r) => r.destination === "/branches/seolleung").length, 1)
 })
 
-test("only the two updated branches get a new sitemap modification date", () => {
+test("the home hero and iPhone guide link to branches before the case list", () => {
+  const page = path => readFileSync(new URL("../src/app/" + path, import.meta.url), "utf8")
+  const home = page("page.js").split('className="home-hero-buttons"')[0]
+  for (const slug of ["gangbyeon", "seolleung", "sindorim"]) {
+    assert.ok(home.includes('href="/branches/' + slug + '"'))
+  }
+  const intro = page("repair-services/[slug]/page.js").split('<AssistantDiscovery kind=')[0]
+  assert.ok(intro.includes('service.slug === "iphone" && activeBranches.length > 0'))
+  assert.ok(intro.includes('className="iphone-branch-links"'))
+  assert.ok(intro.includes('href={`/branches/${seo.slug}`}'))
+  assert.ok(intro.includes("seo.iphoneVisitLabel"))
+})
+
+test("the Seolleung update preserves the other branches and branch directory dates", () => {
   const sitemapSource = readFileSync(
     new URL("../src/app/sitemap.js", import.meta.url),
     "utf8",
@@ -294,7 +308,10 @@ test("only the two updated branches get a new sitemap modification date", () => 
   )
   const overrides = sitemapSource.match(/const BRANCH_PAGE_UPDATES = \{([^}]+)\}/)?.[1]
   assert.ok(overrides)
-  assert.ok(overrides.includes('seolleung: new Date("2026-12-26T09:42:00+09:00")'))
+  assert.ok(overrides.includes('seolleung: new Date("2027-01-01")'))
+  assert.ok(sitemapSource.includes('BRANCH_DIRECTORY_UPDATED = new Date("2026-12-26T09:42:00+09:00")'))
+  assert.ok(sitemapSource.includes('lastModified: BRANCH_DIRECTORY_UPDATED,'))
+  assert.ok(sitemapSource.includes('getMostRecentDate(latestCaseDate, HOME_BRANCH_LINKS_UPDATED)'))
   assert.ok(overrides.includes('gangbyeon: new Date("2026-12-26T09:42:00+09:00")'))
   assert.doesNotMatch(overrides, /sindorim/)
   assert.match(sitemapSource, /lastModified: BRANCH_PAGE_UPDATES\[slug\] \?\? BRANCH_CONTENT_LAST_MODIFIED/)
